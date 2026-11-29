@@ -292,11 +292,13 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
       let itemId: string | undefined = undefined;
 
       if (addToInventory) {
+        const invCat = action.inventory_category || 'food';
         const invRes = await axiosClient.post('/api/finance/inventory', {
           name: action.name,
-          category: action.inventory_category || 'food',
+          category: invCat,
           quantity: Math.max(0.01, Number(action.quantity) || 1),
           unit: action.unit || 'món',
+          stock_status: action.stock_status || (invCat === 'spices' ? 'stable' : undefined),
           totalValue: amount > 0 ? amount : undefined,
           wallet_id: amount > 0 ? action.wallet_id : undefined,
           purchaseDate: action.custom_time || undefined,
@@ -365,6 +367,7 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         if (action.unit !== undefined) updatePayload.unit = action.unit;
         if (action.category !== undefined) updatePayload.category = action.category;
         if (action.expiryDate !== undefined) updatePayload.expiryDate = action.expiryDate;
+        if (action.refund_to_wallet) updatePayload.refund_to_wallet = true;
         if (action.stock_status !== undefined) {
           updatePayload.stock_status = action.stock_status;
           updatePayload.justUpdateStockStatus = true;

@@ -96,3 +96,33 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
+
+// v1.4: Dời hạn hàng loạt các Quest đang OVERDUE sang tương lai & reset về PENDING
+export async function PATCH(req: Request) {
+  try {
+    await dbConnect();
+    const cookieStore = await cookies();
+    const token = cookieStore.get('auth_token')?.value;
+    if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const decoded = await verifyToken(token);
+    if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
+
+    const body = await req.json().catch(() => ({}));
+    if (body.action !== 'reschedule_overdue') {
+      return NextResponse.json({ error: 'Thao tác hàng loạt không hợp lệ' }, { status: 400 });
+    }
+    const daysOffset = Math.max(1, Math.min(30, Math.round(Number(body.daysOffset) || 2)));
+    const newDueDate = new Date(getRequestNow(req).getTime() + daysOffset * 24 * 60 * 60 * 1000);
+    const result = await Task.updateMany(
+      { user_id: decoded.userId, status: 'OVERDUE' },
+      { $set: { due_date: newDueDate, status: 'PENDING' } }
+    );
+    return NextResponse.json({
+      message: `Đã dời hạn ${result.modifiedCount} Quest quá hạn!`,
+      modifiedCount: result.modifiedCount,
+      newDueDate
+    });
+  } catch (error) {
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
+  }
+}

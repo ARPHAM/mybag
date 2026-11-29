@@ -25,6 +25,7 @@ export interface IUser extends mongoose.Document {
   };
   theme_color?: string;
   font_scale?: 'normal' | 'large' | 'xlarge';
+  yui_nickname?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -54,9 +55,10 @@ const UserSchema = new mongoose.Schema<IUser>({
   },
   theme_color: { type: String, default: 'cyan' },
   font_scale: { type: String, enum: ['normal', 'large', 'xlarge'], default: 'normal' },
+  yui_nickname: { type: String, default: 'Papa' },
 }, { timestamps: true });
 
-if (mongoose.models.User && (!mongoose.models.User.schema.path('theme_color') || !mongoose.models.User.schema.path('font_scale'))) {
+if (mongoose.models.User && (!mongoose.models.User.schema.path('theme_color') || !mongoose.models.User.schema.path('font_scale') || !mongoose.models.User.schema.path('yui_nickname'))) {
   delete mongoose.models.User;
 }
 

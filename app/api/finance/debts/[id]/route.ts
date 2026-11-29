@@ -19,7 +19,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
     const body = await req.json();
-    const { action, actionAmount, wallet_id, personName, dueDate, date } = body;
+    const { action, actionAmount, wallet_id, personName, dueDate, date, budget_category, category } = body;
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
@@ -94,6 +94,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         }
       }
 
+      const allowedDebtCategories = ['debt_loan', 'housing', 'transport', 'food', 'shopping', 'entertainment', 'health', 'utilities', 'education', 'other'];
+      const requestedCat = typeof (budget_category ?? category) === 'string' ? String(budget_category ?? category).trim() : '';
+      const resolvedCategory = allowedDebtCategories.includes(requestedCat) ? requestedCat : 'debt_loan';
+
       let txId;
       try {
         const tx = await Transaction.create({
@@ -102,7 +106,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
           amount: cleanActionAmount,
           date: actionDate,
           description,
-          category: 'debt_loan',
+          category: resolvedCategory,
           wallet_id,
           walletName: wallet.name
         });

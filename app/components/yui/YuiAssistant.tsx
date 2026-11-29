@@ -55,6 +55,8 @@ import { getYuiBriefing, parseYuiMessage, executeYuiActions, sendYuiReport } fro
 import styles from './YuiAssistant.module.css';
 import SaoDatePicker from '../SaoDatePicker';
 import SaoMediaPickerButton from '../SaoMediaPickerButton';
+import SaoSelect from '../SaoSelect';
+import SaoConfirmModal from '../SaoConfirmModal';
 import { useI18n } from '@/lib/i18n';
 
 type Msg =
@@ -387,21 +389,23 @@ function YuiPlanInlineEditor({ action, fallbackTime, wallets, onChange, onClose 
         <div className={styles.inlineRow2}>
           <div className={styles.inlineField}>
             <label>{t('menu.spiceUsageLevel') || 'Mức sử dụng'}</label>
-            <select
+            <SaoSelect
+              className={styles.inlineSelect}
               value={action?.stock_status || 'stable'}
-              onChange={(e) => {
-                const val = e.target.value as 'stable' | 'low' | 'out';
+              options={[
+                { value: 'stable', label: t('menu.spiceStable') || 'Dùng tốt / Còn nhiều' },
+                { value: 'low', label: t('menu.spiceLow') || 'Sắp hết' },
+                { value: 'out', label: t('menu.spiceOut') || 'Hết sạch' }
+              ]}
+              onChange={(val) => {
+                const sVal = val as 'stable' | 'low' | 'out';
                 onChange({
-                  stock_status: val,
-                  quantity: val === 'out' ? 0 : 1,
+                  stock_status: sVal,
+                  quantity: sVal === 'out' ? 0 : 1,
                   unit: action?.unit || 'hộp'
                 });
               }}
-            >
-              <option value="stable">{t('menu.spiceStable') || 'Dùng tốt / Còn nhiều'}</option>
-              <option value="low">{t('menu.spiceLow') || 'Sắp hết'}</option>
-              <option value="out">{t('menu.spiceOut') || 'Hết sạch'}</option>
-            </select>
+            />
           </div>
           <div className={styles.inlineField}>
             <label>{t('yui.unit') || 'Đơn vị đóng gói'}</label>
@@ -449,57 +453,53 @@ function YuiPlanInlineEditor({ action, fallbackTime, wallets, onChange, onClose 
           {showCategory && (
             <div className={styles.inlineField}>
               <label>{t('menu.category')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.category || 'other'}
-                onChange={(e) => onChange({ category: e.target.value })}
-              >
-                {Object.entries(categoryLabels).map(([k, lbl]) => (
-                  <option key={k} value={k}>{lbl}</option>
-                ))}
-              </select>
+                options={Object.entries(categoryLabels).map(([k, lbl]) => ({ value: k, label: lbl }))}
+                onChange={(val) => onChange({ category: val })}
+              />
             </div>
           )}
 
           {showShoppingCategory && (
             <div className={styles.inlineField}>
               <label>{t('menu.category')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.category || 'food'}
-                onChange={(e) => onChange({ category: e.target.value, inventory_category: e.target.value })}
-              >
-                {Object.entries(shoppingCategoryLabels).map(([k, lbl]) => (
-                  <option key={k} value={k}>{lbl}</option>
-                ))}
-              </select>
+                options={Object.entries(shoppingCategoryLabels).map(([k, lbl]) => ({ value: k, label: lbl }))}
+                onChange={(val) => onChange({ category: val, inventory_category: val })}
+              />
             </div>
           )}
 
           {showInventoryCategory && (
             <div className={styles.inlineField}>
               <label>{t('menu.category')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.category || 'food'}
-                onChange={(e) => onChange({ category: e.target.value })}
-              >
-                {Object.entries(inventoryCategoryLabels).map(([k, lbl]) => (
-                  <option key={k} value={k}>{lbl}</option>
-                ))}
-              </select>
+                options={Object.entries(inventoryCategoryLabels).map(([k, lbl]) => ({ value: k, label: lbl }))}
+                onChange={(val) => onChange({ category: val })}
+              />
             </div>
           )}
 
           {actType === 'update_inventory' && (
             <div className={styles.inlineField}>
               <label>{t('yui.inventoryOp') || 'Thao tác kho'}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.operation || 'set'}
-                onChange={(e) => onChange({ operation: e.target.value })}
-              >
-                <option value="set">{t('yui.opSet') || 'Cập nhật SL'}</option>
-                <option value="add">{t('yui.opAdd') || 'Thêm vào (+)'}</option>
-                <option value="deduct">{t('yui.opDeduct') || 'Dùng bớt (-)'}</option>
-                <option value="discard">{t('yui.opDiscard') || 'Hủy / Bỏ'}</option>
-              </select>
+                options={[
+                  { value: 'set', label: t('yui.opSet') || 'Cập nhật SL' },
+                  { value: 'add', label: t('yui.opAdd') || 'Thêm vào (+)' },
+                  { value: 'deduct', label: t('yui.opDeduct') || 'Dùng bớt (-)' },
+                  { value: 'discard', label: t('yui.opDiscard') || 'Hủy / Bỏ' }
+                ]}
+                onChange={(val) => onChange({ operation: val })}
+              />
             </div>
           )}
 
@@ -522,45 +522,49 @@ function YuiPlanInlineEditor({ action, fallbackTime, wallets, onChange, onClose 
         <div className={styles.inlineRow2}>
           <div className={styles.inlineField}>
             <label>{isTransfer ? t('yui.sourceWallet') : t('yui.accountWallet')}</label>
-            <select
+            <SaoSelect
+              className={styles.inlineSelect}
               value={action?.wallet_id || ''}
-              onChange={(e) => {
-                const chosen = wallets.find((w) => w.id === e.target.value);
+              placeholder={t('yui.unselectedWallet')}
+              options={[
+                { value: '', label: t('yui.unselectedWallet') },
+                ...wallets.map((w) => ({
+                  value: w.id,
+                  label: `${w.name} (${fmt(w.balance, language)}${t('common.vnd')})`
+                }))
+              ]}
+              onChange={(val) => {
+                const chosen = wallets.find((w) => w.id === val);
                 onChange({
                   wallet_id: chosen?.id || undefined,
                   walletName: chosen?.name || undefined
                 });
               }}
-            >
-              <option value="">{t('yui.unselectedWallet')}</option>
-              {wallets.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.name} ({fmt(w.balance, language)}{t('common.vnd')})
-                </option>
-              ))}
-            </select>
+            />
           </div>
 
           {isTransfer && wallets.length > 0 && (
             <div className={styles.inlineField}>
               <label>{t('yui.destWallet')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.to_wallet_id || ''}
-                onChange={(e) => {
-                  const chosen = wallets.find((w) => w.id === e.target.value);
+                placeholder={t('yui.selectDestWallet')}
+                options={[
+                  { value: '', label: t('yui.selectDestWallet') },
+                  ...wallets.map((w) => ({
+                    value: w.id,
+                    label: `${w.name} (${fmt(w.balance, language)}${t('common.vnd')})`
+                  }))
+                ]}
+                onChange={(val) => {
+                  const chosen = wallets.find((w) => w.id === val);
                   onChange({
                     to_wallet_id: chosen?.id || undefined,
                     toWalletName: chosen?.name || undefined
                   });
                 }}
-              >
-                <option value="">{t('yui.selectDestWallet')}</option>
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({fmt(w.balance, language)}{t('common.vnd')})
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           )}
         </div>
@@ -572,24 +576,28 @@ function YuiPlanInlineEditor({ action, fallbackTime, wallets, onChange, onClose 
           <div className={styles.inlineRow3}>
             <div className={styles.inlineField}>
               <label>{t('yui.mealSourceCalo')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.source === 'home' ? 'home' : 'eat_out'}
-                onChange={(e) => onChange({ source: e.target.value })}
-              >
-                <option value="eat_out">{t('menu.eatOut')}</option>
-                <option value="home">{t('menu.homeCook')}</option>
-              </select>
+                options={[
+                  { value: 'eat_out', label: t('menu.eatOut') },
+                  { value: 'home', label: t('menu.homeCook') }
+                ]}
+                onChange={(val) => onChange({ source: val })}
+              />
             </div>
             <div className={styles.inlineField}>
               <label>{t('yui.mealTier') || 'Cấp bữa ăn'}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.meal_tier || 'HEAVY'}
-                onChange={(e) => onChange({ meal_tier: e.target.value })}
-              >
-                <option value="HEAVY">{t('yui.mealTierHeavy') || 'Bữa chính'}</option>
-                <option value="LIGHT">{t('yui.mealTierLight') || 'Bữa nhẹ'}</option>
-                <option value="DRINK">{t('yui.mealTierDrink') || 'Thức uống'}</option>
-              </select>
+                options={[
+                  { value: 'HEAVY', label: t('yui.mealTierHeavy') || 'Bữa chính' },
+                  { value: 'LIGHT', label: t('yui.mealTierLight') || 'Bữa nhẹ' },
+                  { value: 'DRINK', label: t('yui.mealTierDrink') || 'Thức uống' }
+                ]}
+                onChange={(val) => onChange({ meal_tier: val })}
+              />
             </div>
             <div className={styles.inlineField}>
               <label>Calo (kcal)</label>
@@ -645,27 +653,27 @@ function YuiPlanInlineEditor({ action, fallbackTime, wallets, onChange, onClose 
         <div className={styles.inlineRow2}>
           <div className={styles.inlineField}>
             <label>{t('tasks.rank')}</label>
-            <select
+            <SaoSelect
+              className={styles.inlineSelect}
               value={action?.quest_rank || 'C'}
-              onChange={(e) => onChange({ quest_rank: e.target.value })}
-            >
-              {['S', 'A', 'B', 'C', 'D'].map((r) => (
-                <option key={r} value={r}>Rank {r}</option>
-              ))}
-            </select>
+              options={['S', 'A', 'B', 'C', 'D'].map((r) => ({ value: r, label: `Rank ${r}` }))}
+              onChange={(val) => onChange({ quest_rank: val })}
+            />
           </div>
 
           {actType === 'update_task' && (
             <div className={styles.inlineField}>
               <label>{t('tasks.progress')}</label>
-              <select
+              <SaoSelect
+                className={styles.inlineSelect}
                 value={action?.status || 'PENDING'}
-                onChange={(e) => onChange({ status: e.target.value })}
-              >
-                <option value="PENDING">{t('yui.taskPending')}</option>
-                <option value="IN_PROGRESS">{t('yui.taskInProgress')}</option>
-                <option value="COMPLETED">{t('yui.taskCompleted')}</option>
-              </select>
+                options={[
+                  { value: 'PENDING', label: t('yui.taskPending') },
+                  { value: 'IN_PROGRESS', label: t('yui.taskInProgress') },
+                  { value: 'COMPLETED', label: t('yui.taskCompleted') }
+                ]}
+                onChange={(val) => onChange({ status: val })}
+              />
             </div>
           )}
         </div>
@@ -914,6 +922,8 @@ export default function YuiAssistant() {
   const [reportExpectedText, setReportExpectedText] = useState('');
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [reportSuccessNotice, setReportSuccessNotice] = useState(false);
+  const [reportErrorNotice, setReportErrorNotice] = useState<string | null>(null);
+  const [clearChatConfirmOpen, setClearChatConfirmOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -1115,15 +1125,7 @@ export default function YuiAssistant() {
     }
   };
 
-  const handleClearChat = () => {
-    if (msgs.length > 1) {
-      const ok = window.confirm(
-        language === 'en'
-          ? 'Clear all Yui conversation history?'
-          : 'Xóa toàn bộ lịch sử trò chuyện với Yui?'
-      );
-      if (!ok) return;
-    }
+  const doClearChat = () => {
     setMsgs([getWelcomeMsg(t)]);
     setEditingRow(null);
     if (userId) {
@@ -1133,6 +1135,14 @@ export default function YuiAssistant() {
         // ignore
       }
     }
+  };
+
+  const handleClearChat = () => {
+    if (msgs.length > 1) {
+      setClearChatConfirmOpen(true);
+      return;
+    }
+    doClearChat();
   };
 
   const handleSendText = async (textToSend: string, imageToSend?: { dataUrl: string; name: string } | null) => {
@@ -1295,6 +1305,7 @@ export default function YuiAssistant() {
     setReportingMsgIdx(yuiIdx);
     setReportExpectedText('');
     setReportSuccessNotice(false);
+    setReportErrorNotice(null);
   };
 
   const handleSendReport = async () => {
@@ -1330,7 +1341,7 @@ export default function YuiAssistant() {
         setReportSuccessNotice(false);
       }, 1800);
     } catch (err: any) {
-      alert(err?.response?.data?.error || err?.message || 'Lỗi gửi báo cáo huấn luyện');
+      setReportErrorNotice(err?.response?.data?.error || err?.message || 'Lỗi gửi báo cáo huấn luyện');
     } finally {
       setReportSubmitting(false);
     }
@@ -1495,10 +1506,18 @@ export default function YuiAssistant() {
       case 'create_shopping_item':
         return `Mua: ${a.name} (${a.quantity || 1} ${a.unit || 'món'})`;
       case 'purchase_shopping':
-        return `Đã mua: ${a.name} (${a.quantity || 1} ${a.unit || 'món'})${a.add_to_inventory === false ? '' : ' → Cất kho'}`;
+        return `Đã mua: ${a.name} (${a.quantity || 1} ${a.unit || 'món'})${a.add_to_inventory === false ? ' (Ghi chi tiêu)' : ' → Cất kho'}`;
       case 'create_inventory':
         return `Cất kho: ${a.name} (${a.quantity || 1} ${a.unit || 'món'})`;
       case 'update_inventory': {
+        if (a.category === 'spices' && a.stock_status) {
+          const statusMap: Record<string, string> = {
+            stable: t('menu.spiceStable') || 'Vẫn ổn',
+            low: t('menu.spiceLow') || 'Sắp hết',
+            out: t('menu.spiceOut') || 'Hết sạch'
+          };
+          return `Cập nhật gia vị: ${a.name} → ${statusMap[a.stock_status] || a.stock_status}`;
+        }
         const op = a.operation || (a.mode === 'subtract' ? 'deduct' : a.mode);
         if (op === 'discard') return `Dùng hết / Bỏ khỏi kho: ${a.name}`;
         if (op === 'deduct') return `Dùng bớt kho: ${a.name} (-${a.delta_quantity ?? a.quantity ?? a.qty ?? 0} ${a.unit || ''})`.trim();
@@ -1947,6 +1966,25 @@ export default function YuiAssistant() {
         </div>
       )}
 
+      {/* SAO RESET CHAT CONFIRMATION MODAL */}
+      <SaoConfirmModal
+        isOpen={clearChatConfirmOpen}
+        onClose={() => setClearChatConfirmOpen(false)}
+        onConfirm={() => {
+          doClearChat();
+          setClearChatConfirmOpen(false);
+        }}
+        title={language === 'en' ? 'Reset Conversation' : 'Xóa lịch sử trò chuyện'}
+        message={
+          language === 'en'
+            ? 'Reset conversation history with Yui to start fresh?'
+            : 'Xóa toàn bộ lịch sử trò chuyện với Yui để bắt đầu lại?'
+        }
+        confirmText={language === 'en' ? 'Reset' : 'Xác nhận xóa'}
+        cancelText={t('common.cancel')}
+        confirmVariant="danger"
+      />
+
       {/* SAO REPORT & TRAINING MODAL (PORTALED TO DOCUMENT.BODY) */}
       {mounted && reportingMsgIdx !== null && createPortal(
         <div
@@ -2023,6 +2061,13 @@ export default function YuiAssistant() {
                 <div className={styles.reportSuccessNotice}>
                   <Check size={14} />
                   <span>{t('yui.reportSuccess')}</span>
+                </div>
+              )}
+
+              {reportErrorNotice && (
+                <div className={styles.reportErrorNotice}>
+                  <AlertTriangle size={14} />
+                  <span>{reportErrorNotice}</span>
                 </div>
               )}
             </div>

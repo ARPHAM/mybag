@@ -32,7 +32,24 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     if (ingredients !== undefined) {
-      updateData.ingredients = Array.isArray(ingredients) ? ingredients : [];
+      updateData.ingredients = Array.isArray(ingredients)
+        ? ingredients
+            .map((item: any) => {
+              if (typeof item === 'string') return item.trim();
+              if (item && typeof item === 'object') {
+                const name = typeof item.name === 'string' ? item.name.trim() : '';
+                const q = item.quantity ?? item.qty;
+                const unit = typeof item.unit === 'string' ? item.unit.trim() : '';
+                if (!name) return '';
+                if (q !== undefined && q !== null && String(q).trim() !== '') {
+                  return unit ? `${name} (${q} ${unit})` : `${name} (${q})`;
+                }
+                return name;
+              }
+              return '';
+            })
+            .filter(Boolean)
+        : [];
     }
 
     if (instructions !== undefined) {

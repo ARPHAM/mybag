@@ -202,14 +202,19 @@ export default function HistoryTab({
                   {t('common.date')} {date}
                 </div>
                 <div className={styles.historyGroupList}>
-                  {grouped[date].map(tx => (
+                  {grouped[date].map(tx => {
+                    const txTime = tx.date
+                      ? new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(tx.date))
+                      : '';
+                    const baseWalletLabel = tx.type === 'transfer' && tx.to_walletName ? `${tx.walletName} → ${tx.to_walletName}` : tx.walletName;
+                    return (
                     <SaoTransactionItem
                       key={tx.id}
                       title={tx.description || (tx.type === 'income' ? t('finance.income') : tx.type === 'expense' ? t('finance.expense') : t('finance.transfer'))}
                       amount={tx.amount}
                       currency={t('common.currency')}
                       type={tx.type}
-                      walletName={tx.type === 'transfer' && tx.to_walletName ? `${tx.walletName} → ${tx.to_walletName}` : tx.walletName}
+                      walletName={txTime ? `${txTime} • ${baseWalletLabel}` : baseWalletLabel}
                       formatMoney={formatMoney}
                       icon={
                         tx.type === 'income' ? <ArrowDown size={15} /> :
@@ -220,7 +225,8 @@ export default function HistoryTab({
                       onEdit={() => onEdit(tx)}
                       onDelete={() => onDelete(tx.id)}
                     />
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ))

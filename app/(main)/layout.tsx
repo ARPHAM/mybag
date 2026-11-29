@@ -46,19 +46,21 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       const data: any = await getUserProfile(force);
       if (data.user) {
         setUser({ ...data.user, overdueCount: data.overdueCount || 0 });
-        // Đồng bộ cấu hình hình nền đa thiết bị từ Database xuống LocalStorage nếu có
+        // Đồng bộ cấu hình hình nền đa thiết bị từ Database theo bản mới nhất từ server (v1.4)
         if (data.user.custom_wallpapers) {
           const { desktop, mobile, overlay_dim } = data.user.custom_wallpapers;
           let changed = false;
-          if (desktop && !localStorage.getItem('sao-custom-bg-desktop')) {
-            localStorage.setItem('sao-custom-bg-desktop', desktop);
+          if (typeof desktop === 'string' && desktop !== (localStorage.getItem('sao-custom-bg-desktop') || '')) {
+            if (desktop) localStorage.setItem('sao-custom-bg-desktop', desktop);
+            else localStorage.removeItem('sao-custom-bg-desktop');
             changed = true;
           }
-          if (mobile && !localStorage.getItem('sao-custom-bg-mobile')) {
-            localStorage.setItem('sao-custom-bg-mobile', mobile);
+          if (typeof mobile === 'string' && mobile !== (localStorage.getItem('sao-custom-bg-mobile') || '')) {
+            if (mobile) localStorage.setItem('sao-custom-bg-mobile', mobile);
+            else localStorage.removeItem('sao-custom-bg-mobile');
             changed = true;
           }
-          if (typeof overlay_dim === 'number' && !localStorage.getItem('sao-bg-overlay')) {
+          if (typeof overlay_dim === 'number' && String(overlay_dim) !== localStorage.getItem('sao-bg-overlay')) {
             localStorage.setItem('sao-bg-overlay', String(overlay_dim));
             changed = true;
           }
@@ -66,7 +68,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             window.dispatchEvent(new CustomEvent('sao-wallpaper-changed'));
           }
         }
-        // Đồng bộ theme_color & font_scale từ server (v1.2)
+        // Đồng bộ theme_color, font_scale & yui_nickname từ server (v1.2-v1.4)
         if (data.user.theme_color && data.user.theme_color !== localStorage.getItem('sao-theme')) {
           localStorage.setItem('sao-theme', data.user.theme_color);
           setThemeColor(data.user.theme_color);
@@ -74,6 +76,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         if (data.user.font_scale && data.user.font_scale !== localStorage.getItem('sao-font-scale')) {
           localStorage.setItem('sao-font-scale', data.user.font_scale);
           setFontScale(data.user.font_scale);
+        }
+        if (data.user.yui_nickname && data.user.yui_nickname !== localStorage.getItem('sao-yui-nickname')) {
+          localStorage.setItem('sao-yui-nickname', data.user.yui_nickname);
         }
       }
     } catch (err) {

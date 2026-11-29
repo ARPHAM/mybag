@@ -33,6 +33,27 @@ export async function GET(req: Request) {
   }
 }
 
+function normalizeIngredients(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      if (typeof item === 'string') return item.trim();
+      if (item && typeof item === 'object') {
+        const obj = item as { name?: unknown; quantity?: unknown; qty?: unknown; unit?: unknown };
+        const name = typeof obj.name === 'string' ? obj.name.trim() : '';
+        const q = obj.quantity ?? obj.qty;
+        const unit = typeof obj.unit === 'string' ? obj.unit.trim() : '';
+        if (!name) return '';
+        if (q !== undefined && q !== null && String(q).trim() !== '') {
+          return unit ? `${name} (${q} ${unit})` : `${name} (${q})`;
+        }
+        return name;
+      }
+      return '';
+    })
+    .filter(Boolean);
+}
+
 export async function POST(req: Request) {
   try {
     await dbConnect();
@@ -59,7 +80,7 @@ export async function POST(req: Request) {
     const newRecipe = await Recipe.create({
       user_id: decoded.userId,
       name: nameStr,
-      ingredients: Array.isArray(ingredients) ? ingredients : [],
+      ingredients: normalizeIngredients(ingredients),
       instructions: typeof instructions === 'string' ? instructions.trim() : undefined,
     });
 

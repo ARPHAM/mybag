@@ -34,6 +34,7 @@ export default function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
   const [activeTheme, setActiveTheme] = useState('cyan');
   const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const [yuiNickname, setYuiNickname] = useState('Papa');
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -45,6 +46,10 @@ export default function SettingsPage() {
     const savedScale = localStorage.getItem('sao-font-scale');
     if (savedScale === 'normal' || savedScale === 'large' || savedScale === 'xlarge') {
       setFontScale(savedScale);
+    }
+    const savedNick = localStorage.getItem('sao-yui-nickname');
+    if (savedNick) {
+      setYuiNickname(savedNick);
     }
   }, []);
 
@@ -65,6 +70,12 @@ export default function SettingsPage() {
     localStorage.setItem('sao-font-scale', scale);
     window.dispatchEvent(new CustomEvent('sao-font-scale-changed', { detail: scale }));
     updateUserPreferences({ font_scale: scale }).catch((err) => console.error(err));
+  };
+
+  const handleYuiNicknameSelect = (nick: string) => {
+    setYuiNickname(nick);
+    localStorage.setItem('sao-yui-nickname', nick);
+    updateUserPreferences({ yui_nickname: nick }).catch((err) => console.error(err));
   };
 
   const handleLogout = async () => {
@@ -169,6 +180,37 @@ export default function SettingsPage() {
                   <div style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: 4 }}>
                     {opt.desc}
                   </div>
+                </button>
+              );
+            })}
+          </div>
+        </SaoPanel>
+
+        {/* SECTION 2C: YUI NICKNAME PERSONALIZATION (v1.3) */}
+        <SaoPanel
+          variant="primary"
+          title={language === 'en' ? 'Yui Preferred Addressing' : 'Danh xưng Yui gọi bạn'}
+          icon={<Shield size={20} />}
+          className={styles.sectionPanel}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            {['Papa', 'Chị', 'Anh', 'Bạn'].map((nick) => {
+              const active = yuiNickname === nick;
+              return (
+                <button
+                  key={nick}
+                  type="button"
+                  onClick={() => handleYuiNicknameSelect(nick)}
+                  style={{
+                    padding: '8px 18px',
+                    background: active ? 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.18)' : 'rgba(6, 18, 35, 0.55)',
+                    border: active ? '1.5px solid var(--sao-primary-hex, #00f0ff)' : '1px solid rgba(255, 255, 255, 0.14)',
+                    color: active ? 'var(--sao-primary-hex, #00f0ff)' : '#e2e8f0',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  {nick}
                 </button>
               );
             })}

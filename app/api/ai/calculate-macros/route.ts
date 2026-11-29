@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import MealLog from '@/models/MealLog';
 import { verifyToken } from '@/lib/auth';
@@ -26,6 +27,9 @@ export async function POST(req: Request) {
 
     if (!mealId || !food_name) {
       return NextResponse.json({ error: 'Thiếu mealId hoặc food_name' }, { status: 400 });
+    }
+    if (!mongoose.Types.ObjectId.isValid(String(mealId))) {
+      return NextResponse.json({ error: 'mealId không hợp lệ' }, { status: 400 });
     }
 
     const meal = await MealLog.findOne({ _id: mealId, user_id: decoded.userId });

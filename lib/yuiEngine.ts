@@ -668,7 +668,7 @@ export async function buildUserSystemContext(
     keywordTxPromise,
     needFinances ? Debt.find({ user_id: userId, status: { $ne: 'paid' } }).lean() : Promise.resolve([]),
     needFinances ? Budget.find({ user_id: userId, month: bounds.currentMonthStr }).lean() : Promise.resolve([]),
-    needInventory ? Inventory.find({ user_id: userId }).sort({ quantity: -1, expiryDate: 1 }).limit(35).lean() : Promise.resolve([]),
+    needInventory ? Inventory.find({ user_id: userId }).sort({ quantity: -1, expiryDate: 1 }).limit(80).lean() : Promise.resolve([]),
     needTasks ? Task.find({ user_id: userId, status: { $in: ['PENDING', 'IN_PROGRESS'] } }).sort({ due_date: 1 }).lean() : Promise.resolve([]),
     needTasks ? Task.find({ user_id: userId, status: 'OVERDUE' }).sort({ due_date: 1 }).limit(10).lean() : Promise.resolve([]),
     needTasks ? Task.find({ user_id: userId, status: 'COMPLETED' }).sort({ completed_at: -1, updatedAt: -1 }).limit(5).lean() : Promise.resolve([]),
@@ -692,6 +692,7 @@ export async function buildUserSystemContext(
   const context: Record<string, any> = {
     thong_tin_nhan_vat: {
       ten: (user as any)?.username || 'Papa',
+      danh_xung_goi_nguoi_dung: (user as any)?.yui_nickname || 'Papa',
       level: (user as any)?.level || 1,
       hp: `${(user as any)?.current_hp || 0}/${(user as any)?.max_hp || 1200}`,
       mp: `${(user as any)?.current_mp || 0}/${(user as any)?.max_mp || 500}`,
@@ -798,15 +799,21 @@ export async function buildUserSystemContext(
   }
 
   if (needInventory) {
-    const active = (inventoryItems as any[]).filter(item => (Number(item.quantity) || 0) > 0);
+    // Giữ lại toàn bộ thực phẩm còn tồn kho (quantity > 0) VÀ toàn bộ gia vị (kể cả gia vị đang "out" có quantity = 0 để Yui luôn thấy ID khi Papa mua bổ sung & chỉnh trạng thái)
+    const visibleInv = (inventoryItems as any[]).filter(
+      item => (Number(item.quantity) || 0) > 0 || item.category === 'spices'
+    );
     context.kho_do_va_cong_thuc = {
-      kho_do_hien_co: active.map(i => ({
+      kho_do_hien_co: visibleInv.map(i => ({
         id: i._id.toString(),
         ten: i.name,
         so_luong: i.quantity,
         don_vi: i.unit,
         danh_muc: i.category,
-        trang_thai: i.stock_status || 'stable',
+        trang_thai: i.stock_status || (i.category === 'spices' ? ((Number(i.quantity) || 0) <= 0 ? 'out' : 'stable') : 'stable'),
+        gia_tri_uoc_tinh: Math.round(Number(i.totalValue) || 0),
+        wallet_id: i.wallet_id ? i.wallet_id.toString() : null,
+        walletName: i.walletName || null,
         han_su_dung: i.expiryDate ? getVnDateStr(i.expiryDate) : null
       })),
       cong_thuc_nau_an: (recipes as any[]).map(r => ({
@@ -1118,7 +1125,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - If Papa mentions a wallet ("cash", "momo", "mb"), pick the matching wallet's id from "danh_sach_vi". If not specified or not found, use the first wallet in "danh_sach_vi".
    - NEVER invent or hallucinate IDs. If an item to update or delete is NOT found in <user_context>, set "actions": [] and explain gently in "reply".
    - STRICT DOCUMENT & SCHEDULE GROUNDING: When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
-3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets.
+3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time.
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
    - If Papa is asking for information, advice, or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply.
    - If Papa wants to record, update, or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved anything without putting the action in "actions".
@@ -1128,12 +1135,20 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
 5. MEALS, COOKING, PANTRY FOOD & NUTRITIONAL ANALYSIS:
    - NO DUPLICATE EXPENSE FOR EAT-OUT MEALS: When Papa eats out ("source": "eat_out"), "amount" and "wallet_id" inside "meal" AUTOMATICALLY deduct the wallet and record an expense. NEVER generate a separate duplicate "expense" action!
    - HOME COOKING ("source": "home"): Main food items (meat, fish, eggs, vegetables, rice, tofu) cooked at home must be listed in "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] matching items from "kho_do_hien_co". The backend auto-deducts them, so do NOT create duplicate "update_inventory" calls for main food ingredients!
-   - SPICES & CONDIMENTS IN PANTRY: Spices (lemongrass, ginger, dry shallots, garlic, caramel sauce, cooking oil) are managed by usage status ("stock_status": "stable" | "low" | "out") rather than rigid gram weights. When creating pantry spices ("create_inventory"), set category: "spices", stock_status: "stable", unit: "pack" or "jar" or "bottle", and quantity: 1 (or 0 if out). Do NOT put entire bottles into "ingredients_used". When a spice is reported empty, use "update_inventory" with "stock_status": "out" (and "operation": "set", "quantity": 0), and optionally suggest "create_shopping_item".
+   - SPICES & CONDIMENTS IN PANTRY (INCLUDING RESTOCKING EXISTING SPICES): Spices (salt, seasoning powder, cooking oil, fish sauce, lemongrass, ginger, dry shallots, garlic, caramel sauce) are managed by usage status ("stock_status": "stable" | "low" | "out") rather than rigid gram weights. When creating a NEW spice ("create_inventory"), set category: "spices", stock_status: "stable", unit: "pack" or "jar" or "bottle", and quantity: 1 (or 0 if out). Do NOT put entire bottles into "ingredients_used". When a spice is reported empty, use "update_inventory" with "stock_status": "out" (and "operation": "set", "quantity": 0), and optionally suggest "create_shopping_item".
+     * RESTOCKING AN EXISTING SPICE: When Papa buys a spice (e.g. salt, seasoning powder, cooking oil) that ALREADY EXISTS in "kho_do_hien_co" (even if currently "low" or "out"), or asks to record expense history and set stock to "stable": DO NOT create a duplicate inventory item! Use "purchase_shopping" with "add_to_inventory": false (or "expense" with category "food") to log the payment, PLUS "update_inventory" pointing to the existing spice's "inv_id" with "stock_status": "stable" (and quantity >= 1, NEVER 0).
    - CROSS-REFERENCING RECIPES WITH PANTRY FOR SHOPPING ADVICE: When Papa asks what is missing in the pantry or what to buy ("còn thiếu gì cần mua không", "what do we need to buy to cook"): You MUST cross-reference ingredients in active / recent recipes ("cong_thuc_nau_an") against current pantry stock ("kho_do_hien_co") and shopping list ("danh_sach_mua_sam_can_mua"). If an ingredient or spice required by a recipe (e.g. sugar, fish sauce, garlic, ginger) is missing or out of stock in the pantry and not yet on the shopping list, proactively highlight it and suggest adding it to the shopping list ("create_shopping_item")!
-   - CONSUMING PANTRY FOOD / SNACKS & AUTOMATIC INVENTORY DEDUCTION: When Papa says "eat", "ate", "having a snack", "ate until only X packs left", "ate and now only 36 packs": This IS an eating event! You MUST generate a SINGLE "meal" action with "source": "home", "meal_tier": "LIGHT", 4 macro metrics, and put the consumed items into "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }]. The backend AUTOMATICALLY deducts "qty" from the inventory!
-     * NEVER create a separate "update_inventory" action alongside "meal"! Creating both causes a duplicate double-deduction (*2)!
-     * If Papa says direct quantity (e.g. "Ăn 3 gói cay cay"): put "qty": 3 into "ingredients_used".
-     * If Papa specifies remaining quantity (e.g. "Ăn cay cay chỉ còn 36 gói", "Ăn đến khi kho còn 36 gói"): subtract the remaining count from the current inventory count to compute the consumed quantity for "qty" in "ingredients_used" (e.g. current 39 packs - 36 remaining = "qty": 3).
+   - CONSUMING PANTRY FOOD VS GIVING TO OTHERS / DISCARDING:
+     * WHEN PAPA EATS FROM PANTRY: Generate a SINGLE "meal" action with "source": "home", "meal_tier": "LIGHT", 4 macro metrics, and put Papa's consumed items into "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }]. The backend AUTOMATICALLY deducts "qty" from inventory, so NEVER add a duplicate "update_inventory" when Papa ONLY ate!
+       - Direct quantity (e.g. "Ate 3 packs"): put "qty": 3 in "ingredients_used".
+       - Remaining quantity (e.g. "Ate until 36 packs left"): subtract remaining from current stock (e.g. 39 - 36 = "qty": 3).
+     * WHEN GIVEN TO SOMEONE ELSE OR DISCARDED (NOT PAPA EATING, e.g. "Cho e Kiên ăn hết chỗ cay cay còn lại", "Cho em Kiên ăn bánh cay cay"):
+       - This is NOT Papa's meal! NEVER generate a "meal" action (never log someone else's food as Papa's calories/meal history).
+       - REAL CASHFLOW & PANTRY ASSET BALANCING: When food leaves the pantry, the system refunds the food asset value to the wallet. Because real money did NOT return to Papa's pocket and the food was consumed by someone else, you MUST generate BOTH:
+         (1) "update_inventory" ("operation": "discard" if all gone, or "deduct" if partial) to remove from pantry.
+         (2) AND "expense" with "description": "Cho [person] ăn [food]" (e.g. "Cho em Kiên ăn bánh cay cay"), "category": "food", "amount": <totalValue of food given away>, and "wallet_id": <wallet of the pantry item>.
+         * This ensures net cashflow is 0 (refund + expense = 0), and personal bookkeeping has a clear expense record of who consumed it!
+     * WHEN PAPA BOTH EATS PART A AND GIVES/DISCARDS PART B: Generate ALL 3 actions in order: (1) "meal" FIRST with ONLY Papa's consumed quantity in "ingredients_used", (2) "update_inventory" SECOND (operation: "discard" or "deduct"), AND (3) "expense" THIRD for the portion given to someone else ("description": "Cho [person] ăn [food]", amount: <value of portion given>, wallet_id: <wallet of pantry item>).
    - DETAILED INGREDIENTS & MANDATORY 4 MACROS: Always estimate specific ingredients in "ai_description" and realistic values for "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). NEVER leave protein, fat, or carbs as 0!
    - NUTRITIONAL ANALYSIS IN "reply" & VISUAL OBSERVATION: Provide thoughtful nutritional feedback in "reply" (calories, protein/carb/fat balance, health tips). When Papa attaches a photo, actively observe and comment on the real visual details seen in the photo.
 6. PAYING ON BEHALF & IMMEDIATE REPAYMENT (TRANSFER AS CASHFLOW):
@@ -1201,7 +1216,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - HIỂU TIẾNG LÓNG TIỀN TỆ & VĂN PHONG THƯỜNG DÂN VIỆT NAM: 1 xị / 1 lít / 1 lốp = 100.000đ; 1 củ / 1 chai = 1.000.000đ; X củ rưỡi = X.500.000đ (VD: 3 củ rưỡi = 3.500.000đ); 1 xị 2 = 120.000đ. Luôn giải mã đầy đủ các câu không dấu, viết tắt ("dl" = deadline, "ck" = chuyển khoản, "cf" = cà phê) và câu gộp nhiều hành động; trường "reply" LUÔN PHẢI có nội dung đầy đủ, ấm áp và bám sát số liệu trong <user_context> (tuyệt đối không trả chuỗi rỗng).
    - TUYỆT ĐỐI KHÔNG TỰ BỊA ID. Nếu đối tượng cần sửa/xóa không tồn tại trong <user_context>, đặt "actions": [] và giải thích nhẹ nhàng trong "reply".
    - ĐỐI SOÁT CHÍNH XÁC TỪNG ĐỊA ĐIỂM & MỐC GIỜ TRONG THÔNG BÁO / TÀI LIỆU / ẢNH (DOCUMENT & SCHEDULE GROUNDING): Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
-3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC.
+3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại.
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
    - Nếu Papa hỏi thông tin, tư vấn, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply".
    - Nếu Papa yêu cầu ghi chép, cập nhật, hủy xóa: tạo thẻ hành động trong "actions" để Papa xác nhận. Tuyệt đối KHÔNG nói dối "Yui đã lưu/ghi nhận" khi "actions": [].
@@ -1212,12 +1227,19 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - BẮT BUỘC DÙNG ACTION "meal" CHO MỌI MÓN ĂN / ĐỒ UỐNG: Bất cứ khi nào Papa ăn hoặc uống món cụ thể (VD: "ăn cơm tấm 40k", "ăn phở bò 55k", "uống trà sữa / matcha kem cheese 55k", kể cả khi gộp chung trong câu có đổ xăng/thu nhập), BẮT BUỘC tạo action "meal" ("source": "eat_out", "meal_tier": "HEAVY"|"LIGHT"|"DRINK", đủ 4 macros + "amount" + "wallet_id") chứ KHÔNG tạo "expense" thường, để Papa vừa được hồi HP, vừa ghi Calo/Macros, vừa tự động trừ ví!
    - TUYỆT ĐỐI KHÔNG TẠO EXPENSE THỪA KHI ĂN NGOÀI: Khi Papa ăn ngoài có trả tiền ("source": "eat_out"), trường "amount": <số tiền> và "wallet_id": <id_ví> trong action "meal" ĐÃ TỰ ĐỘNG khấu trừ số dư ví và tạo giao dịch chi tiêu tương ứng trong hệ thống. TUYỆT ĐỐI KHÔNG tạo thêm action "expense" trùng lặp vì sẽ khiến Papa bị trừ tiền 2 lần!
    - TỰ NẤU ĂN TẠI NHÀ ("source": "home") & KẾT HỢP BÁO HẾT GIA VỊ: Các nguyên liệu thực phẩm chính (thịt, cá, trứng, rau củ, đậu phụ, gạo/cơm) đưa vào "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] khớp từ "kho_do_hien_co". Backend sẽ tự động khấu trừ kho, KHÔNG tạo thêm "update_inventory" trùng lặp cho thực phẩm chính! Nếu trong CÙNG MỘT CÂU Papa vừa nói tự nấu ăn với nguyên liệu trong kho VỪA báo hết một gia vị (VD: "nấu thịt kho trứng dùng 300g thịt ba chỉ + 4 quả trứng, mà chai nước mắm hết sạch rồi"), BẮT BUỘC phải tạo ĐẦY ĐỦ CẢ HAI: (1) action "meal" ("source": "home", đủ các nguyên liệu chính trong "ingredients_used") VÀ (2) action "update_inventory" ("stock_status": "out") cho gia vị bị hết (kèm "create_shopping_item" nếu hữu ích)! Tuyệt đối không được bỏ quên action "meal"!
-   - GIA VỊ VÀ PHỤ PHẨM ("danh_muc": "spices"): Gia vị (sả, gừng, hành khô, tỏi, nước hàng, dầu ăn, nước mắm, đường...) trong kho được quản lý theo trạng thái sử dụng ("stock_status": "stable" | "low" | "out"), không bắt buộc số lượng gram cứng nhắc. Khi thêm gia vị vào kho ("create_inventory"), đặt category: "spices", stock_status: "stable", unit: "hộp" hoặc "gói" hoặc "chai", và quantity: 1 (hoặc 0 nếu đã hết). TUYỆT ĐỐI KHÔNG thêm cả chai/lọ gia vị vào "ingredients_used". Khi Papa báo hết gia vị ("hết cả...", "hết sạch..."), chuyển trạng thái kho bằng "update_inventory" với "stock_status": "out" (và "operation": "set", "quantity": 0), và có thể tạo thêm "create_shopping_item" để nhắc mua mới!
+   - GIA VỊ VÀ PHỤ PHẨM ("danh_muc": "spices") & MUA BỔ SUNG GIA VỊ ĐÃ CÓ SẴN: Gia vị (muối, bột canh, dầu ăn, sả, gừng, hành khô, tỏi, nước hàng, nước mắm, đường, hạt nêm...) trong kho được quản lý theo trạng thái sử dụng ("stock_status": "stable" | "low" | "out"), không bắt buộc số lượng gram cứng nhắc. Khi thêm gia vị MỚI CHƯA CÓ trong kho ("create_inventory"), đặt category: "spices", stock_status: "stable", unit: "hộp"/"gói"/"chai", quantity: 1 (hoặc 0 nếu đã hết). TUYỆT ĐỐI KHÔNG thêm cả chai/lọ gia vị vào "ingredients_used". Khi Papa báo hết gia vị ("hết cả...", "hết sạch..."), dùng "update_inventory" với "stock_status": "out" (và "operation": "set", "quantity": 0), kèm "create_shopping_item" nếu hữu ích.
+     * MUA BỔ SUNG GIA VỊ ĐÃ CÓ TRONG KHO: Khi Papa đi chợ mua gia vị (VD: bột canh Hải Châu, dầu ăn Meizan...) mà trong "kho_do_hien_co" ĐÃ CÓ SẴN gia vị tương ứng (VD: "Muối bột canh", "Dầu ăn", kể cả đang ở trạng thái "low" hoặc "out"), hoặc Papa dặn "tạo lịch sử và chỉnh mức kho thành vẫn ổn": TUYỆT ĐỐI KHÔNG tạo thêm thẻ gia vị mới trùng lặp trong kho! Hãy đặt "add_to_inventory": false trên "purchase_shopping" (hoặc dùng "expense" danh mục "food") để chỉ ghi lịch sử chi tiêu & trừ ví, ĐỒNG THỜI tạo "update_inventory" trỏ đúng "inv_id" của gia vị đã có với "stock_status": "stable" (và quantity >= 1, TUYỆT ĐỐI KHÔNG để quantity = 0).
    - ĐỐI SOÁT CÔNG THỨC NẤU ĂN VỚI KHO ĐỒ KHI TƯ VẤN THIẾU NGUYÊN LIỆU: Khi Papa hỏi "trong kho còn thiếu gì cần mua không", "cần mua thêm gì để nấu", hoặc vừa tạo/thảo luận công thức: Yui BẮT BUỘC đối soát các nguyên liệu trong các công thức nấu ăn ("cong_thuc_nau_an", đặc biệt công thức gần nhất hoặc vừa tạo) với danh sách nguyên liệu và gia vị hiện có trong kho ("kho_do_hien_co") và danh sách đã lên để mua ("danh_sach_mua_sam_can_mua"). Nếu có nguyên liệu hoặc gia vị (như đường, nước mắm, hành tỏi, tiêu, gừng, nước hàng...) mà công thức yêu cầu nhưng kho chưa có (hoặc đã hết/hết sạch/sắp hết) và chưa nằm trong danh sách mua, Yui BẮT BUỘC chủ động liệt kê rõ ràng và đề xuất thêm vào danh sách mua sắm ("create_shopping_item") cho Papa!
-   - ĂN ĐỒ TRONG KHO (SNACK, BÁNH KẸO, MÌ GÓI, NƯỚC UỐNG...) & TỰ ĐỘNG KHẤU TRỪ KHO: Khi Papa nói "ăn...", "vừa ăn...", "ăn vặt...", "ăn chỉ còn X gói...", "ăn đến khi kho còn X gói...": Đây LÀ một sự kiện ĂN UỐNG! BẮT BUỘC tạo DUY NHẤT 1 hành động "meal" (source: "home", meal_tier: "LIGHT", ước tính đủ 4 chỉ số dinh dưỡng calo/protein/fat/carbs) và đưa món đã ăn vào "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] khớp từ "kho_do_hien_co". Backend hệ thống sẽ TỰ ĐỘNG khấu trừ số lượng này trong kho khi lưu bữa ăn.
-     * TUYỆT ĐỐI KHÔNG tạo thêm action "update_inventory" riêng biệt khi đã có "ingredients_used" trong "meal"! Tạo cả hai sẽ khiến kho đồ bị trừ 2 lần (*2)!
-     * Nếu Papa nói xuôi trực tiếp (ví dụ: "Ăn 3 gói cay cay"): đặt "qty": 3 trong "ingredients_used".
-     * Nếu Papa nói theo số lượng còn lại (ví dụ: "Ăn cay cay chỉ còn 36 gói", "Ăn đến khi kho còn 36 gói thôi"): Yui lấy số lượng hiện có trong kho trừ đi số lượng còn lại để tính ra số lượng ĐÃ ĂN và đưa vào "ingredients_used" (Ví dụ: kho đang có 39 gói, Papa nói ăn còn 36 gói => qty = 39 - 36 = 3 gói)!
+   - ĂN ĐỒ TRONG KHO VS CHO NGƯỜI KHÁC ĂN / VỨT BỎ:
+     * KHI CHỈ PAPA ĂN ĐỒ TRONG KHO (SNACK, BÁNH KẸO, MÌ GÓI...): Tạo DUY NHẤT 1 hành động "meal" (source: "home", meal_tier: "LIGHT", ước tính đủ 4 chỉ số dinh dưỡng calo/protein/fat/carbs) và đưa món Papa ăn vào "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] khớp từ "kho_do_hien_co". Backend sẽ TỰ ĐỘNG khấu trừ số lượng này, nên khi CHỈ Papa ăn thì TUYỆT ĐỐI KHÔNG tạo thêm "update_inventory" riêng biệt để tránh trừ kho 2 lần (*2)!
+       - Nói xuôi ("Ăn 3 gói cay cay"): đặt "qty": 3 trong "ingredients_used".
+       - Nói theo số lượng còn lại ("Ăn cay cay chỉ còn 36 gói"): tính qty = hiện có - còn lại (VD: 39 - 36 = 3).
+     * KHI CHO NGƯỜI KHÁC ĂN / TẶNG / CHIA (KHÔNG PHẢI PAPA ĂN, VD: "Cho e Kiên ăn hết chỗ cay cay còn lại", "cho em Kiên ăn cay cay"):
+       - Đây KHÔNG PHẢI bữa ăn của Papa! TUYỆT ĐỐI KHÔNG tạo action "meal" (không ghi lịch sử ăn uống hay cộng Calo/HP cho Papa).
+       - VÌ TIỀN THỰC KHÔNG VỀ TÚI VÀ THỰC PHẨM ĐÃ XUẤT KHO: Khi trừ kho ("update_inventory" với operation "discard" hoặc "deduct"), hệ thống sẽ hoàn lại giá trị đồ ăn về ví. Để dòng tiền thực tế cân bằng về 0 (không bị tăng tiền ảo) và sổ sách có ghi chép rõ ràng, Yui BẮT BUỘC tạo ĐỒNG THỜI 2 ACTION:
+         (1) Action "update_inventory" (operation: "discard" nếu cho hết, hoặc "deduct" nếu cho một phần) để trừ kho.
+         (2) Action "expense" với "description": "Cho [tên người] ăn [tên món]" (VD: "Cho em Kiên ăn bánh cay cay"), "category": "food", "amount": <giá trị phần đồ ăn cho đi tính theo giá kho>, và "wallet_id" là ví đã mua món kho đó.
+     * KHI TRONG CÙNG 1 CÂU PAPA VỪA ĂN PHẦN A, VỪA CHO NGƯỜI KHÁC ĂN PHẦN B (VD: "Hôm qua ăn 14 gói, còn lại cho e Kiên ăn hết chỗ cay cay còn lại"): BẮT BUỘC tạo ĐẦY ĐỦ CẢ 3 ACTION theo đúng thứ tự: (1) Action "meal" ĐỨNG ĐẦU (chỉ ghi phần Papa ăn, custom_time đúng ngày hôm qua), (2) Action "update_inventory" (operation "discard" hoặc "deduct" để trừ nốt phần cho người khác), VÀ (3) Action "expense" ghi nhận chi phí đồ ăn cho người khác (VD: "Cho em Kiên ăn bánh cay cay", amount là giá trị phần còn lại cho em Kiên, wallet_id là ví mua món kho đó).
    - ĐỊNH LƯỢNG NGUYÊN LIỆU & BẮT BUỘC 4 CHỈ SỐ DINH DƯỠNG: Ước tính cụ thể các thành phần trong "ai_description". Luôn ước tính đủ 4 chỉ số "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). TUYỆT ĐỐI KHÔNG ĐỂ 0 cho protein, fat, carbs!
    - PHÂN TÍCH DINH DƯỠNG CÓ TÂM & QUAN SÁT ẢNH TRỰC QUAN: Trong "reply", Yui phân tích các chỉ số dinh dưỡng của bữa ăn cho Papa (calo, tỉ lệ đạm/béo/tinh bột, ưu điểm và lưu ý sức khỏe). Khi Papa đính kèm ảnh, quan sát kỹ và miêu tả trực quan các chi tiết nhìn thấy từ ảnh trong "reply" và "ai_description".
 6. THANH TOÁN HỘ VÀ ĐƯỢC HOÀN TRẢ NGAY QUA VÍ KHÁC (BẢN CHẤT DÒNG TIỀN TRANSFER):
@@ -1392,8 +1414,127 @@ export function normalizeYuiActions<T extends YuiActionRecord>(actions: T[], now
 // 10. ACTION SANITIZER & GROUNDING (CLEAN, GENERAL & RELIABLE)
 // =========================================================================
 
+/**
+ * Phân tích ý định tiêu thụ đồ trong kho:
+ * - hasGiveOrDiscard: Có cho/tặng/chia cho người khác ăn hoặc bỏ/vứt đồ không?
+ * - papaAlsoAte: Sau khi tách phần cho người khác ăn, Papa có thực sự tự ăn/uống không?
+ * - giveExhaustedRest: Có nói cho/bỏ hết sạch phần còn lại không?
+ */
+export function extractRecipientName(userText?: string): string {
+  if (!userText || typeof userText !== 'string') return 'người quen';
+  const rawMatch = userText.match(/(?:cho|tặng|gửi|chia cho|đưa cho)\s+([a-zA-ZÀ-ỹ0-9\s]+?)(?:\s+(?:ăn|uống|dùng|hết|món|phần|\d+)|$)/i);
+  if (rawMatch && rawMatch[1]?.trim()) {
+    let person = rawMatch[1].trim();
+    person = person
+      .replace(/^(?:e|e\.)\s+/i, 'em ')
+      .replace(/^(?:a|a\.)\s+/i, 'anh ')
+      .replace(/^(?:c|c\.)\s+/i, 'chị ');
+    return capitalizeFirst(cleanTemporalWords(person));
+  }
+  return 'người quen';
+}
+
+export function analyzePantryConsumptionIntent(userText?: string): {
+  hasGiveOrDiscard: boolean;
+  papaAlsoAte: boolean;
+  giveExhaustedRest: boolean;
+} {
+  if (!userText || typeof userText !== 'string') {
+    return { hasGiveOrDiscard: false, papaAlsoAte: false, giveExhaustedRest: false };
+  }
+  const norm = normalizeVietnamese(userText);
+
+  const giveClausePatterns: RegExp[] = [
+    /\bcho\s+(?!yui\b|papa\b|minh\b|toi\b|ban\s+than\b)[a-z0-9]+(?:\s+[a-z0-9]+){0,3}\s+(?:an|uong|dung|mang\s+ve|dem\s+ve)\b/gi,
+    /\b(?:em|e|anh|a|chi|c|ban|me|bo|vo|chong|con|chau|dong\s+nghiep|hang\s+xom|nguoi\s+khac)\s+(?:[a-z0-9]+\s+)?(?:an|uong)\s+(?:het|not|sach|cho|phan|goi|cai|qua|hop|chai|lon)\b/gi,
+    /\b(?:tang|bieu|chia\s+cho|dua\s+cho|gui\s+cho|vut|bo\s+di|do\s+di|hu\s+hong|thiu)\b/gi,
+    /\b(?:gave|give|giving|shared|share|fed|feed|threw\s+away|discarded|spoiled)\b/gi,
+    /\bfor\s+(?!me\b|myself\b)[a-z0-9]+(?:\s+[a-z0-9]+){0,2}\s+to\s+(?:eat|drink)\b/gi
+  ];
+
+  let hasGiveOrDiscard = false;
+  let stripped = norm;
+  for (const pat of giveClausePatterns) {
+    pat.lastIndex = 0;
+    if (pat.test(stripped)) {
+      hasGiveOrDiscard = true;
+      pat.lastIndex = 0;
+      stripped = stripped.replace(pat, ' ');
+    }
+  }
+
+  const papaAlsoAte = /\b(an|an\s+vat|tu\s+nau|uong|eat|ate|eaten|eating|drank|drink)\b/i.test(stripped);
+  const giveExhaustedRest =
+    hasGiveOrDiscard &&
+    /\b(het|het\s+sach|toan\s+bo|con\s+lai|all\s+the\s+rest|finished\s+all)\b/i.test(norm);
+
+  return { hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest };
+}
+
+const SPICE_SYNONYM_GROUPS: string[][] = [
+  ['muoi', 'bot canh'],
+  ['dau an'],
+  ['nuoc mam'],
+  ['nuoc tuong', 'xi dau'],
+  ['duong'],
+  ['bot ngot', 'mi chinh'],
+  ['hat nem'],
+  ['hat tieu', 'tieu'],
+  ['dau hao'],
+  ['tuong ot'],
+  ['tuong ca'],
+  ['giam'],
+  ['sa te'],
+  ['nuoc hang', 'nuoc mau'],
+  ['hanh kho', 'hanh tim'],
+  ['toi'],
+  ['gung'],
+  ['ngu vi huong'],
+  ['bot nghe', 'nghe'],
+  ['bot ot', 'ot bot']
+];
+
+/**
+ * Tìm món gia vị đã tồn tại trong kho (kể cả đang ở trạng thái out / quantity = 0)
+ * để tránh tạo trùng lặp khi Papa mua bổ sung gia vị.
+ */
+export function findMatchingExistingSpice(itemName: string, allInv: any[]): any | null {
+  if (!itemName || !Array.isArray(allInv) || allInv.length === 0) return null;
+  const spices = allInv.filter((i) => i && i.category === 'spices');
+  if (spices.length === 0) return null;
+
+  const normName = normalizeVietnamese(cleanTemporalWords(itemName));
+  if (!normName) return null;
+
+  const direct = spices.find((s) => {
+    const sn = normalizeVietnamese(s.name || '');
+    return sn && (sn === normName || normName.includes(sn) || sn.includes(normName));
+  });
+  if (direct) return direct;
+
+  const hasTerm = (text: string, term: string) =>
+    term.length <= 4
+      ? new RegExp(`(?:^|\\s)${term}(?:$|\\s)`).test(text)
+      : text.includes(term);
+
+  for (const group of SPICE_SYNONYM_GROUPS) {
+    if (group.some((t) => hasTerm(normName, t))) {
+      const matched = spices.find((s) => {
+        const sn = normalizeVietnamese(s.name || '');
+        return sn && group.some((t) => hasTerm(sn, t));
+      });
+      if (matched) return matched;
+    }
+  }
+
+  return null;
+}
+
 export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], userText?: string, now: Date = new Date()): Promise<any[]> {
   if (!Array.isArray(rawActions) || rawActions.length === 0) return [];
+
+  const { hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest } = analyzePantryConsumptionIntent(userText);
+  const onlyOthersAte = hasGiveOrDiscard && !papaAlsoAte;
 
   const [allWallets, allInv, openDebts, activeTasks, recurringCalendarEvents, recentCalendarEvents, shoppingItems] = await Promise.all([
     Wallet.find({ user_id: userId }).lean(),
@@ -1664,9 +1805,15 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       a.quantity = Math.max(0.01, Number(a.quantity) || 1);
       a.unit = a.unit || 'món';
       a.amount = Math.max(0, Math.round(Number(a.amount) || 0));
+      if (a.inventory_category === 'spices') {
+        a.stock_status = ['stable', 'low', 'out'].includes(a.stock_status) ? a.stock_status : 'stable';
+      }
       if (a.amount > 0) {
         const w = resolveWalletId(a.wallet_id, a.walletName);
-        if (w) a.wallet_id = w.id;
+        if (w) {
+          a.wallet_id = w.id;
+          a.walletName = w.name;
+        }
       }
       if (!a.shopping_item_id) {
         const normN = normalizeVietnamese(a.name);
@@ -1683,7 +1830,7 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       a.category = ['food', 'spices', 'utilities'].includes(a.category) ? a.category : 'food';
       if (a.category === 'spices') {
         a.stock_status = ['stable', 'low', 'out'].includes(a.stock_status) ? a.stock_status : 'stable';
-        a.quantity = a.stock_status === 'out' ? 0 : Math.max(0, Number(a.quantity) || 1);
+        a.quantity = a.stock_status === 'out' ? 0 : Math.max(1, Number(a.quantity) || 1);
         a.unit = a.unit || 'hộp';
       } else {
         a.quantity = Math.max(0.01, Number(a.quantity) || 1);
@@ -1692,7 +1839,10 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       }
       if (a.amount && Number(a.amount) > 0) {
         const w = resolveWalletId(a.wallet_id, a.walletName);
-        if (w) a.wallet_id = w.id;
+        if (w) {
+          a.wallet_id = w.id;
+          a.walletName = w.name;
+        }
       }
       sanitized.push(a);
       continue;
@@ -1706,7 +1856,7 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
         a.category = item.category;
         a.unit = item.unit;
 
-        // Bất kỳ món đồ nào thuộc danh mục "spices" (Gia vị / Phụ phẩm): mục đích chính khi người dùng báo hết là chuyển trạng thái kho
+        // Bất kỳ món đồ nào thuộc danh mục "spices" (Gia vị / Phụ phẩm): giữ đúng trạng thái stable/low/out, chỉ đặt quantity=0 khi out/discard
         const isSpice = item.category === 'spices';
         if (isSpice) {
           // Xóa gia vị khỏi meal.ingredients_used nếu lỡ bị nhét vào
@@ -1715,21 +1865,27 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
               act.ingredients_used = act.ingredients_used.filter((ing: any) => String(ing.invId) !== String(item._id));
             }
           }
-          if (a.stock_status || a.operation === 'discard' || a.quantity === 0) {
-            a.stock_status = a.stock_status || 'out';
+          const validStatus = ['stable', 'low', 'out'].includes(a.stock_status) ? a.stock_status : undefined;
+          if (validStatus) {
+            a.stock_status = validStatus;
+            a.quantity = validStatus === 'out' ? 0 : Math.max(1, Number(a.quantity) || Number(item.originalQuantity) || 1);
+          } else if (a.operation === 'discard' || a.quantity === 0) {
+            a.stock_status = 'out';
             a.quantity = 0;
           }
           sanitized.push(a);
           continue;
         }
 
-        // Đối với thực phẩm chính (thịt, cá, rau, trứng,...): nếu đã nằm trong ingredients_used của meal rồi thì không push update_inventory để tránh trừ kho 2 lần
-        const alreadyDeductedInMeal = sanitized.some(
-          (act) => act.actionType === 'meal' && act.source === 'home' && Array.isArray(act.ingredients_used) &&
-            act.ingredients_used.some((ing: any) => String(ing.invId) === String(item._id))
-        );
-        if (alreadyDeductedInMeal) {
-          continue;
+        // Đối với thực phẩm chính: chỉ chặn update_inventory trùng lặp khi KHÔNG có ý định cho người khác ăn / bỏ đi phần khác
+        if (!hasGiveOrDiscard) {
+          const alreadyDeductedInMeal = sanitized.some(
+            (act) => act.actionType === 'meal' && act.source === 'home' && Array.isArray(act.ingredients_used) &&
+              act.ingredients_used.some((ing: any) => String(ing.invId) === String(item._id))
+          );
+          if (alreadyDeductedInMeal) {
+            continue;
+          }
         }
 
         sanitized.push(a);
@@ -1798,8 +1954,131 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     }
   }
 
-  // Khấu trừ kho tự động qua bữa ăn (Tránh trừ 2 lần *2 & KHÔNG ghi đè bữa ăn ngoài / bữa nhiều nguyên liệu):
-  if (userText && /\b(an|an vat|an cay cay|an banh|an keo|an snack|an mi|an thuc pham|uong)\b/i.test(normalizeVietnamese(userText))) {
+  // Bảo vệ Case #2: Khi Papa CHỈ cho người khác ăn / tặng / vứt bỏ đồ trong kho (Papa không ăn),
+  // tuyệt đối KHÔNG giữ lại action "meal" (tránh ghi nhầm Calo/lịch sử ăn uống cho Papa).
+  // ĐỒNG THỜI tạo giao dịch "expense" cho người nhận vì tiền thực không về túi và thực phẩm đã xuất kho (cân bằng dòng tiền hoàn kho về 0)!
+  if (onlyOthersAte) {
+    const recipient = extractRecipientName(userText);
+    const nextSanitized: any[] = [];
+    const existingUpdateIds = new Set(
+      sanitized
+        .filter((a) => a.actionType === 'update_inventory')
+        .map((a) => String(a.inv_id || a.invId || ''))
+    );
+
+    for (const act of sanitized) {
+      if (act.actionType === 'meal' && act.source === 'home') {
+        const ings = Array.isArray(act.ingredients_used) ? act.ingredients_used : [];
+        if (ings.length > 0) {
+          for (const ing of ings) {
+            const matched = findInv(ing.invId, ing.name);
+            if (matched && !existingUpdateIds.has(String(matched._id))) {
+              existingUpdateIds.add(String(matched._id));
+              const ingQty = Number(ing.qty) || Number(matched.quantity) || 1;
+              const givenAmount = Math.round(
+                giveExhaustedRest || ingQty >= (Number(matched.quantity) || 1)
+                  ? (Number(matched.totalValue) || 0)
+                  : (((Number(matched.totalValue) || 0) / Math.max(1, Number(matched.quantity) || 1)) * ingQty)
+              );
+
+              nextSanitized.push({
+                actionType: 'update_inventory',
+                inv_id: String(matched._id),
+                name: matched.name,
+                category: matched.category,
+                unit: matched.unit,
+                operation: giveExhaustedRest ? 'discard' : 'deduct',
+                ...(giveExhaustedRest ? { quantity: 0 } : { delta_quantity: ingQty }),
+                refund_to_wallet: true
+              });
+
+              if (givenAmount > 0) {
+                const wId = matched.wallet_id ? String(matched.wallet_id) : (defaultWallet ? String(defaultWallet._id) : undefined);
+                const wName = matched.walletName || defaultWallet?.name;
+                nextSanitized.push({
+                  actionType: 'expense',
+                  amount: givenAmount,
+                  category: 'food',
+                  description: cleanActionDescription(`Cho ${recipient} ăn ${cleanTemporalWords(matched.name)}`),
+                  wallet_id: wId,
+                  walletName: wName,
+                  custom_time: act.custom_time || formatVnIsoString(now)
+                });
+              }
+            }
+          }
+        } else {
+          const matchedByFood = findInv(undefined, act.food_name);
+          if (matchedByFood && !existingUpdateIds.has(String(matchedByFood._id))) {
+            existingUpdateIds.add(String(matchedByFood._id));
+            const givenAmount = Math.round(Number(matchedByFood.totalValue) || 0);
+            nextSanitized.push({
+              actionType: 'update_inventory',
+              inv_id: String(matchedByFood._id),
+              name: matchedByFood.name,
+              category: matchedByFood.category,
+              unit: matchedByFood.unit,
+              operation: 'discard',
+              quantity: 0,
+              refund_to_wallet: true
+            });
+
+            if (givenAmount > 0) {
+              const wId = matchedByFood.wallet_id ? String(matchedByFood.wallet_id) : (defaultWallet ? String(defaultWallet._id) : undefined);
+              const wName = matchedByFood.walletName || defaultWallet?.name;
+              nextSanitized.push({
+                actionType: 'expense',
+                amount: givenAmount,
+                category: 'food',
+                description: cleanActionDescription(`Cho ${recipient} ăn ${cleanTemporalWords(matchedByFood.name)}`),
+                wallet_id: wId,
+                walletName: wName,
+                custom_time: act.custom_time || formatVnIsoString(now)
+              });
+            }
+          }
+        }
+        continue;
+      }
+      nextSanitized.push(act);
+    }
+
+    // Nếu LLM đã phát đúng update_inventory nhưng thiếu action expense ghi nhận cho người nhận
+    const hasExp = nextSanitized.some((a) => a.actionType === 'expense');
+    if (!hasExp) {
+      for (const act of nextSanitized) {
+        if (act.actionType === 'update_inventory') {
+          const matched = findInv(act.inv_id || act.invId, act.name);
+          if (matched && (Number(matched.totalValue) || 0) > 0) {
+            const givenQty = Number(act.delta_quantity) || Number(matched.quantity) || 1;
+            const givenAmount = Math.round(
+              giveExhaustedRest || act.operation === 'discard' || act.quantity === 0
+                ? (Number(matched.totalValue) || 0)
+                : (((Number(matched.totalValue) || 0) / Math.max(1, Number(matched.quantity) || 1)) * givenQty)
+            );
+            if (givenAmount > 0) {
+              act.refund_to_wallet = true;
+              nextSanitized.push({
+                actionType: 'expense',
+                amount: givenAmount,
+                category: 'food',
+                description: cleanActionDescription(`Cho ${recipient} ăn ${cleanTemporalWords(matched.name)}`),
+                wallet_id: matched.wallet_id ? String(matched.wallet_id) : (defaultWallet ? String(defaultWallet._id) : undefined),
+                walletName: matched.walletName || defaultWallet?.name,
+                custom_time: formatVnIsoString(now)
+              });
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    sanitized = nextSanitized;
+  }
+
+  // Khấu trừ kho tự động qua bữa ăn (CHỈ chạy khi Papa thực sự ăn - KHÔNG chạy khi chỉ cho người khác ăn):
+  if (!onlyOthersAte && userText && /\b(an|an vat|an cay cay|an banh|an keo|an snack|an mi|an thuc pham|uong)\b/i.test(normalizeVietnamese(userText))) {
     const normText = normalizeVietnamese(userText);
     const remainMatch = userText.match(/(?:còn|chi con|con lai|den khi.*còn|den luc.*còn)\s*([0-9xX*+\-/\s]+)\s*(gói|hop|hộp|chai|lon|cái|cai|kg|g|quả|qua)?/i);
 
@@ -1869,7 +2148,7 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
             fat: 5,
             carbs: 20,
             ai_description: `${matchedItem.name} ăn vặt tại nhà`,
-            custom_time: formatVnIsoString(new Date()),
+            custom_time: formatVnIsoString(now),
             ingredients_used: []
           };
           sanitized.unshift(mealAct);
@@ -1889,8 +2168,139 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     }
   }
 
+  // Bảo vệ Case #1: Khi Papa vừa ăn phần A vừa cho người khác ăn / bỏ hết phần còn lại của cùng món kho:
+  // (1) Giữ meal trừ phần Papa ăn, (2) update_inventory trừ nốt phần cho người khác, và (3) expense ghi nhận cho người nhận!
+  if (hasGiveOrDiscard && papaAlsoAte && giveExhaustedRest) {
+    const recipient = extractRecipientName(userText);
+    const existingUpdateIds = new Set(
+      sanitized
+        .filter((a) => a.actionType === 'update_inventory')
+        .map((a) => String(a.inv_id || a.invId || ''))
+    );
+    const additions: any[] = [];
+    for (const act of sanitized) {
+      if (act.actionType === 'meal' && act.source === 'home' && Array.isArray(act.ingredients_used)) {
+        for (const ing of act.ingredients_used) {
+          const invId = String(ing.invId || '');
+          if (!invId) continue;
+          const invDoc = (allInv as any[]).find((i) => String(i._id) === invId);
+          if (invDoc && invDoc.category !== 'spices' && Number(invDoc.quantity) > Number(ing.qty || 0)) {
+            const remainingQty = Math.max(0, Number(invDoc.quantity || 0) - Number(ing.qty || 0));
+            const remainingValue = Math.round(
+              (Number(invDoc.totalValue) || 0) * (remainingQty / Math.max(1, Number(invDoc.quantity || 1)))
+            );
+
+            if (!existingUpdateIds.has(invId)) {
+              existingUpdateIds.add(invId);
+              additions.push({
+                actionType: 'update_inventory',
+                inv_id: invId,
+                name: invDoc.name,
+                category: invDoc.category,
+                unit: invDoc.unit,
+                operation: 'discard',
+                quantity: 0,
+                refund_to_wallet: true
+              });
+            }
+
+            const alreadyHasExpense = sanitized.some(
+              (a) => a.actionType === 'expense' && (a.category === 'food' || /cho|ăn/i.test(a.description || ''))
+            );
+            if (!alreadyHasExpense && remainingValue > 0) {
+              additions.push({
+                actionType: 'expense',
+                amount: remainingValue,
+                category: 'food',
+                description: cleanActionDescription(`Cho ${recipient} ăn ${cleanTemporalWords(invDoc.name)}`),
+                wallet_id: invDoc.wallet_id ? String(invDoc.wallet_id) : (defaultWallet ? String(defaultWallet._id) : undefined),
+                walletName: invDoc.walletName || defaultWallet?.name,
+                custom_time: formatVnIsoString(now)
+              });
+            }
+          }
+        }
+      }
+    }
+    if (additions.length > 0) {
+      sanitized.push(...additions);
+    }
+  }
+
+  // Bảo vệ mốc ngày "hôm qua" cho bữa ăn nếu Papa ghi rõ hôm qua mà LLM lỡ để ngày hôm nay
+  if (userText) {
+    const normU = normalizeVietnamese(userText);
+    const mentionsYesterday = /\b(hom qua|toi qua|trua qua|sang qua|chieu qua|yesterday)\b/i.test(normU);
+    const mentionsToday = /\b(hom nay|today|vua an|moi an|vua uong|moi uong)\b/i.test(normU);
+    if (mentionsYesterday && !mentionsToday) {
+      const todayVn = getVnDateStr(now);
+      const yesterdayVn = getVnDateStr(new Date(now.getTime() - 86400000));
+      for (const act of sanitized) {
+        if (act.actionType === 'meal' && typeof act.custom_time === 'string' && act.custom_time.startsWith(todayVn)) {
+          act.custom_time = yesterdayVn + act.custom_time.slice(todayVn.length);
+        }
+      }
+    }
+  }
+
+  // Bảo vệ Case #3: Khi mua bổ sung gia vị ĐÃ CÓ SẴN trong kho (VD: muối bột canh, dầu ăn...),
+  // KHÔNG tạo thêm bản ghi kho trùng lặp (chuyển purchase_shopping -> add_to_inventory: false hoặc create_inventory -> expense)
+  // VÀ đảm bảo có update_inventory nâng trạng thái gia vị có sẵn sang "stable" (vẫn ổn, quantity >= 1)!
+  const spiceUpdatesToAdd: any[] = [];
+  const nextAfterSpiceCheck: any[] = [];
+  for (const act of sanitized) {
+    const isSpicePurchase =
+      (act.actionType === 'purchase_shopping' && act.inventory_category === 'spices') ||
+      (act.actionType === 'create_inventory' && act.category === 'spices');
+
+    if (isSpicePurchase) {
+      const existingSpice = findMatchingExistingSpice(act.name, allInv as any[]);
+      if (existingSpice) {
+        const existingId = String(existingSpice._id);
+        if (act.actionType === 'purchase_shopping') {
+          act.add_to_inventory = false;
+          nextAfterSpiceCheck.push(act);
+        } else if (act.actionType === 'create_inventory') {
+          if (Number(act.amount) > 0) {
+            nextAfterSpiceCheck.push({
+              actionType: 'expense',
+              amount: Math.round(Number(act.amount)),
+              category: 'food',
+              description: cleanActionDescription(act.name || existingSpice.name),
+              wallet_id: act.wallet_id,
+              walletName: act.walletName,
+              custom_time: act.custom_time
+            });
+          }
+        }
+
+        const alreadyUpdated =
+          sanitized.some(
+            (u) => u.actionType === 'update_inventory' && String(u.inv_id || u.invId || '') === existingId
+          ) ||
+          spiceUpdatesToAdd.some((u) => String(u.inv_id) === existingId);
+
+        if (!alreadyUpdated) {
+          spiceUpdatesToAdd.push({
+            actionType: 'update_inventory',
+            inv_id: existingId,
+            name: existingSpice.name,
+            category: 'spices',
+            operation: 'set',
+            stock_status: 'stable',
+            quantity: Math.max(1, Number(existingSpice.originalQuantity) || 1),
+            unit: existingSpice.unit || 'hộp'
+          });
+        }
+        continue;
+      }
+    }
+    nextAfterSpiceCheck.push(act);
+  }
+  sanitized = [...nextAfterSpiceCheck, ...spiceUpdatesToAdd];
+
   // BẮT BUỘC: Loại bỏ action expense trùng lặp khi đã có purchase_shopping / create_inventory mang amount > 0
-  // (vì POST /api/finance/inventory đã tự động trừ ví và tạo Transaction chi tiêu tương ứng)
+  // (vì POST /api/finance/inventory hoặc purchase_shopping đã tự động trừ ví và tạo Transaction chi tiêu tương ứng)
   const paidInvActions = sanitized.filter(
     (act) => (act.actionType === 'purchase_shopping' || act.actionType === 'create_inventory') && Number(act.amount) > 0
   );
@@ -1906,17 +2316,56 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     });
   }
 
-  // BẮT BUỘC: Nếu đã có meal khấu trừ nguyên liệu (ingredients_used), loại bỏ mọi action update_inventory trùng lặp
-  // cho cùng invId đó để ngăn chặn việc trừ kho 2 lần (*2)
+  // BẮT BUỘC: Chống trừ kho 2 lần (*2) khi CHỈ Papa ăn; nhưng CHO PHÉP giữ cả meal + update_inventory
+  // khi Papa vừa ăn phần A vừa cho người khác ăn / bỏ đi phần B của cùng món trong kho!
   sanitized = sanitized.filter((act) => {
     if (act.actionType !== 'update_inventory') return true;
     const targetId = String(act.inv_id || act.invId || '');
-    const isDeductedInMeal = sanitized.some(
-      (m) => m.actionType === 'meal' && Array.isArray(m.ingredients_used) &&
-        m.ingredients_used.some((ing: any) => String(ing.invId) === targetId)
-    );
-    return !isDeductedInMeal;
+    const mealDeductedQty = sanitized.reduce((sum, m) => {
+      if (m.actionType !== 'meal' || !Array.isArray(m.ingredients_used)) return sum;
+      for (const ing of m.ingredients_used) {
+        if (String(ing.invId) === targetId) sum += Number(ing.qty) || 0;
+      }
+      return sum;
+    }, 0);
+
+    if (mealDeductedQty <= 0) return true;
+    if (!hasGiveOrDiscard) return false;
+
+    // Nếu update_inventory(set) đặt đúng bằng số lượng còn lại sau khi meal đã trừ -> vẫn là trùng lặp
+    if ((act.operation === 'set' || !act.operation) && act.quantity !== undefined) {
+      const invDoc = (allInv as any[]).find((i) => String(i._id) === targetId);
+      if (invDoc) {
+        const expectedAfterMeal = Math.max(0, Number(invDoc.quantity || 0) - mealDeductedQty);
+        if (Math.abs(Number(act.quantity) - expectedAfterMeal) < 1e-4) {
+          return false;
+        }
+      }
+    }
+    return true;
   });
+
+  // Đảm bảo thứ tự thực thi an toàn: nếu cùng invId vừa có meal vừa có update_inventory,
+  // đặt meal ĐỨNG TRƯỚC update_inventory để POST /api/meals trừ kho trước khi update_inventory đặt về 0!
+  const mealInvIds = new Set<string>();
+  for (const act of sanitized) {
+    if (act.actionType === 'meal' && Array.isArray(act.ingredients_used)) {
+      for (const ing of act.ingredients_used) {
+        if (ing.invId) mealInvIds.add(String(ing.invId));
+      }
+    }
+  }
+  if (mealInvIds.size > 0) {
+    const overlappingUpdates = sanitized.filter(
+      (a) => a.actionType === 'update_inventory' && mealInvIds.has(String(a.inv_id || a.invId || ''))
+    );
+    if (overlappingUpdates.length > 0) {
+      const others = sanitized.filter(
+        (a) => !(a.actionType === 'update_inventory' && mealInvIds.has(String(a.inv_id || a.invId || '')))
+      );
+      sanitized = [...others, ...overlappingUpdates];
+    }
+  }
 
   return sanitized;
 }

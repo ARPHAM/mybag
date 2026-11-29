@@ -59,11 +59,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
       if (isNaN(nextQty) || nextQty < 0) return NextResponse.json({ error: 'Số lượng không hợp lệ' }, { status: 400 });
       const oldQty = item.quantity;
+      const oldTotalValue = Math.round(item.totalValue || 0);
+      let newTotalValue = 0;
       if (nextQty === 0) {
-        item.totalValue = 0;
-      } else if (oldQty > 0 && item.totalValue && item.totalValue > 0) {
-        const unitPrice = item.totalValue / oldQty;
-        item.totalValue = Math.max(0, Math.round(unitPrice * nextQty));
+        newTotalValue = 0;
+      } else if (oldQty > 0 && oldTotalValue > 0) {
+        const unitPrice = oldTotalValue / oldQty;
+        newTotalValue = Math.max(0, Math.round(unitPrice * nextQty));
       } else if (oldQty === 0 && nextQty > 0) {
         let baseValue = item.originalValue || 0;
         if (!baseValue && item.transaction_id) {
@@ -72,9 +74,28 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         }
         if (baseValue > 0 && item.originalQuantity > 0) {
           const unitPrice = baseValue / item.originalQuantity;
-          item.totalValue = Math.round(unitPrice * nextQty);
+          newTotalValue = Math.round(unitPrice * nextQty);
         }
       }
+
+      // Hỗ trợ hoàn tiền về ví khi xuất/cho đồ khỏi kho kèm giao dịch chi tiêu tương ứng
+      const valueDifference = oldTotalValue - newTotalValue;
+      if (body.refund_to_wallet && valueDifference > 0 && item.wallet_id && item.transaction_id) {
+        const tx = await Transaction.findById(item.transaction_id);
+        if (tx) {
+          const refundAmount = Math.min(valueDifference, tx.amount);
+          if (refundAmount > 0) {
+            await Wallet.findOneAndUpdate(
+              { _id: item.wallet_id, user_id: decoded.userId },
+              { $inc: { balance: refundAmount } }
+            );
+            tx.amount = Math.max(0, tx.amount - refundAmount);
+            await tx.save();
+          }
+        }
+      }
+
+      item.totalValue = newTotalValue;
       item.quantity = nextQty;
       if (nextQty > item.originalQuantity) {
         item.originalQuantity = nextQty;

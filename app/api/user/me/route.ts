@@ -135,11 +135,12 @@ export async function PUT(req: Request) {
       user.avatar_url = finalAvatarUrl;
     }
     
-    if (body.password && body.new_password) {
+    const oldPassword = body.password ?? body.current_password;
+    if (oldPassword && body.new_password) {
       if (typeof body.new_password !== 'string' || body.new_password.length < 6) {
         return NextResponse.json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự' }, { status: 400 });
       }
-      const isMatch = await bcrypt.compare(body.password, user.password_hash);
+      const isMatch = await bcrypt.compare(String(oldPassword), user.password_hash);
       if (!isMatch) {
         return NextResponse.json({ error: 'Mật khẩu cũ không chính xác' }, { status: 400 });
       }
@@ -178,6 +179,15 @@ export async function PUT(req: Request) {
         return NextResponse.json({ error: 'Cỡ chữ hiển thị không hợp lệ' }, { status: 400 });
       }
       user.font_scale = body.font_scale;
+    }
+
+    // Tùy biến danh xưng của Yui (v1.3: Papa / Chị / Anh / Bạn / tùy chọn)
+    if (body.yui_nickname !== undefined) {
+      const cleanNick = String(body.yui_nickname).trim();
+      if (!cleanNick || cleanNick.length > 20) {
+        return NextResponse.json({ error: 'Danh xưng Yui phải từ 1 đến 20 ký tự' }, { status: 400 });
+      }
+      user.yui_nickname = cleanNick;
     }
 
     await user.save();
