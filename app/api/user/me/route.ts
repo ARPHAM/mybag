@@ -149,14 +149,50 @@ export async function PUT(req: Request) {
       user.refresh_tokens = [];
     }
 
-    // Nâng cấp phân hệ hình nền đa thiết bị (Desktop vs Mobile)
+    // Nâng cấp phân hệ hình nền đa thiết bị (Desktop vs Mobile) + lưu bền vững từ temp/ -> wallpapers/
+    const oldWallpaperKeysToDelete: string[] = [];
+    const persistWallpaperFromTemp = async (rawUrl: string, slot: 'desktop' | 'mobile', previousUrl?: string): Promise<string> => {
+      const cleanUrl = rawUrl.trim();
+      let finalUrl = cleanUrl;
+
+      if (BUCKET_NAME && cleanUrl && cleanUrl.includes('.amazonaws.com/temp/')) {
+        try {
+          const tempKey = cleanUrl.split('.amazonaws.com/')[1];
+          if (tempKey && tempKey.startsWith('temp/') && !tempKey.includes('..')) {
+            const filename = tempKey.replace('temp/', '');
+            const newKey = `wallpapers/${user._id}-${slot}-${Date.now()}-${filename.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
+            await copyS3Object(tempKey, newKey);
+            finalUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${newKey}`;
+          }
+        } catch (e) {
+          console.error(`Lỗi khi copy ảnh nền ${slot} từ temp sang wallpapers:`, e);
+        }
+      }
+
+      if (
+        previousUrl &&
+        previousUrl !== finalUrl &&
+        previousUrl.includes('.amazonaws.com/wallpapers/')
+      ) {
+        const oldKey = previousUrl.split('.amazonaws.com/')[1];
+        if (oldKey && oldKey.startsWith('wallpapers/') && !oldKey.includes('..')) {
+          oldWallpaperKeysToDelete.push(oldKey);
+        }
+      }
+
+      return finalUrl;
+    };
+
     if (body.custom_wallpapers) {
-      const desktop = typeof body.custom_wallpapers.desktop === 'string' 
-        ? body.custom_wallpapers.desktop 
+      const rawDesktop = typeof body.custom_wallpapers.desktop === 'string'
+        ? body.custom_wallpapers.desktop
         : (user.custom_wallpapers?.desktop || '');
-      const mobile = typeof body.custom_wallpapers.mobile === 'string' 
-        ? body.custom_wallpapers.mobile 
+      const rawMobile = typeof body.custom_wallpapers.mobile === 'string'
+        ? body.custom_wallpapers.mobile
         : (user.custom_wallpapers?.mobile || '');
+
+      const desktop = await persistWallpaperFromTemp(rawDesktop, 'desktop', user.custom_wallpapers?.desktop);
+      const mobile = await persistWallpaperFromTemp(rawMobile, 'mobile', user.custom_wallpapers?.mobile);
       const overlay_dim = typeof body.custom_wallpapers.overlay_dim === 'number'
         ? Math.max(0.1, Math.min(0.99, body.custom_wallpapers.overlay_dim))
         : (user.custom_wallpapers?.overlay_dim ?? 0.6);
@@ -197,6 +233,20 @@ export async function PUT(req: Request) {
         await deleteS3Object(oldAvatarKeyToDelete);
       } catch (e) {
         console.error("Lỗi khi xóa ảnh cũ trên S3:", e);
+      }
+    }
+
+    for (const oldWpKey of oldWallpaperKeysToDelete) {
+      // Chỉ xóa nếu slot còn lại không đang dùng chung ảnh đó
+      const stillUsed =
+        (user.custom_wallpapers?.desktop && user.custom_wallpapers.desktop.includes(oldWpKey)) ||
+        (user.custom_wallpapers?.mobile && user.custom_wallpapers.mobile.includes(oldWpKey));
+      if (!stillUsed) {
+        try {
+          await deleteS3Object(oldWpKey);
+        } catch (e) {
+          console.error("Lỗi khi xóa ảnh nền cũ trên S3:", e);
+        }
       }
     }
     

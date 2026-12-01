@@ -59,7 +59,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
+    let body: any = null;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ hoặc bị trống' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
+    }
     const { name, quantity, unit, category } = body;
 
     const nameStr = typeof name === 'string' ? name.trim() : '';

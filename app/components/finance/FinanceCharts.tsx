@@ -269,13 +269,13 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
       {viewMode === 'comparison' ? (
         <div className={styles.comparisonChartBox}>
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={comparisonData} margin={{ top: 10, right: 6, bottom: 5, left: -12 }}>
+            <BarChart data={comparisonData} margin={{ top: 10, right: 6, bottom: 5, left: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.15)" vertical={false} />
               <XAxis dataKey="date" stroke="#a0c4ff" tick={{ fill: '#a0c4ff', fontSize: 10 }} />
               <YAxis
                 stroke="#a0c4ff"
                 tick={{ fill: '#a0c4ff', fontSize: 10 }}
-                width={48}
+                width={54}
                 tickFormatter={(v) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`}
               />
               <Tooltip content={<CustomComparisonTooltip />} cursor={{ fill: 'rgba(0, 240, 255, 0.08)' }} />

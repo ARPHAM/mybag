@@ -50,19 +50,28 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         if (data.user.custom_wallpapers) {
           const { desktop, mobile, overlay_dim } = data.user.custom_wallpapers;
           let changed = false;
-          if (typeof desktop === 'string' && desktop !== (localStorage.getItem('sao-custom-bg-desktop') || '')) {
-            if (desktop) localStorage.setItem('sao-custom-bg-desktop', desktop);
-            else localStorage.removeItem('sao-custom-bg-desktop');
-            changed = true;
-          }
-          if (typeof mobile === 'string' && mobile !== (localStorage.getItem('sao-custom-bg-mobile') || '')) {
-            if (mobile) localStorage.setItem('sao-custom-bg-mobile', mobile);
-            else localStorage.removeItem('sao-custom-bg-mobile');
-            changed = true;
-          }
-          if (typeof overlay_dim === 'number' && String(overlay_dim) !== localStorage.getItem('sao-bg-overlay')) {
-            localStorage.setItem('sao-bg-overlay', String(overlay_dim));
-            changed = true;
+          try {
+            if (typeof desktop === 'string' && desktop !== (localStorage.getItem('sao-custom-bg-desktop') || '')) {
+              if (desktop) {
+                localStorage.setItem('sao-custom-bg-desktop', desktop);
+                localStorage.setItem('sao-custom-bg', desktop);
+              } else {
+                localStorage.removeItem('sao-custom-bg-desktop');
+                localStorage.removeItem('sao-custom-bg');
+              }
+              changed = true;
+            }
+            if (typeof mobile === 'string' && mobile !== (localStorage.getItem('sao-custom-bg-mobile') || '')) {
+              if (mobile) localStorage.setItem('sao-custom-bg-mobile', mobile);
+              else localStorage.removeItem('sao-custom-bg-mobile');
+              changed = true;
+            }
+            if (typeof overlay_dim === 'number' && String(overlay_dim) !== localStorage.getItem('sao-bg-overlay')) {
+              localStorage.setItem('sao-bg-overlay', String(overlay_dim));
+              changed = true;
+            }
+          } catch (storageErr) {
+            console.warn('Wallpaper localStorage sync skipped:', storageErr);
           }
           if (changed) {
             window.dispatchEvent(new CustomEvent('sao-wallpaper-changed'));
@@ -173,7 +182,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       }
 
       if (activeBg && activeBg !== '/image.png') {
-        document.documentElement.style.setProperty('--sao-custom-bg', `url("${activeBg}")`);
+        const safeUrl = activeBg.replace(/[\r\n]/g, '').replace(/"/g, '\\"');
+        // Xếp 2 lớp nền: ảnh tùy chỉnh phía trên + ảnh mặc định /image.png phía dưới để không bao giờ bị nền trống khi link lỗi/mất mạng
+        document.documentElement.style.setProperty('--sao-custom-bg', `url("${safeUrl}"), url('/image.png')`);
       } else {
         document.documentElement.style.removeProperty('--sao-custom-bg');
       }

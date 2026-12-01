@@ -20,8 +20,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const body = await req.json();
-    const { updateType, exceptionDate } = body; 
+    let body: any = null;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ hoặc bị trống' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
+    }
+    const { updateType } = body;
+    const resolvedExceptionDate = body.exceptionDate || body.exception_date;
     // updateType: 'single' (normal event), 'series' (update parent), 'exception' (update one virtual instance)
 
     // Whitelist allowed fields to prevent Mass Assignment & IDOR
@@ -53,6 +62,13 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     if (updateType === 'exception') {
+      if (!resolvedExceptionDate) {
+        return NextResponse.json({ error: 'Thiếu ngày ngoại lệ (exceptionDate)' }, { status: 400 });
+      }
+      const parsedExDate = new Date(resolvedExceptionDate);
+      if (isNaN(parsedExDate.getTime())) {
+        return NextResponse.json({ error: 'Ngày ngoại lệ không hợp lệ' }, { status: 400 });
+      }
       // Xác minh sự kiện cha thực sự thuộc về user hiện tại
       const parentEvent = await CalendarEvent.findOne({ _id: id, user_id: decoded.userId });
       if (!parentEvent) {
@@ -61,11 +77,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
       // Create an exception event that overrides the virtual event on exceptionDate
       const exceptionEvent = await CalendarEvent.create({
-        ...updateData,
+        title: updateData.title ?? parentEvent.title,
+        description: updateData.description ?? parentEvent.description ?? '',
+        start_time: updateData.start_time ? new Date(updateData.start_time) : parentEvent.start_time,
+        end_time: updateData.end_time ? new Date(updateData.end_time) : parentEvent.end_time,
+        color_code: updateData.color_code ?? parentEvent.color_code ?? '#f97316',
         user_id: decoded.userId,
         is_recurring: false,
         parent_event_id: id, // id of the parent recurring event
-        exception_date: new Date(exceptionDate),
+        exception_date: parsedExDate,
         is_cancelled: updateData.is_cancelled || false
       });
       return NextResponse.json({ message: 'Exception created', event: exceptionEvent });

@@ -80,17 +80,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
       // Hỗ trợ hoàn tiền về ví khi xuất/cho đồ khỏi kho kèm giao dịch chi tiêu tương ứng
       const valueDifference = oldTotalValue - newTotalValue;
+      let refundedAmount = 0;
+      let refundedWalletId: string | undefined = undefined;
       if (body.refund_to_wallet && valueDifference > 0 && item.wallet_id && item.transaction_id) {
         const tx = await Transaction.findById(item.transaction_id);
         if (tx) {
-          const refundAmount = Math.min(valueDifference, tx.amount);
+          const refundAmount = Math.min(valueDifference, Math.round(tx.amount));
           if (refundAmount > 0) {
             await Wallet.findOneAndUpdate(
               { _id: item.wallet_id, user_id: decoded.userId },
               { $inc: { balance: refundAmount } }
             );
-            tx.amount = Math.max(0, tx.amount - refundAmount);
-            await tx.save();
+            refundedAmount = refundAmount;
+            refundedWalletId = item.wallet_id.toString();
+            const remainingTxAmount = Math.round(tx.amount) - refundAmount;
+            if (remainingTxAmount <= 0) {
+              await Transaction.findByIdAndDelete(item.transaction_id);
+              item.transaction_id = undefined;
+            } else {
+              tx.amount = remainingTxAmount;
+              await tx.save();
+            }
           }
         }
       }
@@ -101,7 +111,11 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         item.originalQuantity = nextQty;
       }
       await item.save();
-      return NextResponse.json(item);
+      return NextResponse.json({
+        ...item.toObject(),
+        refundedAmount,
+        refundedWalletId
+      });
     }
 
     // Full update from Edit Form (an toàn cho partial update từ Yui)
@@ -250,6 +264,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     // Nếu quantity <= 0 hoặc totalValue <= 0, có nghĩa là đã dùng hết -> Không hoàn tiền, giữ nguyên lịch sử giao dịch.
     // Nếu chưa dùng hết, hoàn lại số tiền tương ứng với lượng giá trị còn lại (totalValue).
     const currentTotalValue = Math.round(item.totalValue || 0);
+    let refundedAmount = 0;
+    let refundedWalletId: string | undefined = undefined;
     if (!isDiscard && item.transaction_id && item.quantity > 0 && currentTotalValue > 0) {
       const tx = await Transaction.findById(item.transaction_id);
       if (tx && item.wallet_id) {
@@ -261,16 +277,20 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
             { _id: item.wallet_id, user_id: decoded.userId },
             { $inc: { balance: refundAmount } }
           );
+          refundedAmount = refundAmount;
+          refundedWalletId = item.wallet_id.toString();
           await Transaction.findByIdAndDelete(item.transaction_id);
         } else {
           // Nếu đã dùng một phần: hoàn lại giá trị còn lại, đảm bảo tx.amount còn lại luôn >= 1
-          const refundAmount = Math.min(currentTotalValue, Math.max(0, tx.amount - 1));
+          const refundAmount = Math.min(currentTotalValue, Math.max(0, Math.round(tx.amount) - 1));
           if (refundAmount > 0) {
             await Wallet.findOneAndUpdate(
               { _id: item.wallet_id, user_id: decoded.userId },
               { $inc: { balance: refundAmount } }
             );
-            tx.amount -= refundAmount;
+            refundedAmount = refundAmount;
+            refundedWalletId = item.wallet_id.toString();
+            tx.amount = Math.round(tx.amount) - refundAmount;
             await tx.save();
           }
         }
@@ -278,7 +298,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
 
     await item.deleteOne();
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, refundedAmount, refundedWalletId });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
   }

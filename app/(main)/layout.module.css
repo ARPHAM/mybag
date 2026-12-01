@@ -924,6 +924,7 @@
     perspective: none;
     transform-style: flat;
     transform: none;
+    background-attachment: scroll;
     padding-top: env(safe-area-inset-top, 0px);
     height: 100dvh;
     min-height: 100dvh;

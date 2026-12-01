@@ -64,8 +64,19 @@ export async function GET(req: Request) {
     const daysParam = searchParams.get('days');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
+    const sourceFilter = searchParams.get('source');
+    const maxSugarParam = searchParams.get('maxSugar');
 
     const query: any = { user_id: decoded.userId };
+    if (sourceFilter === 'home' || sourceFilter === 'eat_out') {
+      query.source = sourceFilter;
+    }
+    if (maxSugarParam !== null && maxSugarParam !== '') {
+      const maxSugarNum = Number(maxSugarParam);
+      if (!isNaN(maxSugarNum) && maxSugarNum >= 0) {
+        query.sugar = { $lte: maxSugarNum };
+      }
+    }
 
     // Tìm kiếm từ khóa theo tên món, nguyên liệu, ghi chú AI, hoặc ghi chú chỉnh sửa
     if (search) {
@@ -107,7 +118,42 @@ export async function GET(req: Request) {
       query.consumed_at = { $gte: startVn };
     }
 
+    const includeSummary = searchParams.get('includeSummary') === 'true';
     const meals = await MealLog.find(query).populate('recipe_id').sort({ consumed_at: -1 });
+    if (includeSummary) {
+      let totalCalo = 0, totalProtein = 0, totalFat = 0, totalCarbs = 0, totalSugar = 0;
+      const distinctDays = new Set<string>();
+      for (const m of meals) {
+        totalCalo += Number(m.calo) || 0;
+        totalProtein += Number(m.protein) || 0;
+        totalFat += Number(m.fat) || 0;
+        totalCarbs += Number(m.carbs) || 0;
+        totalSugar += Number(m.sugar) || 0;
+        if (m.consumed_at) distinctDays.add(getTodayVnDateStr(new Date(m.consumed_at)));
+      }
+      const dayDivisor = Math.max(1, distinctDays.size);
+      return NextResponse.json(
+        {
+          meals,
+          summary: {
+            count: meals.length,
+            distinctDays: distinctDays.size,
+            totalCalo: Math.round(totalCalo),
+            totalProtein: Math.round(totalProtein * 10) / 10,
+            totalFat: Math.round(totalFat * 10) / 10,
+            totalCarbs: Math.round(totalCarbs * 10) / 10,
+            totalSugar: Math.round(totalSugar * 10) / 10,
+            avgCaloPerDay: Math.round(totalCalo / dayDivisor),
+            avgSugarPerDay: Math.round((totalSugar / dayDivisor) * 10) / 10
+          }
+        },
+        {
+          headers: {
+            'Cache-Control': 'private, no-cache, no-store, must-revalidate',
+          }
+        }
+      );
+    }
     return NextResponse.json(meals, {
       headers: {
         'Cache-Control': 'private, no-cache, no-store, must-revalidate',

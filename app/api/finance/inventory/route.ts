@@ -18,7 +18,8 @@ export async function GET(req: Request) {
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
     // Tự động dọn dẹp kho: xóa các món thực phẩm chính (không phải gia vị) có số lượng = 0 và đã không cập nhật từ 7 ngày trước
-    const oneWeekAgo = new Date(getRequestNow(req).getTime() - 7 * 24 * 60 * 60 * 1000);
+    const now = getRequestNow(req);
+    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     await Inventory.deleteMany({
       user_id: decoded.userId,
       category: { $ne: 'spices' },
@@ -26,7 +27,23 @@ export async function GET(req: Request) {
       updatedAt: { $lt: oneWeekAgo }
     });
 
-    const items = await Inventory.find({ user_id: decoded.userId }).sort({ createdAt: -1 });
+    const { searchParams } = new URL(req.url);
+    const filter = searchParams.get('filter');
+    const query: any = { user_id: decoded.userId };
+    if (filter === 'gift') {
+      query.isGift = true;
+    } else if (filter === 'paid') {
+      query.isGift = { $ne: true };
+    } else if (filter === 'expired') {
+      query.quantity = { $gt: 0 };
+      query.expiryDate = { $ne: null, $lt: now };
+    } else if (filter === 'expiring') {
+      const threeDaysLater = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+      query.quantity = { $gt: 0 };
+      query.expiryDate = { $ne: null, $lte: threeDaysLater };
+    }
+
+    const items = await Inventory.find(query).sort({ createdAt: -1 });
     return NextResponse.json(items, {
       headers: {
         'Cache-Control': 'private, no-cache, no-store, must-revalidate',

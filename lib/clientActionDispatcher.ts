@@ -356,8 +356,15 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
       if (!invId) throw new Error('Thiếu ID món đồ kho');
 
       if (action.operation === 'discard' || action.operation === 'delete') {
-        await axiosClient.delete(`/api/finance/inventory/${invId}`);
-        return { type: 'update_inventory', id: invId, operation: 'discard' };
+        const discardQuery = action.refund_to_wallet === false ? '?discard=true' : '';
+        const res = await axiosClient.delete(`/api/finance/inventory/${invId}${discardQuery}`);
+        return {
+          type: 'update_inventory',
+          id: invId,
+          operation: 'discard',
+          refundedAmount: Number(res.data?.refundedAmount) || 0,
+          refundedWalletId: res.data?.refundedWalletId
+        };
       } else {
         const updatePayload: any = {};
         if (action.name !== undefined) updatePayload.name = action.name;
@@ -374,8 +381,13 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         } else if (action.operation === 'add' || action.operation === 'deduct' || (action.quantity !== undefined && action.expiryDate === undefined)) {
           updatePayload.justUpdateQty = true;
         }
-        await axiosClient.put(`/api/finance/inventory/${invId}`, updatePayload);
-        return { type: 'update_inventory', id: invId };
+        const res = await axiosClient.put(`/api/finance/inventory/${invId}`, updatePayload);
+        return {
+          type: 'update_inventory',
+          id: invId,
+          refundedAmount: Number(res.data?.refundedAmount) || 0,
+          refundedWalletId: res.data?.refundedWalletId
+        };
       }
     }
 
@@ -418,8 +430,33 @@ export async function executeActionsViaStandardApis(actions: any[]): Promise<{ s
   }
 
   const results: ActionResult[] = [];
+  const inventoryRefundById = new Map<string, { amount: number; walletId?: string }>();
+
   for (const action of actions) {
-    const res = await executeActionViaStandardApi(action);
+    let actionToRun = action;
+
+    // Bảo vệ cân bằng ví về 0 khi cho đồ kho: đồng bộ tuyệt đối số tiền expense theo đúng số tiền hoàn kho thực tế
+    if (action?.actionType === 'expense' && action?.balance_inventory_id) {
+      const invRefund = inventoryRefundById.get(String(action.balance_inventory_id));
+      if (invRefund) {
+        if (invRefund.amount <= 0) {
+          continue;
+        }
+        actionToRun = {
+          ...action,
+          amount: invRefund.amount,
+          ...(invRefund.walletId ? { wallet_id: invRefund.walletId } : {})
+        };
+      }
+    }
+
+    const res = await executeActionViaStandardApi(actionToRun);
+    if (res.type === 'update_inventory' && res.id && typeof res.refundedAmount === 'number') {
+      inventoryRefundById.set(String(res.id), {
+        amount: res.refundedAmount,
+        walletId: res.refundedWalletId
+      });
+    }
     results.push(res);
   }
 

@@ -24,7 +24,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const body = await req.json();
+    let body: any = null;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ hoặc bị trống' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
+    }
     const { name, type, balance, color } = body;
 
     const wallet = await Wallet.findOne({ _id: id, user_id: decoded.userId });

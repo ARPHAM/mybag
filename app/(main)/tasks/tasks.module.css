@@ -1,6 +1,7 @@
 .tasksContainer {
   position: relative;
   flex: 1;
+  min-height: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -79,12 +80,14 @@
 ========================================= */
 .taskList {
   flex: 1;
+  min-height: 0;
   width: 100%;
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
+  grid-auto-rows: max-content;
   gap: 14px;
   padding-right: 0;
   padding-bottom: 85px;
@@ -608,6 +611,8 @@
   .tasksContainer {
     gap: 12px;
     width: 100%;
+    overflow: visible;
+    flex: none;
   }
 
   .desktopStats {
@@ -795,6 +800,9 @@
 
   .taskList {
     grid-template-columns: 1fr;
+    grid-auto-rows: max-content;
+    overflow-y: visible;
+    flex: none;
     padding-right: 4px;
     padding-bottom: 95px; /* Space above FAB and bottom dock */
     gap: 10px;

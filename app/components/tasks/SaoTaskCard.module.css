@@ -497,7 +497,9 @@
   .card {
     padding: 14px 16px 14px 18px;
     gap: 8px;
-    min-height: auto;
+    min-height: 104px;
+    height: auto;
+    flex-shrink: 0;
   }
 
   /* Luôn hiện cụm nút trên mobile */
