@@ -4,6 +4,7 @@ import dbConnect from '@/lib/db';
 import Task from '@/models/Task';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function GET(req: Request) {
   try {
@@ -63,8 +64,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { title, description, quest_rank, due_date } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `tasks:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { title, description, quest_rank, due_date } = body || {};
 
     const titleStr = typeof title === 'string' ? title.trim() : '';
     if (!titleStr || titleStr.length > 200) {

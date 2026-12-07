@@ -6,6 +6,7 @@ import Wallet from '@/models/Wallet';
 import { verifyToken } from '@/lib/auth';
 import { parseVnDateTime } from '@/lib/vnTime';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -114,8 +115,16 @@ export async function POST(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
-    const { type, amount, date, description, category, wallet_id, to_wallet_id } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `tx:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { type, amount, date, description, category, wallet_id, to_wallet_id } = body || {};
 
     const cleanAmount = Math.round(Number(amount));
     if (!type || !cleanAmount || !description || cleanAmount <= 0) {

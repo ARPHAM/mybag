@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import DateSelector from '@/app/components/calendar/DateSelector';
 import SAOTimeline from '@/app/components/calendar/SAOTimeline';
 import SAOWeekView from '@/app/components/calendar/SAOWeekView';
@@ -45,6 +45,8 @@ export default function CalendarPage() {
   const [editingEvent, setEditingEvent] = useState<any>(null);
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [isUpdatingTask, setIsUpdatingTask] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const { showAlert } = useSaoAlert();
 
@@ -168,6 +170,7 @@ export default function CalendarPage() {
 
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     const [startYear, startMonth, startDay] = startDateStr.split('-').map(Number);
     const [startH, startM] = startTimeStr.split(':').map(Number);
     const start = new Date(startYear, startMonth - 1, startDay, startH, startM, 0, 0);
@@ -204,6 +207,8 @@ export default function CalendarPage() {
       recurrence_end: recEndIso
     };
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       if (editingEvent) {
         if (editingEvent.is_virtual) {
@@ -227,6 +232,9 @@ export default function CalendarPage() {
       fetchEvents(true);
     } catch (error) {
       console.error(error);
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -250,6 +258,9 @@ export default function CalendarPage() {
       fetchEvents(true);
     } catch (error) {
       console.error(error);
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -649,12 +660,14 @@ export default function CalendarPage() {
                 type="button"
                 variant="default"
                 onClick={() => setIsModalOpen(false)}
+                disabled={isSubmitting}
               >
                 {t('common.cancel')}
               </SaoButton>
               <SaoButton
                 type="submit"
                 variant="primary"
+                loading={isSubmitting}
               >
                 {editingEvent ? t('common.save') : t('common.add')}
               </SaoButton>

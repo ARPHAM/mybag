@@ -6,6 +6,7 @@ import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
 import { copyS3Object, deleteS3Object, BUCKET_NAME } from '@/lib/s3';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,10 +91,21 @@ export async function PUT(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
+    const profileLimited = enforceRateLimit(RATE_LIMIT_PRESETS.profileUpdate, decoded.userId);
+    if (profileLimited) return profileLimited;
+
     const user = await User.findById(decoded.userId);
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
     
     if (body.username !== undefined) {
       const cleanUsername = String(body.username).trim();
@@ -137,6 +149,9 @@ export async function PUT(req: Request) {
     
     const oldPassword = body.password ?? body.current_password;
     if (oldPassword && body.new_password) {
+      const pwLimited = enforceRateLimit(RATE_LIMIT_PRESETS.passwordChange, decoded.userId);
+      if (pwLimited) return pwLimited;
+
       if (typeof body.new_password !== 'string' || body.new_password.length < 6) {
         return NextResponse.json({ error: 'Mật khẩu mới phải có ít nhất 6 ký tự' }, { status: 400 });
       }

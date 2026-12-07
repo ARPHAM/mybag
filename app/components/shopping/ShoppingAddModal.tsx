@@ -105,11 +105,11 @@ export default function ShoppingAddModal({
         </div>
 
         <div className={styles.modalFooter}>
-          <SaoButton variant="default" onClick={onClose} type="button">
+          <SaoButton variant="default" onClick={onClose} type="button" disabled={isSubmitting}>
             {t('common.cancel')}
           </SaoButton>
-          <SaoButton variant="primary" type="submit" disabled={isSubmitting}>
-            {isSubmitting ? t('common.loading') : t('common.add')}
+          <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+            {t('common.add')}
           </SaoButton>
         </div>
       </form>

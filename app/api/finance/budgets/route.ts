@@ -5,6 +5,7 @@ import dbConnect from '@/lib/db';
 import Budget from '@/models/Budget';
 import Transaction from '@/models/Transaction';
 import { verifyToken } from '@/lib/auth';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 import { getVnDateStr } from '@/lib/vnTime';
 import { getRequestNow } from '@/lib/simClock';
 
@@ -83,6 +84,9 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
+
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `budgets:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
 
     let body: any = null;
     try {

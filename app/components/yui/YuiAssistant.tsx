@@ -57,6 +57,7 @@ import SaoDatePicker from '../SaoDatePicker';
 import SaoMediaPickerButton from '../SaoMediaPickerButton';
 import SaoSelect from '../SaoSelect';
 import SaoConfirmModal from '../SaoConfirmModal';
+import SaoButton from '../SaoButton';
 import { useI18n } from '@/lib/i18n';
 
 type Msg =
@@ -951,6 +952,8 @@ export default function YuiAssistant() {
   const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
   const hydratedUserRef = useRef<string | null>(null);
+  const confirmLockRef = useRef(false);
+  const [executingMsgIdx, setExecutingMsgIdx] = useState<number | null>(null);
 
   const loadBriefing = async () => {
     try {
@@ -1199,6 +1202,8 @@ export default function YuiAssistant() {
       const errMsg = typeof err === 'string' ? err : err?.response?.data?.error || err?.message || 'Error';
       setMsgs(m => [...m, { role: 'yui', text: `${t('yui.errorOccurred')} ${errMsg}` }]);
     } finally {
+      confirmLockRef.current = false;
+      setExecutingMsgIdx(null);
       setBusy(false);
     }
   };
@@ -1238,8 +1243,11 @@ export default function YuiAssistant() {
   };
 
   const confirm = async (idx: number) => {
+    if (busy || confirmLockRef.current) return;
     const msg = msgs[idx];
     if (msg.role !== 'yui' || !msg.plan || msg.done) return;
+    confirmLockRef.current = true;
+    setExecutingMsgIdx(idx);
     setEditingRow(null);
     setBusy(true);
 
@@ -1285,6 +1293,8 @@ export default function YuiAssistant() {
       const errMsg = typeof err === 'string' ? err : err?.response?.data?.error || err?.message || 'Error';
       setMsgs(m => [...m, { role: 'yui', text: `${t('yui.actionFailed')} ${errMsg}` }]);
     } finally {
+      confirmLockRef.current = false;
+      setExecutingMsgIdx(null);
       setBusy(false);
     }
   };
@@ -1843,20 +1853,25 @@ export default function YuiAssistant() {
 
                     {!m.done ? (
                       <div className={styles.planBtns}>
-                        <button
+                        <SaoButton
+                          type="button"
+                          variant="default"
                           disabled={busy}
                           onClick={() => cancel(i)}
-                          className={styles.btnGhost}
+                          style={{ padding: '6px 12px', fontSize: '0.8rem' }}
                         >
                           <RotateCcw size={13} /> {t('yui.cancelAction')}
-                        </button>
-                        <button
+                        </SaoButton>
+                        <SaoButton
+                          type="button"
+                          variant="primary"
+                          loading={executingMsgIdx === i}
                           disabled={busy}
                           onClick={() => confirm(i)}
-                          className={styles.btnOk}
+                          style={{ padding: '6px 14px', fontSize: '0.8rem' }}
                         >
-                          <Check size={14} /> {t('yui.confirmAction')}
-                        </button>
+                          {executingMsgIdx !== i && <Check size={14} />} {t('yui.confirmAction')}
+                        </SaoButton>
                       </div>
                     ) : (
                       <div className={styles.doneTag} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>

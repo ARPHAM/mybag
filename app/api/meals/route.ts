@@ -9,6 +9,7 @@ import { verifyToken } from '@/lib/auth';
 import { convertQtyToInventoryUnit } from '@/lib/unitHelper';
 import { parseVnDateTime } from '@/lib/vnTime';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 function getTodayVnDateStr(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
@@ -180,7 +181,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `meals:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
     const {
       food_name,
       consumed_at,

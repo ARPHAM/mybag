@@ -15,6 +15,7 @@ export interface RecipeModalProps {
   formInstructions: string;
   setFormInstructions: (val: string) => void;
   onSubmit: (e: React.FormEvent) => void;
+  isSubmitting?: boolean;
 }
 
 export default function RecipeModal({
@@ -24,7 +25,8 @@ export default function RecipeModal({
   setFormIngredients,
   formInstructions,
   setFormInstructions,
-  onSubmit
+  onSubmit,
+  isSubmitting = false
 }: RecipeModalProps) {
   const { t } = useI18n();
 
@@ -65,8 +67,8 @@ export default function RecipeModal({
       </div>
 
       <div className={styles.modalFooter}>
-        <SaoButton variant="primary" type="submit" style={{ width: '100%' }}>
-          <Save size={18} style={{ display: 'inline', marginRight: 8 }} />
+        <SaoButton variant="primary" type="submit" loading={isSubmitting} style={{ width: '100%' }}>
+          {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />}
           {t('menu.saveRecipe')}
         </SaoButton>
       </div>

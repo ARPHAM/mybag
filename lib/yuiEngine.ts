@@ -837,18 +837,23 @@ export async function buildUserSystemContext(
       item => (Number(item.quantity) || 0) > 0 || item.category === 'spices'
     );
     context.kho_do_va_cong_thuc = {
-      kho_do_hien_co: visibleInv.map(i => ({
-        id: i._id.toString(),
-        ten: i.name,
-        so_luong: i.quantity,
-        don_vi: i.unit,
-        danh_muc: i.category,
-        trang_thai: i.stock_status || (i.category === 'spices' ? ((Number(i.quantity) || 0) <= 0 ? 'out' : 'stable') : 'stable'),
-        gia_tri_uoc_tinh: Math.round(Number(i.totalValue) || 0),
-        wallet_id: i.wallet_id ? i.wallet_id.toString() : null,
-        walletName: i.walletName || null,
-        han_su_dung: i.expiryDate ? getVnDateStr(i.expiryDate) : null
-      })),
+      kho_do_hien_co: visibleInv.map(i => {
+        const isFreeOrGift = Boolean(i.isGift || !i.wallet_id);
+        return {
+          id: i._id.toString(),
+          ten: i.name,
+          so_luong: i.quantity,
+          don_vi: i.unit,
+          danh_muc: i.category,
+          trang_thai: i.stock_status || (i.category === 'spices' ? ((Number(i.quantity) || 0) <= 0 ? 'out' : 'stable') : 'stable'),
+          la_do_tang: Boolean(i.isGift),
+          mien_phi: isFreeOrGift,
+          gia_tri_uoc_tinh: isFreeOrGift ? 0 : Math.round(Number(i.totalValue) || 0),
+          wallet_id: isFreeOrGift ? null : (i.wallet_id ? i.wallet_id.toString() : null),
+          walletName: isFreeOrGift ? null : (i.walletName || null),
+          han_su_dung: i.expiryDate ? getVnDateStr(i.expiryDate) : null
+        };
+      }),
       cong_thuc_nau_an: (recipes as any[]).map(r => ({
         id: r._id.toString(),
         ten: r.name,
@@ -1158,6 +1163,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - If Papa mentions a wallet ("cash", "momo", "mb"), pick the matching wallet's id from "danh_sach_vi". If not specified or not found, use the first wallet in "danh_sach_vi".
    - NEVER invent or hallucinate IDs. If an item to update or delete is NOT found in <user_context>, set "actions": [] and explain gently in "reply".
    - STRICT DOCUMENT & SCHEDULE GROUNDING: When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
+   - EXACT FINANCIAL ARITHMETIC (NEVER ROUND ARBITRARILY): Compute every monetary addition, subtraction, multiplication, or split to the EXACT integer VND (only round sub-1 VND decimals; NEVER round e.g. 15,209 -> 15,000). If Papa checks or challenges an equation (e.g. "21.758 - 6549 = 15000?"), calculate carefully and state the exact answer (15,209) honestly — NEVER blindly agree with wrong math and NEVER output glitched/extra-digit amounts in JSON actions.
 3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time.
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
    - If Papa is asking for information, advice, or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply.
@@ -1184,8 +1190,11 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
            -> Net wallet change is strictly 0 VND (refund + expense = 0), while personal bookkeeping records who received it!
          * If the pantry item was a GIFT / FREE ("gia_tri_uoc_tinh": 0 or no "wallet_id"): ONLY generate "update_inventory" ("refund_to_wallet": false). NEVER generate an "expense" (wallet stays 0 VND net change)!
          * If throwing away SPOILED / EXPIRED food (NO recipient): ONLY generate "update_inventory" ("operation": "discard", "refund_to_wallet": false). NEVER generate an "expense" (wallet stays 0 VND net change, original purchase history stays intact).
-     * WHEN PAPA BOTH EATS PART A AND GIVES PART B TO SOMEONE ELSE: Generate ALL 3 actions in strict order: (1) "meal" FIRST with ONLY Papa's consumed quantity in "ingredients_used", (2) "update_inventory" SECOND ("operation": "discard" or "deduct", "refund_to_wallet": true if paid item), AND (3) "expense" THIRD for the exact value of the portion given ("description": "Cho [person] ăn [food]", "wallet_id": <wallet of pantry item>).
+     * WHEN PAPA BOTH EATS PART A AND GIVES PART B TO SOMEONE ELSE (INCLUDING SHARED HOME-COOKED MEALS WITH FRACTIONS, e.g. "cooked all chicken + 2 eggs + 1/2 cabbage + 1/3 mango + free rice, I ate half, Kiên ate half"):
+       - ALWAYS multiply EVERY ingredient (including fractional ones!) by each person's share (e.g. 50/50 split: 1/2 cabbage -> 1/4 each; 1/3 mango -> 1/6 each; all chicken -> 1/2 each; 2 eggs -> 1 each). NEVER forget to split fractional ingredients!
+       - Generate ALL 3 action layers in strict order: (1) "meal" FIRST with ONLY Papa's consumed share in "ingredients_used"; (2) "update_inventory" SECOND ("operation": "deduct" with exact "delta_quantity" of the other person's share, or "discard" if giving all remaining) for EVERY ingredient in the other person's share, with "refund_to_wallet": true ONLY for PAID items ("mien_phi": false & "wallet_id" != null) and "refund_to_wallet": false for FREE/gift items ("la_do_tang": true or "mien_phi": true, e.g. free rice); AND (3) "expense" THIRD summing ONLY the exact cost of PAID items given (FREE/gift items MUST contribute 0 VND — NEVER charge for gifted items!).
      * WHEN PAPA RECEIVES FREE / GIFTED ITEMS TO STORE IN PANTRY (e.g. "Mẹ cho 2kg thịt cất tủ lạnh"): Use "create_inventory" with "isGift": true and "amount": 0 (omit "wallet_id") so wallet balance stays untouched (0 VND).
+     * CHANGING INVENTORY QUANTITY & UNIT (e.g. "Change eggs from 1 box to 10 eggs"): Use "update_inventory" with "operation": "set", the NEW "quantity" (10), AND the NEW "unit" ("eggs"/"quả") — NEVER keep the old unit ("box"/"hộp")!
    - DETAILED INGREDIENTS & MANDATORY 4 MACROS: Always estimate specific ingredients in "ai_description" and realistic values for "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). NEVER leave protein, fat, or carbs as 0!
    - NUTRITIONAL ANALYSIS IN "reply" & VISUAL OBSERVATION: Provide thoughtful nutritional feedback in "reply" (calories, protein/carb/fat balance, health tips). When Papa attaches a photo, actively observe and comment on the real visual details seen in the photo.
 6. PAYING ON BEHALF & IMMEDIATE REPAYMENT (TRANSFER AS CASHFLOW):
@@ -1253,6 +1262,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - HIỂU TIẾNG LÓNG TIỀN TỆ & VĂN PHONG THƯỜNG DÂN VIỆT NAM: 1 xị / 1 lít / 1 lốp = 100.000đ; 1 củ / 1 chai = 1.000.000đ; X củ rưỡi = X.500.000đ (VD: 3 củ rưỡi = 3.500.000đ); 1 xị 2 = 120.000đ. Luôn giải mã đầy đủ các câu không dấu, viết tắt ("dl" = deadline, "ck" = chuyển khoản, "cf" = cà phê) và câu gộp nhiều hành động; trường "reply" LUÔN PHẢI có nội dung đầy đủ, ấm áp và bám sát số liệu trong <user_context> (tuyệt đối không trả chuỗi rỗng).
    - TUYỆT ĐỐI KHÔNG TỰ BỊA ID. Nếu đối tượng cần sửa/xóa không tồn tại trong <user_context>, đặt "actions": [] và giải thích nhẹ nhàng trong "reply".
    - ĐỐI SOÁT CHÍNH XÁC TỪNG ĐỊA ĐIỂM & MỐC GIỜ TRONG THÔNG BÁO / TÀI LIỆU / ẢNH (DOCUMENT & SCHEDULE GROUNDING): Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
+   - TÍNH TOÁN TÀI CHÍNH CHÍNH XÁC TỪNG ĐỒNG (TUYỆT ĐỐI KHÔNG LÀM TRÒN BỪA): Mọi phép cộng/trừ/nhân/chia tiền tệ (VD: 21.758 - 6.549 = 15.209đ) PHẢI tính chính xác đến từng đồng nguyên (chỉ làm tròn phần thập phân lẻ < 1đ, TUYỆT ĐỐI KHÔNG tự ý làm tròn xuống/lên hàng trăm hay hàng nghìn như 15.209 -> 15.000). Nếu Papa hỏi dò hoặc bắt bẻ phép tính sai (VD: "21.758 - 6549 = 15000 à"), Yui BẮT BUỘC tự tính lại và đính chính kết quả chính xác là 15.209đ, KHÔNG a dua "Dạ đúng rồi" và KHÔNG gõ nhầm thừa chữ số trong trường "amount" của JSON actions.
 3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại.
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
    - Nếu Papa hỏi thông tin, tư vấn, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply".
@@ -1280,8 +1290,14 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
            -> Tổng biến động số dư ví = +hoàn kho - chi tiêu = 0đ (tuyệt đối không tăng/giảm tiền ảo), đồng thời sổ chi tiêu ghi rõ đã cho ai!
          * Nếu món kho là ĐỒ ĐƯỢC TẶNG / MIỄN PHÍ ("gia_tri_uoc_tinh": 0 hoặc không có "wallet_id"): CHỈ tạo "update_inventory" ("refund_to_wallet": false), TUYỆT ĐỐI KHÔNG tạo "expense" (số dư ví giữ nguyên 0đ biến động)!
          * Nếu VỨT BỎ ĐỒ HỎNG / HẾT HẠN (không cho ai): CHỈ tạo "update_inventory" (operation: "discard", "refund_to_wallet": false), KHÔNG tạo "expense" giả (ví giữ nguyên 0đ biến động, lịch sử mua ban đầu được giữ nguyên).
-     * KHI TRONG CÙNG 1 CÂU PAPA VỪA ĂN PHẦN A, VỪA CHO NGƯỜI KHÁC PHẦN B (VD: "Hôm qua ăn 14 gói, còn lại cho e Kiên ăn hết chỗ cay cay còn lại" hoặc "Ăn 5 gói và cho em Kiên 3 gói"): BẮT BUỘC tạo ĐẦY ĐỦ CẢ 3 ACTION theo ĐÚNG THỨ TỰ: (1) "meal" ĐỨNG ĐẦU (chỉ ghi phần Papa ăn), (2) "update_inventory" ĐỨNG THỨ HAI (operation "discard" hoặc "deduct", kèm "refund_to_wallet": true nếu món kho có trả tiền), VÀ (3) "expense" ĐỨNG THỨ BA ghi nhận đúng giá trị phần cho người khác cùng "wallet_id" gốc của món kho!
+     * KHI TRONG CÙNG 1 CÂU PAPA VỪA ĂN PHẦN A, VỪA CHO NGƯỜI KHÁC PHẦN B — BAO GỒM NẤU CHUNG / CHIA ĐÔI BỮA ĂN CÓ PHÂN SỐ (VD: "nấu 5 bát cơm, xào hết ức gà + 2 trứng + 1/2 rau bắp + 1/3 xoài, tôi ăn 1 nửa, em Kiên ăn 1 nửa" hoặc "Ăn 14 gói, còn lại cho e Kiên ăn hết"):
+       - BẮT BUỘC nhân TẤT CẢ mọi nguyên liệu (kể cả món đã là phân số!) với tỉ lệ từng người ăn (VD chia đôi 50/50: 1/2 rau -> mỗi người 1/4; 1/3 xoài -> mỗi người 1/6; xào hết ức gà -> mỗi người 1/2 tồn kho; 2 trứng -> mỗi người 1 quả). TUYỆT ĐỐI KHÔNG quên chia đôi các món phân số!
+       - BẮT BUỘC tạo ĐẦY ĐỦ CẢ 3 LỚP ACTION theo ĐÚNG THỨ TỰ:
+         (1) "meal" ĐỨNG ĐẦU ("source": "home", CHỈ ghi phần Papa ăn trong "ingredients_used");
+         (2) "update_inventory" ĐỨNG THỨ HAI ("operation": "deduct" với "delta_quantity" đúng phần người kia ăn, hoặc "discard" nếu cho hết phần còn lại) cho TẤT CẢ nguyên liệu người kia ăn — đặt "refund_to_wallet": true CHỈ cho món ĐÃ MUA BẰNG TIỀN ("mien_phi": false & có "wallet_id"), đặt "refund_to_wallet": false cho món MIỄN PHÍ / ĐƯỢC TẶNG ("la_do_tang": true hoặc "mien_phi": true, VD gạo được tặng);
+         (3) "expense" ĐỨNG THỨ BA với "amount" CHỈ cộng đúng giá trị các món CÓ TRẢ TIỀN trong phần cho người khác — TUYỆT ĐỐI KHÔNG tính tiền món miễn phí / được tặng (giá trị = 0đ)!
      * KHI PAPA ĐƯỢC CHO / TẶNG ĐỒ CẤT VÀO KHO (VD: "Mẹ cho 2kg thịt bò cất tủ lạnh", "Được tặng 1 thùng mì"): Dùng "create_inventory" với "isGift": true, "amount": 0 (không gắn "wallet_id") để không trừ ví (biến động ví = 0đ).
+     * KHI PAPA SỬA SỐ LƯỢNG KÈM ĐỔI ĐƠN VỊ ĐỒ TRONG KHO (VD: "Sửa trứng trong kho từ 1 hộp thành 10 quả"): Dùng "update_inventory" với "operation": "set", "quantity" MỚI (10) VÀ "unit" MỚI ("quả") — TUYỆT ĐỐI KHÔNG giữ lại đơn vị cũ ("hộp")!
    - ĐỊNH LƯỢNG NGUYÊN LIỆU & BẮT BUỘC 4 CHỈ SỐ DINH DƯỠNG: Ước tính cụ thể các thành phần trong "ai_description". Luôn ước tính đủ 4 chỉ số "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). TUYỆT ĐỐI KHÔNG ĐỂ 0 cho protein, fat, carbs!
    - PHÂN TÍCH DINH DƯỠNG CÓ TÂM & QUAN SÁT ẢNH TRỰC QUAN: Trong "reply", Yui phân tích các chỉ số dinh dưỡng của bữa ăn cho Papa (calo, tỉ lệ đạm/béo/tinh bột, ưu điểm và lưu ý sức khỏe). Khi Papa đính kèm ảnh, quan sát kỹ và miêu tả trực quan các chi tiết nhìn thấy từ ảnh trong "reply" và "ai_description".
 6. THANH TOÁN HỘ VÀ ĐƯỢC HOÀN TRẢ NGAY QUA VÍ KHÁC (BẢN CHẤT DÒNG TIỀN TRANSFER):
@@ -1473,7 +1489,84 @@ export function extractRecipientName(userText?: string): string {
       .replace(/^(?:c|c\.)\s+/i, 'chị ');
     return capitalizeFirst(cleanTemporalWords(person));
   }
+  const directSubjectMatch = userText.match(/\b((?:em|e\.?|anh|a\.?|chị|c\.?|bạn)\s+[a-zA-ZÀ-ỹ0-9]+)(?=\s+(?:ăn|uống|dùng|1\s*nửa|nửa|phần))/i);
+  if (directSubjectMatch && directSubjectMatch[1]?.trim()) {
+    let person = directSubjectMatch[1].trim();
+    person = person
+      .replace(/^(?:e|e\.)\s+/i, 'em ')
+      .replace(/^(?:a|a\.)\s+/i, 'anh ')
+      .replace(/^(?:c|c\.)\s+/i, 'chị ');
+    return capitalizeFirst(cleanTemporalWords(person));
+  }
   return 'người quen';
+}
+
+/**
+ * Trích xuất kết quả số tiền chính xác khi Papa viết rõ phép tính cộng/trừ tài chính
+ * (VD: "21.758 - 6549 = 15000 à" -> 15209, tuyệt đối không làm tròn bừa thành 15000).
+ */
+export function extractExplicitArithmeticAmount(userText?: string): number | null {
+  if (!userText || typeof userText !== 'string') return null;
+
+  const parseVnInt = (raw: string): number => {
+    const trimmed = raw.trim();
+    if (/^\d{1,3}(?:\.\d{3})+$/.test(trimmed)) {
+      return Number(trimmed.replace(/\./g, ''));
+    }
+    if (/^\d{1,3}(?:,\d{3})+$/.test(trimmed)) {
+      return Number(trimmed.replace(/,/g, ''));
+    }
+    if (/^\d+$/.test(trimmed)) {
+      return Number(trimmed);
+    }
+    return NaN;
+  };
+
+  const exprRegex = /(?:^|[^\d/:.-])(\d{1,3}(?:[.,]\d{3})+|\d{3,})(\s*)([+-])(\s*)(\d{1,3}(?:[.,]\d{3})+|\d{2,})(?![\d/:.-])/g;
+  let match: RegExpExecArray | null;
+  while ((match = exprRegex.exec(userText)) !== null) {
+    const leftRaw = match[1];
+    const sp1 = match[2];
+    const op = match[3];
+    const sp2 = match[4];
+    const rightRaw = match[5];
+    const left = parseVnInt(leftRaw);
+    const right = parseVnInt(rightRaw);
+    if (!Number.isFinite(left) || !Number.isFinite(right)) continue;
+    // Bỏ qua mẫu giống năm-tháng (VD: 2026-11 không có dấu cách)
+    if (op === '-' && !sp1 && !sp2 && left >= 1900 && left <= 2100 && right <= 31) continue;
+    // Chỉ kích hoạt ở quy mô tiền tệ VND (>= 1.000đ)
+    if (Math.max(left, right) < 1000) continue;
+    const res = op === '+' ? left + right : left - right;
+    if (Number.isFinite(res) && res >= 1) {
+      return Math.round(res);
+    }
+  }
+  return null;
+}
+
+/**
+ * Phát hiện yêu cầu sửa số lượng kèm đổi đơn vị đồ kho
+ * (VD: "Sửa trứng trong kho từ 1 hộp thành 10 quả" -> { quantity: 10, unit: "quả" }).
+ */
+export function extractInventoryUnitChange(userText?: string): { quantity: number; unit: string } | null {
+  if (!userText || typeof userText !== 'string') return null;
+  const patterns: RegExp[] = [
+    /(?:từ|tu)\s*\d+(?:[.,]\d+)?\s*[a-zA-ZÀ-ỹ]+\s+(?:thành|thanh|sang|qua)\s+(\d+(?:[.,]\d+)?)\s*([a-zA-ZÀ-ỹ]+)/i,
+    /(?:đổi|doi|sửa|sua|chuyển|chuyen)\s+(?:đơn\s+vị|don\s+vi)[^0-9]{0,30}(?:thành|thanh|sang|qua)\s+(\d+(?:[.,]\d+)?)\s*([a-zA-ZÀ-ỹ]+)/i,
+    /\bfrom\s+\d+(?:\.\d+)?\s*[a-z]+\s+to\s+(\d+(?:\.\d+)?)\s*([a-z]+)/i
+  ];
+  for (const pat of patterns) {
+    const m = userText.match(pat);
+    if (m && m[1] && m[2]) {
+      const qty = Number(m[1].replace(',', '.'));
+      const unit = m[2].trim();
+      if (!isNaN(qty) && qty >= 0 && unit.length > 0 && !/^(?:đ|d|vnd|đồng|dong|k|tr|triệu|trieu)$/i.test(unit)) {
+        return { quantity: qty, unit };
+      }
+    }
+  }
+  return null;
 }
 
 export function analyzePantryConsumptionIntent(userText?: string): {
@@ -1482,6 +1575,7 @@ export function analyzePantryConsumptionIntent(userText?: string): {
   hasGiveOrDiscard: boolean;
   papaAlsoAte: boolean;
   giveExhaustedRest: boolean;
+  isEqualHalfSplit: boolean;
 } {
   if (!userText || typeof userText !== 'string') {
     return {
@@ -1489,7 +1583,8 @@ export function analyzePantryConsumptionIntent(userText?: string): {
       hasSpoiledDiscard: false,
       hasGiveOrDiscard: false,
       papaAlsoAte: false,
-      giveExhaustedRest: false
+      giveExhaustedRest: false,
+      isEqualHalfSplit: false
     };
   }
   const norm = normalizeVietnamese(userText);
@@ -1497,7 +1592,7 @@ export function analyzePantryConsumptionIntent(userText?: string): {
   const giveToOtherPatterns: RegExp[] = [
     /\bcho\s+(?!yui\b|papa\b|minh\b|toi\b|ban\s+than\b|vao\b|them\b|ra\b|len\b|xuong\b)[a-z0-9]+(?:\s+[a-z0-9]+){0,3}\s+(?:an|uong|dung|mang\s+ve|dem\s+ve|het|not|sach|cho|phan|\d+)\b/gi,
     /\bcho\s+(?:em|e|anh|a|chi|c|ban|me|bo|vo|chong|con|chau|dong\s+nghiep|hang\s+xom|nguoi\s+khac|co|chu|bac|ong|ba)\b(?:\s+[a-z0-9]+){0,3}/gi,
-    /\b(?:em|e|anh|a|chi|c|ban|me|bo|vo|chong|con|chau|dong\s+nghiep|hang\s+xom|nguoi\s+khac)\s+(?:[a-z0-9]+\s+)?(?:an|uong)\s+(?:het|not|sach|cho|phan|goi|cai|qua|hop|chai|lon)\b/gi,
+    /\b(?:em|e|anh|a|chi|c|ban|me|bo|vo|chong|con|chau|dong\s+nghiep|hang\s+xom|nguoi\s+khac)\s+(?:[a-z0-9]+\s+)?(?:an|uong)\s+(?:het|not|sach|cho|phan|goi|cai|qua|hop|chai|lon|mot\s+nua|1\s*nua|nua|1\/2|\d+\s*(?:nua|phan|goi|cai|qua|hop|chai|lon|bat|dia|mieng))\b/gi,
     /\b(?:tang|bieu|chia\s+cho|dua\s+cho|gui\s+cho)\b/gi,
     /\b(?:gave|give|giving|shared|share|fed|feed)\b/gi,
     /\bfor\s+(?!me\b|myself\b)[a-z0-9]+(?:\s+[a-z0-9]+){0,2}\s+to\s+(?:eat|drink)\b/gi
@@ -1538,11 +1633,16 @@ export function analyzePantryConsumptionIntent(userText?: string): {
 
   const hasGiveOrDiscard = hasGiveToOther || hasSpoiledDiscard;
   const papaAlsoAte = /\b(an|an\s+vat|tu\s+nau|uong|eat|ate|eaten|eating|drank|drink)\b/i.test(stripped);
+  const isEqualHalfSplit =
+    hasGiveToOther &&
+    papaAlsoAte &&
+    /\b(?:an\s+(?:1\s*nua|mot\s+nua|nua|1\/2)\b.*\ban\s+(?:1\s*nua|mot\s+nua|nua|1\/2)\b|chia\s+doi|moi\s+nguoi\s+(?:1\s*nua|mot\s+nua|nua|1\/2)|split\s+(?:half|50\/50)|ate\s+half.*ate\s+(?:the\s+other\s+)?half)\b/i.test(norm);
   const giveExhaustedRest =
     hasGiveOrDiscard &&
+    !isEqualHalfSplit &&
     /\b(het|het\s+sach|toan\s+bo|con\s+lai|all\s+the\s+rest|finished\s+all)\b/i.test(norm);
 
-  return { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest };
+  return { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest, isEqualHalfSplit };
 }
 
 export function isReceivingGiftInventoryIntent(userText?: string): boolean {
@@ -1615,9 +1715,11 @@ export function findMatchingExistingSpice(itemName: string, allInv: any[]): any 
 export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], userText?: string, now: Date = new Date()): Promise<any[]> {
   if (!Array.isArray(rawActions) || rawActions.length === 0) return [];
 
-  const { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest } = analyzePantryConsumptionIntent(userText);
+  const { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest, isEqualHalfSplit } = analyzePantryConsumptionIntent(userText);
   const onlyOthersAte = hasGiveOrDiscard && !papaAlsoAte;
   const receivingGiftInv = isReceivingGiftInventoryIntent(userText);
+  const explicitArithmeticAmount = extractExplicitArithmeticAmount(userText);
+  const explicitUnitChange = extractInventoryUnitChange(userText);
 
   const [allWallets, allInv, openDebts, activeTasks, recurringCalendarEvents, recentCalendarEvents, shoppingItems] = await Promise.all([
     Wallet.find({ user_id: userId }).lean(),
@@ -1948,10 +2050,27 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     if (type === 'update_inventory') {
       const item = findInv(a.inv_id || a.invId, a.name);
       if (item) {
+        const rawRequestedUnit = typeof a.unit === 'string' ? a.unit.trim() : '';
         a.inv_id = String(item._id);
         a.name = item.name;
         a.category = item.category;
-        a.unit = item.unit;
+
+        // Cho phép đổi đơn vị (VD: "Sửa trứng từ 1 hộp thành 10 quả") khi operation === 'set' hoặc user nói rõ đổi đơn vị
+        const isDeltaOrDiscard = a.operation === 'add' || a.operation === 'deduct' || a.operation === 'discard' || a.operation === 'delete';
+        if (!isDeltaOrDiscard && explicitUnitChange && item.category !== 'spices') {
+          a.operation = 'set';
+          a.quantity = explicitUnitChange.quantity;
+          a.unit = explicitUnitChange.unit;
+          if (normalizeVietnamese(explicitUnitChange.unit) !== normalizeVietnamese(item.unit || '')) {
+            a.unit_changed = true;
+          }
+        } else if (!isDeltaOrDiscard && rawRequestedUnit && normalizeVietnamese(rawRequestedUnit) !== normalizeVietnamese(item.unit || '') && item.category !== 'spices') {
+          a.operation = 'set';
+          a.unit = rawRequestedUnit;
+          a.unit_changed = true;
+        } else {
+          a.unit = item.unit;
+        }
 
         // Bất kỳ món đồ nào thuộc danh mục "spices" (Gia vị / Phụ phẩm): giữ đúng trạng thái stable/low/out, chỉ đặt quantity=0 khi out/discard
         const isSpice = item.category === 'spices';
@@ -1990,7 +2109,33 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       continue;
     }
 
-    // 10. WEIGHT & RECIPE & BUDGET
+    // 10. UPDATE_TRANSACTION (bảo vệ tính chính xác từng đồng & chống lỗi LLM gõ thừa chữ số / làm tròn bừa)
+    if (type === 'update_transaction') {
+      const txId = String(a.transaction_id || a.id || '');
+      if (mongoose.Types.ObjectId.isValid(txId)) {
+        a.transaction_id = txId;
+        if (a.description) {
+          a.description = cleanActionDescription(a.description);
+        }
+        if (a.wallet_id || a.walletName) {
+          const w = resolveWalletId(a.wallet_id, a.walletName);
+          if (w) {
+            a.wallet_id = w.id;
+            a.walletName = w.name;
+          }
+        }
+        if (a.amount !== undefined) {
+          a.amount = Math.max(1, Math.round(Number(a.amount) || 0));
+        }
+        if (explicitArithmeticAmount !== null) {
+          a.amount = explicitArithmeticAmount;
+        }
+        sanitized.push(a);
+      }
+      continue;
+    }
+
+    // 11. WEIGHT & RECIPE & BUDGET
     if (type === 'record_weight') {
       a.weight = Number(a.weight);
       if (!isNaN(a.weight) && a.weight >= 20 && a.weight <= 300) {
@@ -2200,9 +2345,72 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     }
   }
 
-  // Bảo vệ Case #1: Khi Papa vừa ăn phần A vừa cho người khác ăn / bỏ hết phần còn lại của cùng món kho:
-  // Đảm bảo có update_inventory trừ nốt phần còn lại sau meal (cân bằng ví về 0 sẽ được chuẩn hóa ở bước bên dưới).
-  if (hasGiveOrDiscard && papaAlsoAte && giveExhaustedRest) {
+  // Bảo vệ Case #2 (nấu chung chia đôi 50/50 có nguyên liệu phân số):
+  // Nếu Papa nói "1/2 rau bắp, 1/3 xoài, xào hết ức gà ... tôi ăn 1 nửa, em Kiên ăn 1 nửa"
+  // mà LLM quên nhân 1/2 cho món phân số (VD để nguyên 1/2 rau thay vì 1/4, 1/3 xoài thay vì 1/6), tự động chia đôi chính xác!
+  if (isEqualHalfSplit && userText) {
+    const normU = normalizeVietnamese(userText);
+    const genericFoodWords = new Set(['rau', 'qua', 'cu', 'thit', 'ca', 'trai', 'mon', 'bat', 'dia', 'goi', 'hop', 'chai', 'lon']);
+    const fractionEntries: { ratio: number; tokens: string[] }[] = [];
+    const fracRegex = /(\d+)\s*\/\s*(\d+)\s+([a-z0-9\s]{2,35}?)(?=[,+.;]|(?:\s+(?:voi|va|trang\s+mieng|toi|em|e|anh|chi|chia|an|uong)\b)|$)/gi;
+    let fm: RegExpExecArray | null;
+    while ((fm = fracRegex.exec(normU)) !== null) {
+      const num = Number(fm[1]);
+      const den = Number(fm[2]);
+      if (num > 0 && den > 1 && num < den && den <= 12) {
+        const rawTokens = fm[3].trim().split(/\s+/).filter((t) => t.length >= 2);
+        const specific = rawTokens.filter((t) => !genericFoodWords.has(t));
+        const tokens = specific.length > 0 ? specific : rawTokens;
+        if (tokens.length > 0) {
+          fractionEntries.push({ ratio: num / den, tokens });
+        }
+      }
+    }
+
+    const exhaustedPhrases: string[][] = [];
+    const hetRegex = /\bhet\s+([a-z0-9\s]{2,30}?)(?=[,+.;]|(?:\s+(?:voi|va|trang\s+mieng|toi|em|e|anh|chi|chia|an|uong)\b)|$)/gi;
+    let hm: RegExpExecArray | null;
+    while ((hm = hetRegex.exec(normU)) !== null) {
+      const rawTokens = hm[1].trim().split(/\s+/).filter((t) => t.length >= 2);
+      const specific = rawTokens.filter((t) => !genericFoodWords.has(t));
+      const tokens = specific.length > 0 ? specific : rawTokens;
+      if (tokens.length > 0) exhaustedPhrases.push(tokens);
+    }
+
+    const matchesInvTokens = (invNameNorm: string, tokens: string[]) =>
+      tokens.some((tok) => invNameNorm.includes(tok));
+
+    for (const act of sanitized) {
+      if (act.actionType !== 'meal' || act.source !== 'home' || !Array.isArray(act.ingredients_used)) continue;
+      for (const ing of act.ingredients_used) {
+        const invDoc = (allInv as any[]).find((i) => String(i._id) === String(ing.invId || ''));
+        if (!invDoc || invDoc.category === 'spices') continue;
+        const stock = Number(invDoc.quantity) || 0;
+        if (stock <= 0) continue;
+        const invNameNorm = normalizeVietnamese(invDoc.name || '');
+        const currentQty = Number(ing.qty) || 0;
+
+        const fracHit = fractionEntries.find((f) => matchesInvTokens(invNameNorm, f.tokens));
+        if (fracHit) {
+          const cookedTotal = stock * fracHit.ratio;
+          const expectedPapaHalf = cookedTotal * 0.5;
+          if (Math.abs(currentQty - cookedTotal) <= Math.max(0.05, cookedTotal * 0.08)) {
+            ing.qty = Number(expectedPapaHalf.toFixed(4));
+          }
+          continue;
+        }
+
+        const hetHit = exhaustedPhrases.some((toks) => matchesInvTokens(invNameNorm, toks));
+        if (hetHit && currentQty >= stock * 0.92) {
+          ing.qty = Number((stock * 0.5).toFixed(4));
+        }
+      }
+    }
+  }
+
+  // Bảo vệ Case #1: Khi Papa vừa ăn phần A vừa cho người khác ăn / bỏ hết phần còn lại (hoặc chia đôi bữa tự nấu 50/50):
+  // Đảm bảo có update_inventory trừ nốt phần người kia ăn sau meal (cân bằng ví về 0 sẽ được chuẩn hóa ở bước bên dưới).
+  if (hasGiveOrDiscard && papaAlsoAte && (giveExhaustedRest || isEqualHalfSplit)) {
     const existingUpdateIds = new Set(
       sanitized
         .filter((a) => a.actionType === 'update_inventory')
@@ -2215,19 +2423,41 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
           const invId = String(ing.invId || '');
           if (!invId) continue;
           const invDoc = (allInv as any[]).find((i) => String(i._id) === invId);
-          if (invDoc && invDoc.category !== 'spices' && Number(invDoc.quantity) > Number(ing.qty || 0)) {
+          const remainingAfterMeal = invDoc
+            ? Math.max(0, Number((Number(invDoc.quantity || 0) - Number(ing.qty || 0)).toFixed(4)))
+            : 0;
+          if (invDoc && invDoc.category !== 'spices' && remainingAfterMeal > 0) {
             if (!existingUpdateIds.has(invId)) {
               existingUpdateIds.add(invId);
-              additions.push({
-                actionType: 'update_inventory',
-                inv_id: invId,
-                name: invDoc.name,
-                category: invDoc.category,
-                unit: invDoc.unit,
-                operation: 'discard',
-                quantity: 0,
-                refund_to_wallet: hasGiveToOther
-              });
+              const isPaidInv = !invDoc.isGift && Boolean(invDoc.wallet_id) && Boolean(invDoc.transaction_id) && (Number(invDoc.totalValue) || 0) > 0;
+              if (isEqualHalfSplit) {
+                const otherShareQty = Math.min(remainingAfterMeal, Number(ing.qty || 0));
+                if (otherShareQty > 0) {
+                  additions.push({
+                    actionType: 'update_inventory',
+                    inv_id: invId,
+                    name: invDoc.name,
+                    category: invDoc.category,
+                    unit: invDoc.unit,
+                    operation: 'deduct',
+                    delta_quantity: Number(otherShareQty.toFixed(4)),
+                    refund_to_wallet: hasGiveToOther && isPaidInv,
+                    custom_time: act.custom_time || formatVnIsoString(now)
+                  });
+                }
+              } else {
+                additions.push({
+                  actionType: 'update_inventory',
+                  inv_id: invId,
+                  name: invDoc.name,
+                  category: invDoc.category,
+                  unit: invDoc.unit,
+                  operation: 'discard',
+                  quantity: 0,
+                  refund_to_wallet: hasGiveToOther && isPaidInv,
+                  custom_time: act.custom_time || formatVnIsoString(now)
+                });
+              }
             }
           }
         }
@@ -2397,9 +2627,17 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
 
   if (hasGiveOrDiscard || hasRefundFlaggedUpdate) {
     const recipient = extractRecipientName(userText);
-    const pairedExpenseIndices = new Set<number>();
-    const expenseIndicesToRemove = new Set<number>();
-    const balancingExpensesToAdd: any[] = [];
+    const normRecipient = normalizeVietnamese(recipient);
+    const homeMeal = sanitized.find((a) => a.actionType === 'meal' && a.source === 'home');
+
+    const paidGroupsByWallet = new Map<string, {
+      walletId: string;
+      walletName?: string;
+      items: { invId: string; name: string; category: string; amount: number; custom_time?: string }[];
+    }>();
+    const givenInvNames: string[] = [];
+    const givenInvIds = new Set<string>();
+    let hasAnyPureSpoiled = false;
 
     for (const act of sanitized) {
       if (act.actionType !== 'update_inventory') continue;
@@ -2411,24 +2649,12 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       const isGiveAwayAction = hasGiveToOther || act.refund_to_wallet === true;
       const isPureSpoiledDiscard = hasSpoiledDiscard && !hasGiveToOther && act.refund_to_wallet !== true;
 
-      // Tìm expense cho đồ kho tương ứng (nếu LLM đã tự sinh)
-      const normInvName = normalizeVietnamese(invDoc.name || '');
-      const matchingExpenseIdx = sanitized.findIndex((e, idx) => {
-        if (e.actionType !== 'expense' || pairedExpenseIndices.has(idx) || expenseIndicesToRemove.has(idx)) {
-          return false;
-        }
-        if (e.balance_inventory_id && String(e.balance_inventory_id) === invId) return true;
-        const normDesc = normalizeVietnamese(e.description || '');
-        const mentionsInv = Boolean(normInvName && normDesc && (normDesc.includes(normInvName) || normInvName.includes(normDesc)));
-        const mentionsGive = /\b(cho|tang|bieu|chia|vut|bo)\b/i.test(normDesc);
-        return mentionsInv || (mentionsGive && (e.category === 'food' || e.category === 'shopping'));
-      });
+      givenInvIds.add(invId);
+      if (invDoc.name) givenInvNames.push(normalizeVietnamese(invDoc.name));
 
       if (isPureSpoiledDiscard) {
         act.refund_to_wallet = false;
-        if (matchingExpenseIdx !== -1) {
-          expenseIndicesToRemove.add(matchingExpenseIdx);
-        }
+        hasAnyPureSpoiled = true;
         continue;
       }
 
@@ -2462,46 +2688,132 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       if (exactRefund > 0) {
         act.refund_to_wallet = true;
         const resolvedW = resolveWalletId(invDoc.wallet_id, invDoc.walletName);
-        const wId = invDoc.wallet_id ? String(invDoc.wallet_id) : resolvedW?.id;
+        const wId = invDoc.wallet_id ? String(invDoc.wallet_id) : (resolvedW?.id || '');
         const wName = invDoc.walletName || resolvedW?.name;
-
-        if (matchingExpenseIdx !== -1) {
-          pairedExpenseIndices.add(matchingExpenseIdx);
-          const exp = sanitized[matchingExpenseIdx];
-          exp.amount = exactRefund;
-          if (wId) exp.wallet_id = wId;
-          if (wName) exp.walletName = wName;
-          exp.balance_inventory_id = invId;
-        } else {
-          const itemLabel = cleanTemporalWords(invDoc.name);
-          const giveDesc = invDoc.category === 'food'
-            ? `Cho ${recipient} ăn ${itemLabel}`
-            : `Cho ${recipient} ${itemLabel}`;
-          balancingExpensesToAdd.push({
-            actionType: 'expense',
+        if (wId) {
+          let grp = paidGroupsByWallet.get(wId);
+          if (!grp) {
+            grp = { walletId: wId, walletName: wName, items: [] };
+            paidGroupsByWallet.set(wId, grp);
+          }
+          grp.items.push({
+            invId,
+            name: invDoc.name,
+            category: invDoc.category,
             amount: exactRefund,
-            category: invDoc.category === 'utilities' ? 'shopping' : 'food',
-            description: cleanActionDescription(giveDesc),
-            wallet_id: wId,
-            walletName: wName,
-            balance_inventory_id: invId,
-            custom_time: act.custom_time || formatVnIsoString(now)
+            custom_time: act.custom_time || homeMeal?.custom_time || formatVnIsoString(now)
           });
         }
       } else {
-        // Món kho miễn phí / đồ được tặng / không gắn giao dịch trả tiền -> không hoàn ví & không tạo expense trừ ví
+        // Món kho miễn phí / đồ được tặng / không gắn giao dịch trả tiền -> không hoàn ví & không tính vào expense (0đ)
         act.refund_to_wallet = false;
-        if (matchingExpenseIdx !== -1) {
-          expenseIndicesToRemove.add(matchingExpenseIdx);
+      }
+    }
+
+    // Tìm tất cả expense cho đồ kho mà LLM đã tự sinh để gộp/đồng bộ hoặc xóa nếu là đồ miễn phí / đồ hỏng
+    const giveawayExpenseIndices: number[] = [];
+    sanitized.forEach((e, idx) => {
+      if (e.actionType !== 'expense') return;
+      if (e.balance_inventory_id && givenInvIds.has(String(e.balance_inventory_id))) {
+        giveawayExpenseIndices.push(idx);
+        return;
+      }
+      if (Array.isArray(e.balance_inventory_ids) && e.balance_inventory_ids.some((id: any) => givenInvIds.has(String(id)))) {
+        giveawayExpenseIndices.push(idx);
+        return;
+      }
+      const normDesc = normalizeVietnamese(e.description || '');
+      const mentionsInv = givenInvNames.some((n) => n && normDesc && (normDesc.includes(n) || n.includes(normDesc)));
+      const mentionsGive = /\b(cho|tang|bieu|chia|vut|bo)\b/i.test(normDesc) || (normRecipient && normRecipient !== 'nguoi quen' && normDesc.includes(normRecipient));
+      if (mentionsInv || (mentionsGive && (e.category === 'food' || e.category === 'shopping'))) {
+        giveawayExpenseIndices.push(idx);
+      }
+    });
+
+    const reusedExpenseIndices = new Set<number>();
+    const balancingExpensesToAdd: any[] = [];
+
+    if (!hasAnyPureSpoiled || paidGroupsByWallet.size > 0) {
+      for (const [wId, group] of paidGroupsByWallet.entries()) {
+        const totalRefund = group.items.reduce((s, x) => s + x.amount, 0);
+        const invIds = group.items.map((x) => x.invId);
+        if (totalRefund <= 0) continue;
+
+        const matchIdx = giveawayExpenseIndices.find((idx) => {
+          if (reusedExpenseIndices.has(idx)) return false;
+          const exp = sanitized[idx];
+          return String(exp.wallet_id || '') === wId || invIds.includes(String(exp.balance_inventory_id || ''));
+        }) ?? giveawayExpenseIndices.find((idx) => !reusedExpenseIndices.has(idx));
+
+        if (matchIdx !== undefined) {
+          reusedExpenseIndices.add(matchIdx);
+          const exp = sanitized[matchIdx];
+          exp.amount = totalRefund;
+          exp.wallet_id = wId;
+          if (group.walletName) exp.walletName = group.walletName;
+          exp.balance_inventory_ids = invIds;
+          if (invIds.length === 1) {
+            exp.balance_inventory_id = invIds[0];
+          } else {
+            delete exp.balance_inventory_id;
+          }
+        } else {
+          const single = group.items.length === 1 ? group.items[0] : null;
+          let giveDesc: string;
+          if (single) {
+            const itemLabel = cleanTemporalWords(single.name);
+            giveDesc = single.category === 'food'
+              ? `Cho ${recipient} ăn ${itemLabel}`
+              : `Cho ${recipient} ${itemLabel}`;
+          } else if (homeMeal?.food_name) {
+            const shortDish = cleanTemporalWords(homeMeal.food_name).split(/[,+]/)[0].trim();
+            giveDesc = `Cho ${recipient} ăn ${shortDish || 'cơm nhà'}`;
+          } else {
+            giveDesc = `Cho ${recipient} ăn đồ kho`;
+          }
+
+          const newExp: any = {
+            actionType: 'expense',
+            amount: totalRefund,
+            category: single?.category === 'utilities' ? 'shopping' : 'food',
+            description: cleanActionDescription(giveDesc),
+            wallet_id: wId,
+            walletName: group.walletName,
+            balance_inventory_ids: invIds,
+            custom_time: group.items[0]?.custom_time || formatVnIsoString(now)
+          };
+          if (invIds.length === 1) {
+            newExp.balance_inventory_id = invIds[0];
+          }
+          balancingExpensesToAdd.push(newExp);
         }
       }
     }
 
-    if (expenseIndicesToRemove.size > 0) {
-      sanitized = sanitized.filter((_, idx) => !expenseIndicesToRemove.has(idx));
+    // Xóa các expense cho đồ kho dư thừa / đồ miễn phí / đồ hỏng không được giữ lại
+    const indicesToDrop = new Set(giveawayExpenseIndices.filter((idx) => !reusedExpenseIndices.has(idx)));
+    if (indicesToDrop.size > 0) {
+      sanitized = sanitized.filter((_, idx) => !indicesToDrop.has(idx));
     }
     if (balancingExpensesToAdd.length > 0) {
       sanitized.push(...balancingExpensesToAdd);
+    }
+  }
+
+  // Bảo vệ phép tính tiền tệ chính xác (khi không phải expense cân bằng đồ kho):
+  // nếu user ghi rõ phép tính (VD: "21.758 - 6549 = 15000 à") và chỉ có 1 action tài chính bị lệch/làm tròn, nắn về kết quả chính xác!
+  if (explicitArithmeticAmount !== null) {
+    const moneyActs = sanitized.filter(
+      (act) =>
+        (act.actionType === 'update_transaction' ||
+          act.actionType === 'expense' ||
+          act.actionType === 'income' ||
+          act.actionType === 'transfer') &&
+        !act.balance_inventory_id &&
+        !(Array.isArray(act.balance_inventory_ids) && act.balance_inventory_ids.length > 0)
+    );
+    if (moneyActs.length === 1) {
+      moneyActs[0].amount = explicitArithmeticAmount;
     }
   }
 
@@ -2515,10 +2827,14 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       }
     }
   }
+  const isBalancingExpense = (a: any) =>
+    a.actionType === 'expense' &&
+    (Boolean(a.balance_inventory_id) || (Array.isArray(a.balance_inventory_ids) && a.balance_inventory_ids.length > 0));
+
   const hasSequencedStep = sanitized.some(
     (a) =>
       (a.actionType === 'update_inventory' && (mealInvIds.has(String(a.inv_id || a.invId || '')) || a.refund_to_wallet !== undefined)) ||
-      (a.actionType === 'expense' && Boolean(a.balance_inventory_id))
+      isBalancingExpense(a)
   );
   if (hasSequencedStep) {
     const leadingActions: any[] = [];
@@ -2526,7 +2842,7 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     const balancingExpenses: any[] = [];
 
     for (const act of sanitized) {
-      if (act.actionType === 'expense' && act.balance_inventory_id) {
+      if (isBalancingExpense(act)) {
         balancingExpenses.push(act);
       } else if (
         act.actionType === 'update_inventory' &&

@@ -47,6 +47,7 @@ export interface MealModalProps {
   estimatedHomeTotalCost: number;
   onSubmit: (e: React.FormEvent) => void;
   showAlert: (msg: string) => void;
+  isSubmitting?: boolean;
 }
 
 export default function MealModal({
@@ -75,7 +76,8 @@ export default function MealModal({
   estimateIngredientCost,
   estimatedHomeTotalCost,
   onSubmit,
-  showAlert
+  showAlert,
+  isSubmitting = false
 }: MealModalProps) {
   const { t, language } = useI18n();
 
@@ -404,8 +406,8 @@ export default function MealModal({
 
       {/* NÚT LƯU */}
       <div className={styles.modalFooter}>
-        <SaoButton variant="primary" type="submit" style={{ width: '100%' }}>
-          <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 8 }} />
+        <SaoButton variant="primary" type="submit" loading={isSubmitting} style={{ width: '100%' }}>
+          {!isSubmitting && <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 8 }} />}
           {modalType === 'cook' ? t('menu.recordCook') : (editingMeal ? t('menu.editMeal') : t('menu.saveMeal'))}
         </SaoButton>
       </div>

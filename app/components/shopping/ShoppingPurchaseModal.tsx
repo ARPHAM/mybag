@@ -251,13 +251,11 @@ export default function ShoppingPurchaseModal({
         )}
 
         <div className={styles.modalFooter}>
-          <SaoButton variant="default" onClick={onClose} type="button">
+          <SaoButton variant="default" onClick={onClose} type="button" disabled={isSubmitting}>
             {t('common.cancel')}
           </SaoButton>
-          <SaoButton variant="primary" type="submit" disabled={isSubmitting || (numericAmount > 0 && !walletId)}>
-            {isSubmitting
-              ? t('common.loading')
-              : (language === 'en' ? 'Confirm Buy & Store' : 'Xác nhận Mua & cất kho')}
+          <SaoButton variant="primary" type="submit" loading={isSubmitting} disabled={numericAmount > 0 && !walletId}>
+            {language === 'en' ? 'Confirm Buy & Store' : 'Xác nhận Mua & cất kho'}
           </SaoButton>
         </div>
       </form>

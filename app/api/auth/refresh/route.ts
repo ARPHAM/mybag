@@ -3,9 +3,13 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import { verifyToken, signAccessToken } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { RATE_LIMIT_PRESETS, enforceRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.authRefresh, getClientIp(req));
+    if (rateLimited) return rateLimited;
+
     const cookieStore = await cookies();
     const refreshToken = cookieStore.get('refresh_token')?.value;
 

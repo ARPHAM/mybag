@@ -42,3 +42,5 @@ next-env.d.ts
 
 # train Yui
 scripts/
+GEMINI.md
+.agents/

@@ -847,9 +847,9 @@
   box-shadow: 0 0 8px rgba(255, 68, 68, 0.25);
 }
 
-/* FAB in Inventory Tab (Desktop né Yui ở bottom:24px right:24px) */
+/* FAB in Inventory Tab — đồng nhất vị trí fixed và kích thước với SaoFab.module.css */
 .inventoryFabGroup {
-  position: absolute;
+  position: fixed;
   bottom: 29px;
   right: 100px;
   z-index: 100;
@@ -860,14 +860,14 @@
 }
 
 .menuFabMain {
-  border-radius: 50%;
-  width: 52px;
-  height: 52px;
-  box-shadow: 0 0 16px rgba(var(--sao-primary-rgb), 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
+  border-radius: 50% !important;
+  width: 50px !important;
+  height: 50px !important;
+  box-shadow: 0 0 20px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.5) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
 }
 
 .scanFabLabel {
@@ -895,9 +895,15 @@
 
 @media (max-width: 768px) {
   .inventoryFabGroup {
+    position: fixed;
     bottom: calc(76px + env(safe-area-inset-bottom, 0px));
     left: 16px;
     right: auto;
     gap: 10px;
+  }
+
+  .menuFabMain {
+    width: 46px !important;
+    height: 46px !important;
   }
 }

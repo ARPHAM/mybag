@@ -5,6 +5,7 @@ import Debt from '@/models/Debt';
 import Wallet from '@/models/Wallet';
 import Transaction from '@/models/Transaction';
 import { verifyToken } from '@/lib/auth';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 import { parseVnDateTime } from '@/lib/vnTime';
 import { getRequestNow } from '@/lib/simClock';
 
@@ -41,8 +42,16 @@ export async function POST(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
-    const { personName, type, amount, dueDate, wallet_id, date } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `debts:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { personName, type, amount, dueDate, wallet_id, date } = body || {};
 
     const cleanAmount = Math.round(Number(amount));
     if (!personName || !type || !cleanAmount || !wallet_id || cleanAmount <= 0) {

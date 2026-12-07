@@ -6,6 +6,7 @@ import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { calculateLevelProgression } from '@/lib/gameLevel';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function GET(req: Request) {
   try {
@@ -69,8 +70,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { name, ingredients, instructions } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.recipeCreate, decoded.userId);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { name, ingredients, instructions } = body || {};
 
     const nameStr = typeof name === 'string' ? name.trim() : '';
     if (!nameStr || nameStr.length > 200) {

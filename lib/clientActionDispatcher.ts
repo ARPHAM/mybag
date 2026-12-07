@@ -378,7 +378,13 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         if (action.stock_status !== undefined) {
           updatePayload.stock_status = action.stock_status;
           updatePayload.justUpdateStockStatus = true;
-        } else if (action.operation === 'add' || action.operation === 'deduct' || (action.quantity !== undefined && action.expiryDate === undefined)) {
+        } else if (
+          !action.unit_changed &&
+          (action.operation === 'add' ||
+            action.operation === 'deduct' ||
+            action.refund_to_wallet ||
+            (action.quantity !== undefined && action.expiryDate === undefined))
+        ) {
           updatePayload.justUpdateQty = true;
         }
         const res = await axiosClient.put(`/api/finance/inventory/${invId}`, updatePayload);
@@ -435,18 +441,37 @@ export async function executeActionsViaStandardApis(actions: any[]): Promise<{ s
   for (const action of actions) {
     let actionToRun = action;
 
-    // Bảo vệ cân bằng ví về 0 khi cho đồ kho: đồng bộ tuyệt đối số tiền expense theo đúng số tiền hoàn kho thực tế
-    if (action?.actionType === 'expense' && action?.balance_inventory_id) {
-      const invRefund = inventoryRefundById.get(String(action.balance_inventory_id));
-      if (invRefund) {
-        if (invRefund.amount <= 0) {
-          continue;
+    // Bảo vệ cân bằng ví về 0 khi cho đồ kho (hỗ trợ cả 1 món balance_inventory_id lẫn nhiều món balance_inventory_ids):
+    // đồng bộ tuyệt đối số tiền expense theo đúng tổng số tiền hoàn kho thực tế của các món có trả tiền
+    if (action?.actionType === 'expense') {
+      const balanceIds: string[] = Array.isArray(action?.balance_inventory_ids) && action.balance_inventory_ids.length > 0
+        ? action.balance_inventory_ids.map((id: any) => String(id))
+        : (action?.balance_inventory_id ? [String(action.balance_inventory_id)] : []);
+
+      if (balanceIds.length > 0) {
+        let totalRefunded = 0;
+        let matchedAny = false;
+        let resolvedWalletId: string | undefined = undefined;
+        for (const bid of balanceIds) {
+          const invRefund = inventoryRefundById.get(bid);
+          if (invRefund) {
+            matchedAny = true;
+            totalRefunded += Math.max(0, Number(invRefund.amount) || 0);
+            if (!resolvedWalletId && invRefund.walletId) {
+              resolvedWalletId = invRefund.walletId;
+            }
+          }
         }
-        actionToRun = {
-          ...action,
-          amount: invRefund.amount,
-          ...(invRefund.walletId ? { wallet_id: invRefund.walletId } : {})
-        };
+        if (matchedAny) {
+          if (totalRefunded <= 0) {
+            continue;
+          }
+          actionToRun = {
+            ...action,
+            amount: totalRefunded,
+            ...(resolvedWalletId ? { wallet_id: resolvedWalletId } : {})
+          };
+        }
       }
     }
 

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import dbConnect from '@/lib/db';
 import YuiReport from '@/models/YuiReport';
 import { verifyToken } from '@/lib/auth';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
@@ -19,8 +20,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { user_message, yui_reply, suggested_actions, expected_behavior, context_snapshot } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.yuiReport, decoded.userId);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { user_message, yui_reply, suggested_actions, expected_behavior, context_snapshot } = body || {};
 
     if (!user_message || typeof user_message !== 'string') {
       return NextResponse.json({ error: 'Thiếu nội dung câu nói của người dùng' }, { status: 400 });
@@ -32,10 +41,10 @@ export async function POST(req: Request) {
 
     const report = await YuiReport.create({
       user_id: decoded.userId,
-      user_message: user_message.trim(),
-      yui_reply: typeof yui_reply === 'string' ? yui_reply : '',
-      suggested_actions: Array.isArray(suggested_actions) ? suggested_actions : [],
-      expected_behavior: expected_behavior.trim(),
+      user_message: user_message.trim().slice(0, 2000),
+      yui_reply: typeof yui_reply === 'string' ? yui_reply.slice(0, 4000) : '',
+      suggested_actions: Array.isArray(suggested_actions) ? suggested_actions.slice(0, 20) : [],
+      expected_behavior: expected_behavior.trim().slice(0, 2000),
       context_snapshot: context_snapshot || null,
       status: 'pending'
     });

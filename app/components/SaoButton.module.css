@@ -61,55 +61,29 @@
   );
 }
 
-/* Khía rãnh cơ khí góc trên - trái */
-.cornerNotchTL {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 7px;
-  height: 7px;
-  border-top: 2px solid currentColor;
-  border-left: 2px solid currentColor;
-  pointer-events: none;
-  z-index: 3;
-}
-
-/* Đường viền neon liền mạch men theo góc vát trên - trái */
+/* Đường viền neon liền mạch men theo góc vát 8px trên - trái */
 .bevelTL {
   position: absolute;
-  top: 2px;
-  left: -2px;
-  width: 11px;
+  top: 2.5px;
+  left: -2.5px;
+  width: 12px;
   height: 1.5px;
   background: currentColor;
-  box-shadow: 0 0 4px currentColor;
+  box-shadow: 0 0 5px currentColor;
   transform: rotate(-45deg);
   pointer-events: none;
   z-index: 3;
 }
 
-/* Khía rãnh cơ khí góc dưới - phải */
-.cornerNotchBR {
-  position: absolute;
-  bottom: 0;
-  right: 0;
-  width: 7px;
-  height: 7px;
-  border-bottom: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  pointer-events: none;
-  z-index: 3;
-}
-
-/* Đường viền neon liền mạch men theo góc vát dưới - phải */
+/* Đường viền neon liền mạch men theo góc vát 8px dưới - phải */
 .bevelBR {
   position: absolute;
-  bottom: 2px;
-  right: -2px;
-  width: 11px;
+  bottom: 2.5px;
+  right: -2.5px;
+  width: 12px;
   height: 1.5px;
   background: currentColor;
-  box-shadow: 0 0 4px currentColor;
+  box-shadow: 0 0 5px currentColor;
   transform: rotate(-45deg);
   pointer-events: none;
   z-index: 3;
@@ -375,11 +349,166 @@
 }
 
 /* ========================================================
-   TRẠNG THÁI VÔ HIỆU HÓA (DISABLED)
+   TRẠNG THÁI VÔ HIỆU HÓA & ĐANG XỬ LÝ CHUẨN SAO HUD
+   1. :disabled:not(.loading) -> Khóa tĩnh Cyber Standby (gạch chéo mờ)
+   2. .loading -> Đang truyền lệnh SAO Link-Lock (tia laser quét + vòng xoay kép)
    ======================================================== */
-.btn:disabled {
-  opacity: 0.42;
+.btn:disabled:not(.loading) {
+  opacity: 0.46;
   cursor: not-allowed;
   pointer-events: none;
-  filter: grayscale(80%);
+  filter: saturate(25%);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 5px,
+    transparent 5px,
+    transparent 10px
+  );
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.45);
+}
+
+.btn:disabled:not(.loading)::before {
+  opacity: 0.35;
+}
+
+.btn.loading,
+.btn.loading:disabled {
+  opacity: 0.9;
+  cursor: wait;
+  pointer-events: none;
+  filter: none;
+  overflow: hidden;
+  animation: saoLockPulse 1.4s ease-in-out infinite;
+}
+
+.btn.loading .content {
+  opacity: 0.95;
+  letter-spacing: 0.8px;
+}
+
+/* Chùm tia quét quang học chéo chạy ngang thân nút */
+.laserSweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.laserSweep::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -45%;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 25%,
+    currentColor 50%,
+    rgba(255, 255, 255, 0.06) 75%,
+    transparent 100%
+  );
+  opacity: 0.32;
+  transform: skewX(-24deg);
+  animation: saoLaserSweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Vòng xoay Holographic kép chuẩn SAO Aincrad */
+.saoSpinner {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.saoSpinner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  animation: saoRingSpin 0.8s linear infinite;
+}
+
+.saoSpinnerInner {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  border-bottom-color: #ffffff;
+  border-left-color: #ffffff;
+  animation: saoRingSpinReverse 1.15s linear infinite;
+}
+
+@keyframes saoLaserSweep {
+  0% {
+    left: -50%;
+  }
+  100% {
+    left: 115%;
+  }
+}
+
+@keyframes saoLockPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.22),
+                inset 0 0 10px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.14);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.5),
+                inset 0 0 14px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.28);
+  }
+}
+
+.danger.loading,
+.danger.loading:disabled {
+  animation: saoDangerLockPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes saoDangerLockPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(255, 68, 68, 0.24),
+                inset 0 0 10px rgba(255, 68, 68, 0.14);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(255, 68, 68, 0.55),
+                inset 0 0 14px rgba(255, 68, 68, 0.28);
+  }
+}
+
+@keyframes saoRingSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes saoRingSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn.loading,
+  .laserSweep::before,
+  .saoSpinner::before,
+  .saoSpinnerInner {
+    animation: none !important;
+  }
 }

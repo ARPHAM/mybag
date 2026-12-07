@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import dbConnect from '@/lib/db';
 import Wallet from '@/models/Wallet';
 import { verifyToken } from '@/lib/auth';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,8 +38,16 @@ export async function POST(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
-    const { name, type, balance, color } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `wallets:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { name, type, balance, color } = body || {};
 
     if (!name || !type) {
       return NextResponse.json({ error: 'Thiếu thông tin bắt buộc' }, { status: 400 });

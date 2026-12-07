@@ -4,12 +4,23 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import Wallet from '@/models/Wallet';
 import { signAccessToken, signRefreshToken } from '@/lib/auth';
+import { RATE_LIMIT_PRESETS, enforceRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
+    const clientIp = getClientIp(req);
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.authRegister, clientIp);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { email, username, password } = body || {};
+
     await dbConnect();
-    const body = await req.json();
-    const { email, username, password } = body;
 
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
     const cleanUsername = typeof username === 'string' ? username.trim() : '';

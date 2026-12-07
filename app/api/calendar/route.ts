@@ -5,6 +5,7 @@ import CalendarEvent from '@/models/CalendarEvent';
 import '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { getExpandedCalendarEvents } from '@/lib/calendarHelper';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function GET(req: Request) {
   try {
@@ -57,6 +58,9 @@ export async function POST(req: Request) {
     if (!decoded) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
+
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `calendar:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
 
     let body: any = null;
     try {

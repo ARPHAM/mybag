@@ -8,6 +8,7 @@ import WeightLog from '@/models/WeightLog';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +36,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
+  let slot: { release: () => void } | null = null;
   try {
     await dbConnect();
     const cookieStore = await cookies();
@@ -43,6 +45,13 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
+
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiHealthAnalysis, decoded.userId);
+    if (rateLimited) return rateLimited;
+
+    const slotOrRes = acquireConcurrencySlot('ai:health-analysis', decoded.userId, 1, 'Hệ thống đang phân tích sức khỏe cho bạn. Vui lòng chờ hoàn tất.');
+    if (slotOrRes instanceof NextResponse) return slotOrRes;
+    slot = slotOrRes;
 
     const now = getRequestNow(req);
 
@@ -152,5 +161,7 @@ Trả về phản hồi bằng định dạng Markdown, sử dụng tiếng Vi�
   } catch (error) {
     console.error("AI Analysis Error:", error);
     return NextResponse.json({ error: 'Server Error' }, { status: 500 });
+  } finally {
+    slot?.release();
   }
 }

@@ -18,7 +18,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
     const {
       name, category, quantity, unit, purchaseDate, expiryDate,
       isGift, totalValue, wallet_id, justUpdateQty, justUpdateStockStatus,
@@ -33,7 +41,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!item) return NextResponse.json({ error: 'Không tìm thấy đồ dự trữ' }, { status: 404 });
 
     // Handle 1-tap stock status update for spices & secondary ingredients
-    if (justUpdateStockStatus || (stock_status && ['stable', 'low', 'out'].includes(stock_status))) {
+    // Chỉ chạy nhánh này khi client đánh dấu justUpdateStockStatus hoặc CHỈ gửi stock_status (không kèm các field chỉnh sửa form)
+    const hasFullEditFields =
+      name !== undefined ||
+      category !== undefined ||
+      quantity !== undefined ||
+      unit !== undefined ||
+      purchaseDate !== undefined ||
+      expiryDate !== undefined ||
+      isGift !== undefined ||
+      totalValue !== undefined ||
+      wallet_id !== undefined;
+
+    if (justUpdateStockStatus || (!hasFullEditFields && stock_status && ['stable', 'low', 'out'].includes(stock_status))) {
       if (!['stable', 'low', 'out'].includes(stock_status)) {
         return NextResponse.json({ error: 'Trạng thái không hợp lệ' }, { status: 400 });
       }
@@ -49,7 +69,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     // Handle simple quantity update (from +/- buttons or Yui add/deduct/set)
-    if (justUpdateQty || operation === 'add' || operation === 'deduct') {
+    // Nếu người dùng đổi đơn vị (VD: 1 hộp -> 10 quả) thì đi qua Full Update để giữ nguyên totalValue và cập nhật unit + originalQuantity
+    const normalizedNewUnit = typeof unit === 'string' ? unit.trim() : '';
+    const isUnitConversion = Boolean(
+      normalizedNewUnit &&
+      normalizedNewUnit !== item.unit &&
+      operation !== 'add' &&
+      operation !== 'deduct'
+    );
+    if (!isUnitConversion && (justUpdateQty || operation === 'add' || operation === 'deduct')) {
       let nextQty = quantity !== undefined ? Number(quantity) : item.quantity;
       const delta = Number(delta_quantity);
       if (operation === 'add' && !isNaN(delta) && delta > 0) {
@@ -82,7 +110,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       const valueDifference = oldTotalValue - newTotalValue;
       let refundedAmount = 0;
       let refundedWalletId: string | undefined = undefined;
-      if (body.refund_to_wallet && valueDifference > 0 && item.wallet_id && item.transaction_id) {
+      if (body.refund_to_wallet && !item.isGift && valueDifference > 0 && item.wallet_id && item.transaction_id) {
         const tx = await Transaction.findById(item.transaction_id);
         if (tx) {
           const refundAmount = Math.min(valueDifference, Math.round(tx.amount));
@@ -214,11 +242,14 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       });
     }
 
+    const trimmedResolvedUnit = String(resolvedUnit).trim();
+    const unitChanged = trimmedResolvedUnit !== item.unit;
+
     item.name = resolvedName;
     item.category = resolvedCategory;
     item.stock_status = stock_status || item.stock_status || (resolvedCategory === 'spices' ? 'stable' : undefined);
     item.quantity = resolvedQuantity;
-    item.unit = resolvedUnit;
+    item.unit = trimmedResolvedUnit;
     item.purchaseDate = purchaseDate ? new Date(`${purchaseDate.split('T')[0]}T12:00:00+07:00`) : item.purchaseDate;
     if (expiryDate !== undefined) {
       item.expiryDate = expiryDate ? new Date(`${expiryDate.split('T')[0]}T12:00:00+07:00`) : undefined;
@@ -229,7 +260,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     item.wallet_id = (!resolvedIsGift && (resolvedTotalValue || 0) > 0) ? (resolvedWalletId as any) : undefined;
     item.walletName = newWalletName;
     item.transaction_id = newTransactionId;
-    item.originalQuantity = Math.max(resolvedQuantity, item.originalQuantity || 0);
+    item.originalQuantity = unitChanged
+      ? resolvedQuantity
+      : Math.max(resolvedQuantity, item.originalQuantity || 0);
 
     await item.save();
     return NextResponse.json(item);

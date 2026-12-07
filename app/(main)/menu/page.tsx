@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import SaoModal from '@/app/components/SaoModal';
 import { useSaoAlert } from '../../contexts/AlertContext';
 import SaoLoading from '@/app/components/SaoLoading';
@@ -31,6 +31,7 @@ import {
 } from '@/lib/constants';
 import { useI18n } from '@/lib/i18n';
 import { convertQtyToInventoryUnit, parseRecipeIngredientString, isSpiceIngredient } from '@/lib/unitHelper';
+import { computeOptimisticInventoryQtyUpdate } from '@/lib/inventoryHelper';
 
 interface Wallet {
   _id: string;
@@ -109,10 +110,22 @@ export default function MenuPage() {
   const [isScanningBill, setIsScanningBill] = useState(false);
   const [scannedBillItems, setScannedBillItems] = useState<any[]>([]);
   const [billWalletId, setBillWalletId] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isCleaningExpired, setIsCleaningExpired] = useState(false);
+  const submitLockRef = useRef(false);
+
+  // Hàng đợi tuần tự hóa cập nhật số lượng kho theo từng vật phẩm (tránh race condition & nhảy số 2 lần)
+  const inventoryRef = useRef<InventoryItem[]>(inventory);
+  inventoryRef.current = inventory;
+  const qtyQueueRef = useRef<Record<string, { inFlight: boolean; pendingQty: number | null }>>({});
 
   useEffect(() => {
     fetchData(true);
-    const handleUpdate = () => fetchData(true, true);
+    const handleUpdate = (ev?: Event) => {
+      const source = (ev as CustomEvent | undefined)?.detail?.source;
+      if (source === 'menu-inline' || source === 'menu-modal') return;
+      fetchData(true, true);
+    };
     window.addEventListener('sao-menu-updated', handleUpdate);
     window.addEventListener('sao-inventory-updated', handleUpdate);
     return () => {
@@ -436,26 +449,58 @@ export default function MenuPage() {
   };
 
   const handleUpdateInventoryQty = async (id: string, delta: number) => {
-    const item = inventory.find(i => i.id === id);
-    if (!item) return;
+    const currentItem = inventoryRef.current.find(i => i.id === id);
+    if (!currentItem) return;
 
-    const newQty = Math.max(0, Number((item.quantity + delta).toFixed(4)));
-    setInventory(inventory.map(i => i.id === id ? { ...i, quantity: newQty } : i));
+    const computedNextQty = Math.max(0, Number((currentItem.quantity + delta).toFixed(4)));
+    const optimistic = computeOptimisticInventoryQtyUpdate(currentItem, computedNextQty);
+    const nextList = inventoryRef.current.map(i => i.id === id ? { ...i, ...optimistic } : i);
+    inventoryRef.current = nextList;
+    setInventory(nextList);
+
+    const slot = qtyQueueRef.current[id] || { inFlight: false, pendingQty: null };
+    qtyQueueRef.current[id] = slot;
+
+    if (slot.inFlight) {
+      slot.pendingQty = computedNextQty;
+      return;
+    }
+
+    slot.inFlight = true;
+    let targetQty: number | null = computedNextQty;
 
     try {
-      const res: any = await updateInventory(id, { justUpdateQty: true, quantity: newQty });
-      if (res && res.data) {
-        setInventory(prev => prev.map(i => i.id === id ? {
-          ...i,
-          quantity: res.data.quantity,
-          totalValue: res.data.totalValue,
-          originalQuantity: res.data.originalQuantity
-        } : i));
+      while (targetQty !== null) {
+        const res: any = await updateInventory(id, { justUpdateQty: true, quantity: targetQty });
+        const doc = res?.data ?? res;
+
+        if (slot.pendingQty !== null) {
+          targetQty = slot.pendingQty;
+          slot.pendingQty = null;
+          continue;
+        }
+
+        if (doc && typeof doc.quantity === 'number') {
+          setInventory(prev => {
+            const synced = prev.map(i => i.id === id ? {
+              ...i,
+              quantity: doc.quantity,
+              totalValue: doc.totalValue,
+              originalQuantity: doc.originalQuantity,
+              ...(doc.originalValue !== undefined ? { originalValue: doc.originalValue } : {})
+            } : i);
+            inventoryRef.current = synced;
+            return synced;
+          });
+        }
+        window.dispatchEvent(new CustomEvent('sao-inventory-updated', { detail: { source: 'menu-inline', itemId: id } }));
+        targetQty = null;
       }
-      window.dispatchEvent(new Event('sao-inventory-updated'));
-      window.dispatchEvent(new Event('sao-finance-updated'));
     } catch (e) {
+      slot.pendingQty = null;
       fetchData(true, true);
+    } finally {
+      slot.inFlight = false;
     }
   };
 
@@ -463,13 +508,23 @@ export default function MenuPage() {
     setInventory(prev => prev.map(i => i.id === id ? {
       ...i,
       stock_status: status,
-      quantity: status === 'out' ? 0 : (i.quantity > 0 ? i.quantity : 1)
+      quantity: status === 'out' ? 0 : (i.quantity > 0 ? i.quantity : (i.originalQuantity || 1)),
+      ...(status === 'out' ? { totalValue: 0 } : {})
     } : i));
 
     try {
-      await updateInventory(id, { justUpdateStockStatus: true, stock_status: status });
-      window.dispatchEvent(new Event('sao-inventory-updated'));
-      window.dispatchEvent(new Event('sao-finance-updated'));
+      const res: any = await updateInventory(id, { justUpdateStockStatus: true, stock_status: status });
+      const doc = res?.data ?? res;
+      if (doc && (doc._id || doc.id)) {
+        setInventory(prev => prev.map(i => i.id === id ? {
+          ...i,
+          stock_status: doc.stock_status,
+          quantity: doc.quantity,
+          totalValue: doc.totalValue,
+          originalQuantity: doc.originalQuantity
+        } : i));
+      }
+      window.dispatchEvent(new CustomEvent('sao-inventory-updated', { detail: { source: 'menu-inline', itemId: id } }));
     } catch (e) {
       showAlert("Lỗi cập nhật trạng thái gia vị");
       fetchData(true, true);
@@ -478,6 +533,9 @@ export default function MenuPage() {
 
   const handleSaveInventory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       const isSpice = inventoryForm.category === 'spices';
       const parsedQty = parseFloat(inventoryForm.quantity);
@@ -486,7 +544,7 @@ export default function MenuPage() {
       const reqData = {
         name: inventoryForm.name.trim(),
         category: inventoryForm.category,
-        stock_status: inventoryForm.stock_status,
+        stock_status: isSpice ? inventoryForm.stock_status : undefined,
         quantity: !isNaN(parsedQty) ? parsedQty : defaultQty,
         unit: inventoryForm.unit || (isSpice ? 'hộp' : 'kg'),
         purchaseDate: inventoryForm.purchaseDate,
@@ -497,16 +555,25 @@ export default function MenuPage() {
       };
 
       if (editingInventoryItem) {
-        await updateInventory(editingInventoryItem.id, reqData);
+        const res: any = await updateInventory(editingInventoryItem.id, reqData);
+        const doc = res?.data ?? res;
+        if (doc && (doc._id || doc.id)) {
+          setInventory(prev => prev.map(i => i.id === editingInventoryItem.id ? { ...i, ...doc, id: doc._id || doc.id } : i));
+        } else {
+          fetchData(true, true);
+        }
       } else {
         await createInventory(reqData);
+        fetchData(true, true);
       }
-      fetchData(true, true);
       setIsModalOpen(false);
-      window.dispatchEvent(new Event('sao-inventory-updated'));
+      window.dispatchEvent(new CustomEvent('sao-inventory-updated', { detail: { source: 'menu-modal' } }));
       window.dispatchEvent(new Event('sao-finance-updated'));
     } catch (err: any) {
       showAlert(err.response?.data?.error || err.message || 'Lỗi lưu kho');
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -526,6 +593,8 @@ export default function MenuPage() {
   };
 
   const handleCleanupExpired = async () => {
+    if (isCleaningExpired) return;
+    setIsCleaningExpired(true);
     try {
       const res: any = await cleanupExpiredInventory();
       showAlert(res?.message || 'Đã dọn sạch đồ quá hạn khỏi tủ lạnh!');
@@ -533,6 +602,8 @@ export default function MenuPage() {
       window.dispatchEvent(new Event('sao-inventory-updated'));
     } catch (e: any) {
       showAlert(e?.response?.data?.error || 'Lỗi khi dọn đồ quá hạn');
+    } finally {
+      setIsCleaningExpired(false);
     }
   };
 
@@ -584,6 +655,7 @@ export default function MenuPage() {
 
   const handleSaveScannedBill = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     const itemsToSave = scannedBillItems.filter(i => i.keep);
     const needsWallet = itemsToSave.some(i => !i.isGift && (i.price > 0));
     if (needsWallet && !billWalletId) {
@@ -591,6 +663,8 @@ export default function MenuPage() {
       return;
     }
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       for (const item of itemsToSave) {
         const isNonKitchen = item.category === 'utilities' || item.category === 'housing' || item.category === 'health' || item.category === 'other';
@@ -627,6 +701,9 @@ export default function MenuPage() {
       window.dispatchEvent(new Event('sao-finance-updated'));
     } catch (err: any) {
       showAlert('Lỗi lưu các món từ hóa đơn vào kho');
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -670,6 +747,9 @@ export default function MenuPage() {
 
   const handleSaveRecipe = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       const ingredients = formIngredients.split(',').map(s => s.trim()).filter(Boolean);
       const instructions = formInstructions ? formInstructions.trim() : undefined;
@@ -693,6 +773,9 @@ export default function MenuPage() {
       fetchData(true, true);
     } catch (e) {
       showAlert("Lỗi lưu công thức");
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -714,6 +797,7 @@ export default function MenuPage() {
 
   const handleSaveMeal = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
 
     const resolvedFoodName = formName.trim() || (formImageUrl ? t('menu.mealNameAiRecognizing') : '');
     if (!resolvedFoodName) {
@@ -757,6 +841,8 @@ export default function MenuPage() {
     const cleanManualNote = formActualIngredients.trim();
     const aiIngredientsContext = buildAiContextString(mergedIngredients, cleanManualNote, formCookSource);
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       let data: any;
       if (editingMeal) {
@@ -799,6 +885,9 @@ export default function MenuPage() {
       window.dispatchEvent(new Event('sao-health-updated'));
     } catch (e: any) {
       showAlert(e.response?.data?.error || e.message || "Lỗi lưu bữa ăn");
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -820,6 +909,7 @@ export default function MenuPage() {
           formInstructions={formInstructions}
           setFormInstructions={setFormInstructions}
           onSubmit={handleSaveRecipe}
+          isSubmitting={isSubmitting}
         />
       );
     }
@@ -853,6 +943,7 @@ export default function MenuPage() {
           estimatedHomeTotalCost={estimatedHomeTotalCost}
           onSubmit={handleSaveMeal}
           showAlert={showAlert}
+          isSubmitting={isSubmitting}
         />
       );
     }
@@ -867,6 +958,7 @@ export default function MenuPage() {
           onSubmit={handleSaveInventory}
           onDelete={editingInventoryItem ? () => setInventoryToDelete(editingInventoryItem.id) : undefined}
           formatMoney={formatMoney}
+          isSubmitting={isSubmitting}
         />
       );
     }
@@ -881,6 +973,7 @@ export default function MenuPage() {
           wallets={wallets}
           onSubmit={handleSaveScannedBill}
           formatMoney={formatMoney}
+          isSubmitting={isSubmitting}
         />
       );
     }
@@ -935,6 +1028,7 @@ export default function MenuPage() {
             onUpdateQty={handleUpdateInventoryQty}
             onUpdateStockStatus={handleUpdateStockStatus}
             onCleanupExpired={handleCleanupExpired}
+            isCleaningExpired={isCleaningExpired}
             onScanBill={handleScanBill}
           />
         ) : (
@@ -949,7 +1043,7 @@ export default function MenuPage() {
         )}
       </div>
 
-      {/* FAB chung cho tab Lịch sử và Công thức (Tab Dự trữ có FAB đa năng riêng) */}
+      {/* FAB chung cho tab Lịch sử và Công thức (Tab Dự trữ có FAB đa năng riêng portaled cố định đồng nhất với SaoFab) */}
       {activeTab !== 'inventory' && (
         <SaoFab
           title={activeTab === 'recipes' ? t('menu.addRecipe') : t('menu.addMeal')}

@@ -33,6 +33,7 @@ export interface InventoryModalProps {
   onSubmit: (e: React.FormEvent) => void;
   onDelete?: () => void;
   formatMoney: (val: number) => string;
+  isSubmitting?: boolean;
 }
 
 export default function InventoryModal({
@@ -42,7 +43,8 @@ export default function InventoryModal({
   wallets,
   onSubmit,
   onDelete,
-  formatMoney
+  formatMoney,
+  isSubmitting = false
 }: InventoryModalProps) {
   const { t } = useI18n();
   const isSpice = inventoryForm.category === 'spices';
@@ -66,6 +68,7 @@ export default function InventoryModal({
         <div className={styles.formGroup}>
           <label className={styles.formLabel}>{t('menu.category')}</label>
           <SaoSelect
+            value={inventoryForm.category}
             initialValue={inventoryForm.category}
             options={getInventoryCategoryOptions(t)}
             onChange={v => setInventoryForm({
@@ -80,6 +83,7 @@ export default function InventoryModal({
           <div className={styles.formGroup}>
             <label className={styles.formLabel}>{t('menu.spiceUsageLevel')}</label>
             <SaoSelect
+              value={inventoryForm.stock_status}
               initialValue={inventoryForm.stock_status}
               options={[
                 { value: 'stable', label: t('menu.spiceStable') },
@@ -108,6 +112,7 @@ export default function InventoryModal({
                 required
               />
               <SaoSelect
+                value={inventoryForm.unit}
                 initialValue={inventoryForm.unit}
                 placeholder={t('menu.unit')}
                 allowCustom={true}
@@ -182,12 +187,13 @@ export default function InventoryModal({
             variant="danger"
             type="button"
             onClick={onDelete}
+            disabled={isSubmitting}
           >
             <Trash2 size={16} /> {t('common.delete')}
           </SaoButton>
         )}
-        <SaoButton variant="primary" type="submit">
-          <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 6 }} />
+        <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+          {!isSubmitting && <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 6 }} />}
           {editingInventoryItem ? t('common.save') : t('common.add')}
         </SaoButton>
       </div>

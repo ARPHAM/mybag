@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  Package, Camera, ImageIcon, Sparkles, Plus, Trash2
+  Package, Camera, ImageIcon, Plus, Trash2
 } from 'lucide-react';
 import SaoButton from '../SaoButton';
 import SaoSearchInput from '../SaoSearchInput';
@@ -22,6 +23,7 @@ interface Props {
   onUpdateQty: (id: string, delta: number) => void;
   onUpdateStockStatus?: (id: string, status: 'stable' | 'low' | 'out') => void;
   onCleanupExpired?: () => void;
+  isCleaningExpired?: boolean;
   onScanBill: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }
 
@@ -35,11 +37,17 @@ export default function InventoryTab({
   onUpdateQty,
   onUpdateStockStatus,
   onCleanupExpired,
+  isCleaningExpired = false,
   onScanBill
 }: Props) {
   const { t, language } = useI18n();
   const [filterCat, setFilterCat] = useState<'all' | 'food' | 'spices'>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const expiredCount = inventory.filter(
     i => i.category !== 'spices' && i.category !== 'utilities' && i.quantity > 0 && i.expiryDate && new Date(i.expiryDate).getTime() < Date.now()
@@ -108,9 +116,10 @@ export default function InventoryTab({
             type="button"
             variant="danger"
             onClick={onCleanupExpired}
+            loading={isCleaningExpired}
             style={{ whiteSpace: 'nowrap', fontSize: '0.78rem', padding: '6px 12px' }}
           >
-            <Trash2 size={14} />
+            {!isCleaningExpired && <Trash2 size={14} />}
             <span>
               {language === 'en' ? `Clear ${expiredCount} expired` : `Dọn ${expiredCount} món quá hạn`}
             </span>
@@ -143,53 +152,58 @@ export default function InventoryTab({
         </div>
       )}
 
-      {/* FAB Quét hóa đơn & Thêm kho */}
-      <div className={styles.inventoryFabGroup}>
-        {isFabExpanded && (
-          <>
-            <label className={styles.scanFabLabel} title="Chụp ảnh qua camera" style={{ marginBottom: 0 }}>
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                style={{ display: 'none' }}
-                onChange={(e) => { onToggleFab(); onScanBill(e); }}
-              />
-              <div className={styles.scanFab} style={{ width: 42, height: 42, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                <Camera size={18} />
-              </div>
-            </label>
-            <label className={styles.scanFabLabel} title="Tải ảnh từ thiết bị" style={{ marginBottom: 0 }}>
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={(e) => { onToggleFab(); onScanBill(e); }}
-              />
-              <div className={styles.scanFab} style={{ width: 42, height: 42, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                <ImageIcon size={18} />
-              </div>
-            </label>
-            <SaoButton
-              variant="default"
-              className={styles.manualAddFab}
-              title={t('menu.addInventory')}
-              onClick={() => { onToggleFab(); onManualAdd(); }}
-              style={{ width: 42, height: 42, borderRadius: '50%', padding: 0 }}
-            >
-              <Plus size={20} />
-            </SaoButton>
-          </>
-        )}
-        <SaoButton
-          variant="primary"
-          className={styles.menuFabMain}
-          onClick={onToggleFab}
-          title={t('menu.addInventory')}
-        >
-          <Plus size={26} style={{ transform: isFabExpanded ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s' }} />
-        </SaoButton>
-      </div>
+      {/* FAB Quét hóa đơn & Thêm kho — Portal trực tiếp ra document.body để position:fixed đồng nhất 100% với SaoFab trên cả Desktop & Mobile */}
+      {mounted && createPortal(
+        <div className={styles.inventoryFabGroup}>
+          {isFabExpanded && (
+            <>
+              <label className={styles.scanFabLabel} title="Chụp ảnh qua camera" style={{ marginBottom: 0 }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  style={{ display: 'none' }}
+                  onChange={(e) => { onToggleFab(); onScanBill(e); }}
+                />
+                <div className={styles.scanFab} style={{ width: 42, height: 42, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <Camera size={18} />
+                </div>
+              </label>
+              <label className={styles.scanFabLabel} title="Tải ảnh từ thiết bị" style={{ marginBottom: 0 }}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(e) => { onToggleFab(); onScanBill(e); }}
+                />
+                <div className={styles.scanFab} style={{ width: 42, height: 42, display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                  <ImageIcon size={18} />
+                </div>
+              </label>
+              <SaoButton
+                variant="default"
+                className={styles.manualAddFab}
+                title={t('menu.addInventory')}
+                onClick={() => { onToggleFab(); onManualAdd(); }}
+                style={{ width: 42, height: 42, borderRadius: '50%', padding: 0 }}
+              >
+                <Plus size={20} />
+              </SaoButton>
+            </>
+          )}
+          <SaoButton
+            type="button"
+            variant="primary"
+            shape="round"
+            className={styles.menuFabMain}
+            onClick={onToggleFab}
+            title={t('menu.addInventory')}
+          >
+            <Plus size={26} strokeWidth={2.5} style={{ transform: isFabExpanded ? 'rotate(45deg)' : 'none', transition: 'transform 0.25s' }} />
+          </SaoButton>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

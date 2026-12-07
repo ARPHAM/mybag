@@ -6,8 +6,10 @@ import MealLog from '@/models/MealLog';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
 import { deleteS3Object } from '@/lib/s3';
+import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  let slot: { release: () => void } | null = null;
   try {
     await dbConnect();
     const cookieStore = await cookies();
@@ -17,11 +19,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiMealScan, decoded.userId);
+    if (rateLimited) return rateLimited;
+
     const resolvedParams = await params;
     const mealId = resolvedParams.id;
     if (!mongoose.Types.ObjectId.isValid(mealId)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
+
+    const mealCooldown = enforceRateLimit(RATE_LIMIT_PRESETS.aiMealCooldown, `${decoded.userId}:${mealId}`);
+    if (mealCooldown) return mealCooldown;
+
+    const slotOrRes = acquireConcurrencySlot('ai:meal-scan', decoded.userId, 1, 'Đang quét ảnh bữa ăn trước đó. Vui lòng đợi hoàn tất.');
+    if (slotOrRes instanceof NextResponse) return slotOrRes;
+    slot = slotOrRes;
 
     const meal = await MealLog.findOne({ _id: mealId, user_id: decoded.userId });
     if (!meal) return NextResponse.json({ error: 'Meal not found' }, { status: 404 });
@@ -113,5 +125,7 @@ Chỉ trả về JSON, không thêm bất kỳ văn bản nào khác. Ước lư
   } catch (error) {
     console.error("Meal scan error:", error);
     return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  } finally {
+    slot?.release();
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Wallet, Plus, Activity, Save, Trash2, ArrowRightLeft, RotateCcw } from 'lucide-react';
 import SaoModal from '@/app/components/SaoModal';
 import SaoSelect from '@/app/components/SaoSelect';
@@ -11,6 +11,7 @@ import SaoInput from '@/app/components/SaoInput';
 import SaoButton from '@/app/components/SaoButton';
 import { useSaoAlert } from '../../contexts/AlertContext';
 import { getVnDateStr } from '@/lib/vnTime';
+import { computeOptimisticInventoryQtyUpdate } from '@/lib/inventoryHelper';
 
 import { getWallets, getTransactions, getBudgets, getDebts, getInventory, createWallet, createTransaction, createBudget, createDebt, createInventory, updateWallet, updateTransaction, updateBudget, updateDebt, updateInventory, deleteWallet, deleteTransaction, deleteBudget, deleteDebt, deleteInventory } from './api';
 import styles from './finance.module.css';
@@ -193,27 +194,66 @@ export default function FinancePage() {
     });
   };
 
-  const updateInventoryQty = async (id: string, delta: number) => {
-    const item = inventory.find(i => i.id === id);
-    if (!item) return;
+  const inventoryRef = useRef<InventoryItem[]>(inventory);
+  inventoryRef.current = inventory;
+  const qtyQueueRef = useRef<Record<string, { inFlight: boolean; pendingQty: number | null }>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
-    const newQty = Math.max(0, Number((item.quantity + delta).toFixed(4)));
-    setInventory(inventory.map(i => i.id === id ? { ...i, quantity: newQty } : i));
+  const updateInventoryQty = async (id: string, delta: number) => {
+    const currentItem = inventoryRef.current.find(i => i.id === id);
+    if (!currentItem) return;
+
+    const computedNextQty = Math.max(0, Number((currentItem.quantity + delta).toFixed(4)));
+    const optimistic = computeOptimisticInventoryQtyUpdate(currentItem, computedNextQty);
+    const nextList = inventoryRef.current.map(i => i.id === id ? { ...i, ...optimistic } : i);
+    inventoryRef.current = nextList;
+    setInventory(nextList);
+
+    const slot = qtyQueueRef.current[id] || { inFlight: false, pendingQty: null };
+    qtyQueueRef.current[id] = slot;
+
+    if (slot.inFlight) {
+      slot.pendingQty = computedNextQty;
+      return;
+    }
+
+    slot.inFlight = true;
+    let targetQty: number | null = computedNextQty;
 
     try {
-      const updated: any = await updateInventory(id, { justUpdateQty: true, quantity: newQty });
-      if (updated) {
-        setInventory(prev => prev.map(i => i.id === id ? {
-          ...i,
-          quantity: updated.quantity,
-          totalValue: updated.totalValue,
-          originalQuantity: updated.originalQuantity
-        } : i));
+      while (targetQty !== null) {
+        const res: any = await updateInventory(id, { justUpdateQty: true, quantity: targetQty });
+        const doc = res?.data ?? res;
+
+        if (slot.pendingQty !== null) {
+          targetQty = slot.pendingQty;
+          slot.pendingQty = null;
+          continue;
+        }
+
+        if (doc && typeof doc.quantity === 'number') {
+          setInventory(prev => {
+            const synced = prev.map(i => i.id === id ? {
+              ...i,
+              quantity: doc.quantity,
+              totalValue: doc.totalValue,
+              originalQuantity: doc.originalQuantity,
+              ...(doc.originalValue !== undefined ? { originalValue: doc.originalValue } : {})
+            } : i);
+            inventoryRef.current = synced;
+            return synced;
+          });
+        }
+        window.dispatchEvent(new CustomEvent('sao-inventory-updated', { detail: { source: 'finance-inline', itemId: id } }));
+        targetQty = null;
       }
-      window.dispatchEvent(new Event('sao-inventory-updated'));
     } catch (err) {
       console.error('Lỗi khi cập nhật số lượng', err);
+      slot.pendingQty = null;
       fetchData(true);
+    } finally {
+      slot.inFlight = false;
     }
   };
 
@@ -265,6 +305,7 @@ export default function FinancePage() {
 
   const handleSaveScannedBill = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || isSubmitting) return;
     const itemsToSave = scannedBillItems.filter(i => i.keep);
 
     const needsWallet = itemsToSave.some(i => !i.isGift && (i.price > 0));
@@ -273,6 +314,8 @@ export default function FinancePage() {
       return;
     }
 
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     try {
       for (const item of itemsToSave) {
         const isFoodType = item.category === 'food';
@@ -307,6 +350,9 @@ export default function FinancePage() {
     } catch (error) {
       console.error(error);
       showAlert('Có lỗi xảy ra khi lưu một số mặt hàng.');
+    } finally {
+      submitLockRef.current = false;
+      setIsSubmitting(false);
     }
   };
 
@@ -367,6 +413,9 @@ export default function FinancePage() {
   const renderModalContent = () => {
     const handleSaveBudget = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         const reqData = {
           name: budgetForm.name,
@@ -384,11 +433,17 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi lưu hạn mức');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
     const handleSaveDebt = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         const reqData = {
           personName: debtForm.personName,
@@ -408,12 +463,17 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi lưu sổ nợ');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
     const handleSaveDebtAction = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!editingItem || !debtActionType) return;
+      if (!editingItem || !debtActionType || submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         await updateDebt(editingItem.id, {
           action: debtActionType,
@@ -426,11 +486,17 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi giao dịch nợ');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
     const handleSaveInventory = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         const reqData = {
           name: inventoryForm.name,
@@ -453,6 +519,9 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi lưu kho');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
@@ -532,6 +601,9 @@ export default function FinancePage() {
 
     const handleSaveWallet = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         const reqData = {
           name: walletForm.name,
@@ -549,11 +621,17 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi lưu nguồn tiền');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
     const handleSaveTransaction = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitLockRef.current || isSubmitting) return;
+      submitLockRef.current = true;
+      setIsSubmitting(true);
       try {
         const reqData = {
           type: txForm.type,
@@ -574,6 +652,9 @@ export default function FinancePage() {
       } catch (err: any) {
         console.error(err);
         showAlert(err.message || 'Lỗi lưu giao dịch');
+      } finally {
+        submitLockRef.current = false;
+        setIsSubmitting(false);
       }
     };
 
@@ -651,11 +732,11 @@ export default function FinancePage() {
             <SaoInput isTextarea placeholder={t('finance.descPlaceholder')} value={txForm.description} onChange={e => setTxForm({ ...txForm, description: e.target.value })} required></SaoInput>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {editingItem ? t('finance.saveChanges') : t('finance.saveTransaction')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {editingItem ? t('finance.saveChanges') : t('finance.saveTransaction')}
             </SaoButton>
             {editingItem && (
-              <SaoButton variant="danger" type="button" onClick={() => handleDeleteTransaction(editingItem.id)}>
+              <SaoButton variant="danger" type="button" disabled={isSubmitting} onClick={() => handleDeleteTransaction(editingItem.id)}>
                 <Trash2 size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('common.delete')}
               </SaoButton>
             )}
@@ -690,11 +771,11 @@ export default function FinancePage() {
             <SaoInput type="number" placeholder="0" value={walletForm.balance} onChange={e => setWalletForm({ ...walletForm, balance: e.target.value })} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {editingItem ? t('finance.saveChanges') : t('finance.addWallet')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {editingItem ? t('finance.saveChanges') : t('finance.addWallet')}
             </SaoButton>
             {editingItem && (
-              <SaoButton variant="danger" type="button" onClick={() => handleDeleteWallet(editingItem)}>
+              <SaoButton variant="danger" type="button" disabled={isSubmitting} onClick={() => handleDeleteWallet(editingItem)}>
                 <Trash2 size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('common.delete')}
               </SaoButton>
             )}
@@ -729,11 +810,11 @@ export default function FinancePage() {
             <SaoInput type="number" placeholder="VD: 5000000" value={budgetForm.limit} onChange={e => setBudgetForm({ ...budgetForm, limit: e.target.value })} required />
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {editingItem ? t('finance.saveChanges') : t('finance.setupBudget')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {editingItem ? t('finance.saveChanges') : t('finance.setupBudget')}
             </SaoButton>
             {editingItem && (
-              <SaoButton variant="danger" type="button" onClick={() => handleDeleteBudget(editingItem.id)}>
+              <SaoButton variant="danger" type="button" disabled={isSubmitting} onClick={() => handleDeleteBudget(editingItem.id)}>
                 <Trash2 size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('common.delete')}
               </SaoButton>
             )}
@@ -776,8 +857,8 @@ export default function FinancePage() {
             <SaoDatePicker value={debtActionForm.date} onChange={v => setDebtActionForm({ ...debtActionForm, date: v })} required />
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('finance.recordAction')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {t('finance.recordAction')}
             </SaoButton>
           </div>
         </form>
@@ -842,11 +923,11 @@ export default function FinancePage() {
             )}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {editingItem ? t('finance.saveChanges') : t('finance.addDebt')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {editingItem ? t('finance.saveChanges') : t('finance.addDebt')}
             </SaoButton>
             {editingItem && (
-              <SaoButton variant="danger" type="button" onClick={() => handleDeleteDebt(editingItem.id)}>
+              <SaoButton variant="danger" type="button" disabled={isSubmitting} onClick={() => handleDeleteDebt(editingItem.id)}>
                 <Trash2 size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('common.delete')}
               </SaoButton>
             )}
@@ -936,11 +1017,11 @@ export default function FinancePage() {
             )}
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '16px' }}>
-            <SaoButton variant="primary" type="submit">
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {editingItem ? t('finance.saveChanges') : t('finance.addToInventory')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {editingItem ? t('finance.saveChanges') : t('finance.addToInventory')}
             </SaoButton>
             {editingItem && (
-              <SaoButton variant="danger" type="button" onClick={() => handleDeleteInventory(editingItem.id)}>
+              <SaoButton variant="danger" type="button" disabled={isSubmitting} onClick={() => handleDeleteInventory(editingItem.id)}>
                 <Trash2 size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('common.delete')}
               </SaoButton>
             )}
@@ -1047,8 +1128,8 @@ export default function FinancePage() {
           </div>
 
           <div className={styles.scannedSubmitRow}>
-            <SaoButton variant="primary" type="submit" style={{ width: '100%', justifyContent: 'center' }}>
-              <Save size={18} style={{ display: 'inline', marginRight: 8 }} /> {t('finance.saveStockExpense')}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting} style={{ width: '100%', justifyContent: 'center' }}>
+              {!isSubmitting && <Save size={18} style={{ display: 'inline', marginRight: 8 }} />} {t('finance.saveStockExpense')}
             </SaoButton>
           </div>
         </form>

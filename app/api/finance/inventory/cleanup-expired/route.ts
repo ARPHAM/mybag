@@ -4,6 +4,7 @@ import dbConnect from '@/lib/db';
 import Inventory from '@/models/Inventory';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
@@ -14,6 +15,9 @@ export async function POST(req: Request) {
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
+
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.cleanupExpired, decoded.userId);
+    if (rateLimited) return rateLimited;
 
     const now = getRequestNow(req);
     const expiredItems = await Inventory.find({

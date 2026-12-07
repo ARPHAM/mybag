@@ -4,6 +4,7 @@ import dbConnect from '@/lib/db';
 import ShoppingItem from '@/models/ShoppingItem';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,6 +59,9 @@ export async function POST(req: Request) {
     if (!decoded) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
+
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `shopping:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
 
     let body: any = null;
     try {

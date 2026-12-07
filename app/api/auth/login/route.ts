@@ -3,17 +3,48 @@ import bcrypt from 'bcryptjs';
 import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import { signAccessToken, signRefreshToken } from '@/lib/auth';
+import {
+  RATE_LIMIT_PRESETS,
+  clearRateLimit,
+  createRateLimitResponse,
+  enforceRateLimit,
+  getClientIp,
+  peekRateLimit,
+  recordRateLimitHit
+} from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   try {
-    await dbConnect();
-    const { email, password } = await req.json();
+    const clientIp = getClientIp(req);
+    const ipLimitRes = enforceRateLimit(RATE_LIMIT_PRESETS.authLoginIp, clientIp);
+    if (ipLimitRes) return ipLimitRes;
+
+    const ipFailCheck = peekRateLimit(RATE_LIMIT_PRESETS.authLoginFailIp, clientIp);
+    if (!ipFailCheck.allowed) {
+      return createRateLimitResponse(ipFailCheck, RATE_LIMIT_PRESETS.authLoginFailIp.message);
+    }
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { email, password } = body || {};
 
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
     if (!cleanEmail || !password) {
       return NextResponse.json({ error: 'Vui lòng nhập Email và Mật khẩu' }, { status: 400 });
     }
+
+    const accountKey = `${clientIp}:${cleanEmail}`;
+    const acctFailCheck = peekRateLimit(RATE_LIMIT_PRESETS.authLoginFailAccount, accountKey);
+    if (!acctFailCheck.allowed) {
+      return createRateLimitResponse(acctFailCheck, RATE_LIMIT_PRESETS.authLoginFailAccount.message);
+    }
+
+    await dbConnect();
 
     // Tra cứu theo email đã chuẩn hóa hoặc regex không phân biệt chữ hoa/thường
     const user = await User.findOne({
@@ -23,13 +54,19 @@ export async function POST(req: Request) {
       ]
     });
     if (!user) {
+      recordRateLimitHit(RATE_LIMIT_PRESETS.authLoginFailAccount, accountKey);
+      recordRateLimitHit(RATE_LIMIT_PRESETS.authLoginFailIp, clientIp);
       return NextResponse.json({ error: 'Không tìm thấy tài khoản' }, { status: 401 });
     }
 
     const isMatch = await bcrypt.compare(password, user.password_hash);
     if (!isMatch) {
+      recordRateLimitHit(RATE_LIMIT_PRESETS.authLoginFailAccount, accountKey);
+      recordRateLimitHit(RATE_LIMIT_PRESETS.authLoginFailIp, clientIp);
       return NextResponse.json({ error: 'Sai mật khẩu' }, { status: 401 });
     }
+
+    clearRateLimit(RATE_LIMIT_PRESETS.authLoginFailAccount, accountKey);
 
     // Update last active time upon login
     user.last_active_at = new Date();

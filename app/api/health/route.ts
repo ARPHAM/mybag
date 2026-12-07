@@ -7,6 +7,7 @@ import { verifyToken } from '@/lib/auth';
 import { getVnDateStr, parseVnDateTime } from '@/lib/vnTime';
 import { calculateLevelProgression } from '@/lib/gameLevel';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,8 +60,16 @@ export async function POST(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
-    const { weight, height, date } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `health:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { weight, height, date } = body || {};
 
     const user = await User.findById(decoded.userId);
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });

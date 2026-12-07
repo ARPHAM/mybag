@@ -25,6 +25,7 @@ export interface BillScanReviewModalProps {
   wallets: { _id: string; name: string; balance: number }[];
   onSubmit: (e: React.FormEvent) => void;
   formatMoney: (val: number) => string;
+  isSubmitting?: boolean;
 }
 
 export default function BillScanReviewModal({
@@ -34,7 +35,8 @@ export default function BillScanReviewModal({
   setBillWalletId,
   wallets,
   onSubmit,
-  formatMoney
+  formatMoney,
+  isSubmitting = false
 }: BillScanReviewModalProps) {
   const { t, language } = useI18n();
 
@@ -107,8 +109,8 @@ export default function BillScanReviewModal({
 
       {/* NÚT LƯU */}
       <div className={styles.modalFooter}>
-        <SaoButton variant="primary" type="submit" style={{ width: '100%' }}>
-          <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 6 }} />
+        <SaoButton variant="primary" type="submit" loading={isSubmitting} style={{ width: '100%' }}>
+          {!isSubmitting && <CheckCircle2 size={18} style={{ display: 'inline', marginRight: 6 }} />}
           {t('menu.saveScannedBill')}
         </SaoButton>
       </div>

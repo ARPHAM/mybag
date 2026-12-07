@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Activity, Scale, Ruler, Sparkles, RefreshCw, Clock, Zap } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import {
@@ -35,6 +35,8 @@ export default function HealthPage() {
   const [macros, setMacros] = useState<any[]>([]);
   const [aiAnalysis, setAiAnalysis] = useState<any>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSavingWeight, setIsSavingWeight] = useState(false);
+  const weightLockRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -124,8 +126,10 @@ export default function HealthPage() {
 
   const handleSaveWeight = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!weightForm.weight) return;
-    
+    if (!weightForm.weight || weightLockRef.current || isSavingWeight) return;
+    weightLockRef.current = true;
+    setIsSavingWeight(true);
+
     try {
       const data: any = await saveHealthData({ 
         weight: parseFloat(weightForm.weight), 
@@ -143,10 +147,14 @@ export default function HealthPage() {
       setIsWeightModalOpen(false);
     } catch (err) {
       console.error(err);
+    } finally {
+      weightLockRef.current = false;
+      setIsSavingWeight(false);
     }
   };
 
   const handleRequestAI = async () => {
+    if (isAnalyzing) return;
     setIsAnalyzing(true);
     try {
       const data: any = await requestAiAnalysis();
@@ -377,11 +385,9 @@ export default function HealthPage() {
           icon={<Sparkles size={18} />}
           variant="gold"
           headerActions={
-            <SaoButton onClick={handleRequestAI} disabled={isAnalyzing} variant="primary">
+            <SaoButton onClick={handleRequestAI} loading={isAnalyzing} variant="primary">
               {isAnalyzing ? (
-                <>
-                  <RefreshCw size={15} className={styles.spin} /> {t('health.analyzing')}
-                </>
+                <span>{t('health.analyzing')}</span>
               ) : (
                 <>
                   <Sparkles size={15} /> {t('health.analyzeNow')}
@@ -448,10 +454,10 @@ export default function HealthPage() {
           </div>
 
           <div className={styles.modalFooter}>
-            <SaoButton type="button" variant="default" onClick={() => setIsWeightModalOpen(false)}>
+            <SaoButton type="button" variant="default" onClick={() => setIsWeightModalOpen(false)} disabled={isSavingWeight}>
               {t('common.cancel')}
             </SaoButton>
-            <SaoButton type="submit" variant="primary">
+            <SaoButton type="submit" variant="primary" loading={isSavingWeight}>
               {t('common.save')}
             </SaoButton>
           </div>

@@ -6,6 +6,7 @@ import Wallet from '@/models/Wallet';
 import Transaction from '@/models/Transaction';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function GET(req: Request) {
   try {
@@ -64,8 +65,16 @@ export async function POST(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
-    const { name, category, quantity, unit, purchaseDate, expiryDate, isGift, totalValue, wallet_id, stock_status } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `inv:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { name, category, quantity, unit, purchaseDate, expiryDate, isGift, totalValue, wallet_id, stock_status } = body || {};
 
     if (!name || !category || !unit || quantity === undefined || quantity < 0) {
       return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });

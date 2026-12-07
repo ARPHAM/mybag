@@ -553,8 +553,8 @@ export default function TasksPage() {
             <SaoButton variant="default" onClick={closeModal} type="button" disabled={isSubmitting}>
               {t('common.cancel')}
             </SaoButton>
-            <SaoButton variant="primary" type="submit" disabled={isSubmitting}>
-              {isSubmitting ? t('common.loading') : (editingTask ? t('common.save') : t('common.add'))}
+            <SaoButton variant="primary" type="submit" loading={isSubmitting}>
+              {editingTask ? t('common.save') : t('common.add')}
             </SaoButton>
           </div>
         </form>

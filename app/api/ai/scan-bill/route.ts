@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
+import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
+  let slot: { release: () => void } | null = null;
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get('auth_token')?.value;
@@ -17,14 +19,30 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { image_data } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiScanBill, decoded.userId);
+    if (rateLimited) return rateLimited;
+
+    const slotOrRes = acquireConcurrencySlot('ai:scan-bill', decoded.userId, 1, 'Đang quét hóa đơn trước đó. Vui lòng đợi hoàn tất.');
+    if (slotOrRes instanceof NextResponse) return slotOrRes;
+    slot = slotOrRes;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    const { image_data } = body || {};
 
     if (!image_data || typeof image_data !== 'string') {
       return NextResponse.json({ error: 'Missing image_data' }, { status: 400 });
     }
 
-    if (!image_data.startsWith('data:image/') && !image_data.startsWith('http://') && !image_data.startsWith('https://')) {
+    const isSafeDataUri = image_data.startsWith('data:image/');
+    const isOwnS3Url =
+      image_data.startsWith('https://') &&
+      (image_data.includes('.amazonaws.com/') && (!process.env.AWS_S3_BUCKET_NAME || image_data.includes(process.env.AWS_S3_BUCKET_NAME)));
+    if (!isSafeDataUri && !isOwnS3Url) {
       return NextResponse.json({ error: 'Định dạng hình ảnh không hợp lệ' }, { status: 400 });
     }
 
@@ -72,5 +90,7 @@ Trả về DUY NHẤT một mảng JSON các object theo đúng cấu trúc sau 
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: 'Server Error' }, { status: 500 });
+  } finally {
+    slot?.release();
   }
 }

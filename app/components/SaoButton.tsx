@@ -9,6 +9,8 @@ export interface SaoButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEle
   ghostType?: 'default' | 'danger'; // Used only when variant === 'ghost'
   shape?: ButtonShape;
   active?: boolean;
+  loading?: boolean;
+  loadingText?: React.ReactNode;
 }
 
 export default function SaoButton({
@@ -16,6 +18,9 @@ export default function SaoButton({
   ghostType = 'default',
   shape,
   active,
+  loading = false,
+  loadingText,
+  disabled,
   className = '',
   children,
   ...props
@@ -37,21 +42,30 @@ export default function SaoButton({
 
   const isRound = shape === 'round' || className.includes('fab') || className.includes('Fab') || className.includes('round') || className.includes('Round');
   const isCyber = variant !== 'dashed' && !isRound && shape !== 'default';
+  const isDisabled = Boolean(disabled || loading);
 
   return (
     <button
-      className={`${styles.btn} ${variantClass} ${activeClass} ${isCyber ? styles.cyber : ''} ${isRound ? styles.round : ''} ${className}`}
+      className={`${styles.btn} ${variantClass} ${activeClass} ${isCyber ? styles.cyber : ''} ${isRound ? styles.round : ''} ${loading ? styles.loading : ''} ${className}`}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
       {...props}
     >
       {isCyber && (
         <>
-          <span className={styles.cornerNotchTL} aria-hidden="true" />
-          <span className={styles.cornerNotchBR} aria-hidden="true" />
           <span className={styles.bevelTL} aria-hidden="true" />
           <span className={styles.bevelBR} aria-hidden="true" />
         </>
       )}
-      <span className={styles.content}>{children}</span>
+      {loading && <span className={styles.laserSweep} aria-hidden="true" />}
+      <span className={styles.content}>
+        {loading && (
+          <span className={styles.saoSpinner} aria-hidden="true">
+            <span className={styles.saoSpinnerInner} />
+          </span>
+        )}
+        {loading && loadingText ? loadingText : children}
+      </span>
     </button>
   );
 }

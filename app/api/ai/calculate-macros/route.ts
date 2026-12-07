@@ -6,8 +6,10 @@ import MealLog from '@/models/MealLog';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
 import { deleteS3Object } from '@/lib/s3';
+import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
+  let slot: { release: () => void } | null = null;
   try {
     await dbConnect();
     const cookieStore = await cookies();
@@ -22,8 +24,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
-    let { mealId, food_name, ingredients_context, image_data } = body;
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiCalculateMacros, decoded.userId);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    let { mealId, food_name, ingredients_context, image_data } = body || {};
 
     if (!mealId || !food_name) {
       return NextResponse.json({ error: 'Thiếu mealId hoặc food_name' }, { status: 400 });
@@ -31,6 +41,13 @@ export async function POST(req: Request) {
     if (!mongoose.Types.ObjectId.isValid(String(mealId))) {
       return NextResponse.json({ error: 'mealId không hợp lệ' }, { status: 400 });
     }
+
+    const mealCooldown = enforceRateLimit(RATE_LIMIT_PRESETS.aiMealCooldown, `${decoded.userId}:${mealId}`);
+    if (mealCooldown) return mealCooldown;
+
+    const slotOrRes = acquireConcurrencySlot('ai:calculate-macros', decoded.userId, 2);
+    if (slotOrRes instanceof NextResponse) return slotOrRes;
+    slot = slotOrRes;
 
     const meal = await MealLog.findOne({ _id: mealId, user_id: decoded.userId });
     if (!meal) {
@@ -160,5 +177,7 @@ Trả về kết quả dưới dạng JSON theo đúng định dạng sau (chỉ
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: 'Server Error' }, { status: 500 });
+  } finally {
+    slot?.release();
   }
 }

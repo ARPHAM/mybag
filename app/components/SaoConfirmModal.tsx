@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useRef } from 'react';
 import { AlertTriangle, Trash2 } from 'lucide-react';
 import SaoModal from './SaoModal';
 import SaoButton, { ButtonVariant } from './SaoButton';
@@ -37,16 +37,31 @@ export default function SaoConfirmModal({
   isLoading = false,
 }: SaoConfirmModalProps) {
   const { t } = useI18n();
+  const [isConfirming, setIsConfirming] = useState(false);
+  const confirmLockRef = useRef(false);
 
+  const busy = Boolean(isLoading || isConfirming);
   const isDanger = confirmVariant === 'danger';
   const defaultTitle = title || (isDanger ? t('common.delete') : t('common.confirm'));
   const defaultConfirmText = confirmText || (isDanger ? t('common.delete') : t('common.confirm'));
   const defaultCancelText = cancelText || t('common.cancel');
 
+  const handleConfirmClick = async () => {
+    if (busy || confirmLockRef.current) return;
+    confirmLockRef.current = true;
+    setIsConfirming(true);
+    try {
+      await onConfirm();
+    } finally {
+      confirmLockRef.current = false;
+      setIsConfirming(false);
+    }
+  };
+
   return (
     <SaoModal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose(); }}
       title={defaultTitle}
       icon={icon || <AlertTriangle size={20} className={isDanger ? 'text-red-400' : 'text-amber-400'} />}
     >
@@ -71,7 +86,7 @@ export default function SaoConfirmModal({
           type="button"
           variant="default"
           onClick={onClose}
-          disabled={isLoading}
+          disabled={busy}
         >
           {defaultCancelText}
         </SaoButton>
@@ -79,11 +94,11 @@ export default function SaoConfirmModal({
         <SaoButton
           type="button"
           variant={confirmVariant}
-          onClick={onConfirm}
-          disabled={isLoading}
+          onClick={handleConfirmClick}
+          loading={busy}
         >
-          {confirmIcon || (isDanger ? <Trash2 size={16} /> : null)}
-          {isLoading ? '...' : defaultConfirmText}
+          {!busy && (confirmIcon || (isDanger ? <Trash2 size={16} /> : null))}
+          {defaultConfirmText}
         </SaoButton>
       </div>
     </SaoModal>

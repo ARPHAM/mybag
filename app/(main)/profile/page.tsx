@@ -331,10 +331,10 @@ export default function ProfileDashboard() {
                 <SaoButton 
                   variant="primary" 
                   type="submit" 
-                  disabled={isSaving}
+                  loading={isSaving}
                   className={styles.saveBtn}
                 >
-                  {isSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+                  {!isSaving && <Save size={18} />}
                   <span>{t('profile.saveProfile').toUpperCase()}</span>
                 </SaoButton>
               </div>
