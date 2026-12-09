@@ -1511,8 +1511,21 @@ export default function YuiAssistant() {
         return `Sự kiện: ${a.title || 'Lịch hẹn'}`;
       case 'update_calendar_event':
         return `Cập nhật lịch: ${a.title || 'Sự kiện'}${a.scope === 'series' ? ' (cả chuỗi)' : ''}`;
-      case 'delete_calendar_event':
-        return `${a.scope === 'series' ? 'Dừng chuỗi lịch' : 'Hủy / Nghỉ buổi'}: ${a.title || 'Sự kiện'}`;
+      case 'delete_calendar_event': {
+        if (a.scope === 'series') {
+          return `Dừng chuỗi lịch: ${a.title || 'Sự kiện'}`;
+        }
+        const exDateRaw = a.exception_date || a.exceptionDate;
+        const exDateLabel = exDateRaw
+          ? (() => {
+              const s = getVnDateStr(exDateRaw);
+              if (!s) return '';
+              const [y, m, d] = s.split('-');
+              return y && m && d ? ` (${d}/${m}/${y})` : '';
+            })()
+          : '';
+        return `Hủy / Nghỉ buổi: ${a.title || 'Sự kiện'}${exDateLabel}`;
+      }
       case 'create_shopping_item':
         return `Mua: ${a.name} (${a.quantity || 1} ${a.unit || 'món'})`;
       case 'purchase_shopping':

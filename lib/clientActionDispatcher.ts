@@ -252,6 +252,8 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
       const eventId = action.event_id || action.id;
       if (!eventId) throw new Error('Thiếu ID lịch hẹn');
       await axiosClient.put(`/api/calendar/${eventId}`, {
+        updateType: action.updateType || action.scope,
+        exceptionDate: action.exceptionDate || action.exception_date,
         title: action.title,
         description: action.description,
         start_time: action.start_time,
@@ -268,6 +270,24 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
     case 'delete_calendar_event': {
       const eventId = action.event_id || action.id;
       if (!eventId) throw new Error('Thiếu ID lịch hẹn cần xóa');
+      const exceptionDates: string[] = Array.isArray(action.exception_dates) && action.exception_dates.length > 0
+        ? action.exception_dates.map((d: any) => String(d)).filter(Boolean)
+        : (action.exception_date || action.exceptionDate
+            ? [String(action.exception_date || action.exceptionDate)]
+            : []);
+
+      if (exceptionDates.length > 0 && action.scope !== 'series') {
+        for (const exDate of exceptionDates) {
+          await axiosClient.delete(`/api/calendar/${eventId}?type=exception&date=${encodeURIComponent(exDate)}`);
+        }
+        return {
+          type: 'delete_calendar_event',
+          id: eventId,
+          scope: 'exception',
+          exception_dates: exceptionDates
+        };
+      }
+
       await axiosClient.delete(`/api/calendar/${eventId}`);
       return { type: 'delete_calendar_event', id: eventId };
     }

@@ -224,13 +224,19 @@ export async function getExpandedCalendarEvents(
 
   // 4. Lọc bỏ các sự kiện ảo bị ghi đè bởi Exceptions (kể cả khi exception bị dời sang ngày ngoài khung xem)
   const exceptionsMap = new Map<string, any>();
+  const exceptionsByVnDateMap = new Map<string, any>();
   const resultEvents: any[] = [];
   const addedExceptionIds = new Set<string>();
 
   (normalAndExceptions as any[]).forEach(ev => {
     if (ev.parent_event_id && ev.exception_date) {
-      const key = `${ev.parent_event_id.toString()}_${new Date(ev.exception_date).toISOString()}`;
+      const parentIdStr = ev.parent_event_id.toString();
+      const key = `${parentIdStr}_${new Date(ev.exception_date).toISOString()}`;
+      const vnDateKey = `${parentIdStr}_${getVnDateKey(ev.exception_date)}`;
       exceptionsMap.set(key, ev);
+      if (!exceptionsByVnDateMap.has(vnDateKey) || ev.is_cancelled) {
+        exceptionsByVnDateMap.set(vnDateKey, ev);
+      }
       // Nếu exception không bị hủy và bản thân thời gian mới nằm trong [rangeStart, rangeEnd], đưa thẳng vào kết quả
       if (!ev.is_cancelled && new Date(ev.start_time) <= rangeEnd && new Date(ev.end_time) >= rangeStart) {
         resultEvents.push(ev);
@@ -245,8 +251,9 @@ export async function getExpandedCalendarEvents(
   generatedEvents.forEach(vEv => {
     const parentId = vEv.parent_event_id?.toString() || vEv.parent_event_id;
     const key = `${parentId}_${new Date(vEv.start_time).toISOString()}`;
-    if (exceptionsMap.has(key)) {
-      const exEv = exceptionsMap.get(key);
+    const vnDateKey = `${parentId}_${getVnDateKey(vEv.start_time)}`;
+    const exEv = exceptionsMap.get(key) || exceptionsByVnDateMap.get(vnDateKey);
+    if (exEv) {
       if (!exEv.is_cancelled && !addedExceptionIds.has(exEv._id.toString())) {
         resultEvents.push(exEv);
         addedExceptionIds.add(exEv._id.toString());

@@ -688,6 +688,7 @@ export async function buildUserSystemContext(
     overdueTasks,
     recentCompletedTasks,
     expandedCalendarEvents,
+    recurringCalendarTemplates,
     allWindowMeals,
     latestWeight,
     latestHealthAnalysis,
@@ -706,6 +707,7 @@ export async function buildUserSystemContext(
     needTasks ? Task.find({ user_id: userId, status: 'OVERDUE' }).sort({ due_date: 1 }).limit(10).lean() : Promise.resolve([]),
     needTasks ? Task.find({ user_id: userId, status: 'COMPLETED' }).sort({ completed_at: -1, updatedAt: -1 }).limit(5).lean() : Promise.resolve([]),
     needCalendar ? getExpandedCalendarEvents(userId, calStart, calEnd) : Promise.resolve([]),
+    needCalendar ? CalendarEvent.find({ user_id: userId, is_recurring: true, is_cancelled: { $ne: true } }).lean() : Promise.resolve([]),
     (needMeals || needWeight) ? MealLog.find({ user_id: userId, consumed_at: { $gte: mealQueryStart, $lte: mealQueryEnd } }).sort({ consumed_at: -1 }).lean() : Promise.resolve([]),
     (needWeight || needMeals) ? WeightLog.find({ user_id: userId }).sort({ date: -1 }).limit(30).lean() : Promise.resolve([]),
     (needWeight || needMeals) ? HealthAnalysis.findOne({ user_id: userId }).sort({ analyzed_at: -1 }).lean() : Promise.resolve(null),
@@ -882,7 +884,26 @@ export async function buildUserSystemContext(
   }
 
   if (needCalendar) {
+    const vnDayNames = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
     context.lich_trinh = {
+      lich_lap_dinh_ky: (recurringCalendarTemplates as any[]).map(r => {
+        const recType = r.recurrence_type || 'WEEKLY';
+        const days: number[] = recType === 'DAILY'
+          ? [0, 1, 2, 3, 4, 5, 6]
+          : (Array.isArray(r.recurrence_days) && r.recurrence_days.length > 0
+              ? r.recurrence_days
+              : [getVnDayOfWeek(new Date(r.start_time))]);
+        return {
+          id: r._id.toString(),
+          tieu_de: r.title,
+          kieu_lap: recType,
+          cac_thu_lap: days,
+          cac_thu_lap_ten: days.map(d => vnDayNames[d] || String(d)).join(', '),
+          gio: `${formatVnDisplayTime(r.start_time)} - ${formatVnDisplayTime(r.end_time)}`,
+          bat_dau_tu: getVnDateStr(r.start_time),
+          ket_thuc_lap: r.recurrence_end ? getVnDateStr(r.recurrence_end) : null
+        };
+      }),
       danh_sach_su_kien: (expandedCalendarEvents as any[]).map(e => ({
         id: e._id.toString(),
         parent_event_id: e.parent_event_id ? e.parent_event_id.toString() : null,
@@ -973,7 +994,7 @@ export function detectFastScopesAndParams(text: string, now: Date = new Date()):
   const dateRes = resolveVnDateExpression(text, now);
 
   // 1. Calendar
-  const isCalendar = /\b(lich|hen|hop|su kien|thoi gian bieu|ranh|ban|meeting|schedule|calendar|event|busy|free|reschedule|postpone|cancel|appointment|dinh ky|lap lai|hang thang|mung|doi lich|nghi 1 buoi|recurring)\b/i.test(nt);
+  const isCalendar = /\b(lich|hen|hop|su kien|thoi gian bieu|ranh|ban|meeting|schedule|calendar|event|busy|free|reschedule|postpone|cancel|appointment|dinh ky|lap lai|hang thang|mung|doi lich|nghi 1 buoi|nghi le|nghi lam|nghi tet|tam nghi|bo qua|recurring|skip|day off|holiday)\b/i.test(nt);
   if (isCalendar) {
     scopes.add('calendar');
     if (dateRes) {
@@ -1115,17 +1136,15 @@ export async function parseYuiRequest(
   const hasImage = Boolean(imageData && typeof imageData === 'string' && imageData.startsWith('data:image/'));
   const cleanUserText = text?.trim() || (hasImage ? (isEn ? 'Please analyze this image and suggest suitable actions if any.' : 'Hãy phân tích hình ảnh này và đề xuất kế hoạch lưu phù hợp.') : '');
 
-  // Lịch sử hội thoại
+  // Lịch sử hội thoại (giữ tối đa 8 lượt gần nhất và tới 2000 ký tự/lượt để không bao giờ cắt mất mốc ngày trong thông báo dài)
   let historySection = '';
   if (history && Array.isArray(history) && history.length > 0) {
-    const lines = history.slice(-6).map((h) => {
+    const lines = history.slice(-8).map((h) => {
       const speaker = h.role === 'user' ? 'Papa' : 'Yui';
-      const cleanContent = (h.text || '').length > 250 ? (h.text || '').slice(0, 250) + '...' : h.text;
+      const cleanContent = (h.text || '').length > 2000 ? (h.text || '').slice(0, 2000) + '...' : h.text;
       return `${speaker}: "${cleanContent}"`;
     });
-    historySection = isEn
-      ? `\n<conversation_history>\n${lines.join('\n')}\n</conversation_history>\n`
-      : `\n<conversation_history>\n${lines.join('\n')}\n</conversation_history>\n`;
+    historySection = `\n<conversation_history>\n${lines.join('\n')}\n</conversation_history>\n`;
   }
 
   // Turn 1: Scope routing
@@ -1162,12 +1181,15 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - For any action modifying or linking to existing records (wallets, debts, pantry items, quests, calendar events), you MUST pick valid IDs from <user_context>.
    - If Papa mentions a wallet ("cash", "momo", "mb"), pick the matching wallet's id from "danh_sach_vi". If not specified or not found, use the first wallet in "danh_sach_vi".
    - NEVER invent or hallucinate IDs. If an item to update or delete is NOT found in <user_context>, set "actions": [] and explain gently in "reply".
-   - STRICT DOCUMENT & SCHEDULE GROUNDING: When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
+   - STRICT DOCUMENT, CONVERSATION & RECURRING SCHEDULE GROUNDING:
+     * ALWAYS read <conversation_history> carefully! When Papa uses follow-up references like "those days", "that holiday", "những ngày đó", "mấy ngày nghỉ đó", or "the schedule above", you MUST extract the EXACT dates/ranges from <conversation_history> and NEVER ask Papa to repeat dates already discussed in the previous turn.
+     * When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
+     * For recurring events (check "lich_trinh.lich_lap_dinh_ky"), always use the parent event's real "id" and check "cac_thu_lap" (0=Sun..6=Sat) so you only skip/cancel dates on which the recurring event actually occurs (e.g. skip Sat/Sun for Mon-Fri work schedules). IMPORTANT: "danh_sach_su_kien" is ONLY a 30-day preview — recurring events in "lich_lap_dinh_ky" continue into future months (e.g. Feb 2027) as long as they haven't passed "ket_thuc_lap"! If <conversation_history> lists MULTIPLE holiday periods (e.g. BOTH New Year's Day AND Lunar New Year), you MUST include matching dates from ALL periods in "exception_dates" — and NEVER include the "return to work" date (e.g. Jan 4 or Feb 11)!
    - EXACT FINANCIAL ARITHMETIC (NEVER ROUND ARBITRARILY): Compute every monetary addition, subtraction, multiplication, or split to the EXACT integer VND (only round sub-1 VND decimals; NEVER round e.g. 15,209 -> 15,000). If Papa checks or challenges an equation (e.g. "21.758 - 6549 = 15000?"), calculate carefully and state the exact answer (15,209) honestly — NEVER blindly agree with wrong math and NEVER output glitched/extra-digit amounts in JSON actions.
 3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time.
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
    - If Papa is asking for information, advice, or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply.
-   - If Papa wants to record, update, or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved anything without putting the action in "actions".
+   - If Papa wants to record, update, skip/pause recurring calendar days, or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved/noted/skipped anything without putting the action in "actions". Specifically, when Papa asks to skip, pause, cancel, or take days off from an existing recurring event (e.g. "skip work schedule on those days if any", "create days off for SotaTek work on those dates"), you MUST emit "delete_calendar_event" with "event_id": "<parent_id>", "title": "<event title>", "scope": "exception", and "exception_dates": ["YYYY-MM-DD", ...] (or one action per date with "exception_date") for EVERY matching active date — NEVER leave "actions": [] and say "Yui has noted it"!
    - Exact SAO EXP rewards: Recording weight ("record_weight") awards +20 EXP (NEVER +100 EXP!), completing quests ("complete_task") awards Rank S (+1000 EXP), Rank A (+600 EXP), Rank B (+300 EXP), Rank C (+150 EXP), Rank D (+50 EXP), and creating recipes ("create_recipe") awards +50 EXP. Yui MUST NEVER exaggerate or hallucinate arbitrary EXP numbers in "reply".
    - CHECKING RECENCY / FREQUENCY OF TRANSACTIONS: When Papa asks "how long since we last recorded...", "when was the last time we recorded...", check "giao_dich_moi_nhat" and "giao_dich_khop_tu_khoa". Calculate the exact elapsed days from that date to current system time and state it clearly (e.g. "The last time we recorded Momo interest was on Nov 18, 2026, which is 9 days ago, Papa"). NEVER jump to conclusions that a record does not exist without checking recent and keyword-matched transactions.
    - WHEN PAPA PASTES A FULL ANNOUNCEMENT WITHOUT SPECIFIC INSTRUCTIONS: If an announcement or document contains multiple options/locations (e.g. annual health check with CIC Tower on Dec 8-9 and Golden Park on Dec 10): Yui must objectively summarize the key options and dates for each location, and gently ask Papa which office/building Papa belongs to or which option Papa prefers. NEVER arbitrarily assume or impose one specific building (e.g. Golden Park), and NEVER create calendar actions until Papa specifies their choice!
@@ -1226,8 +1248,8 @@ Valid actionType values and required fields:
 - "update_task": { actionType: "update_task", task_id: string, title?: string, description?: string, quest_rank?: "S"|"A"|"B"|"C"|"D", due_date?: "YYYY-MM-DD HH:mm", status?: "PENDING"|"IN_PROGRESS"|"COMPLETED" }
 - "delete_task": { actionType: "delete_task", task_id: string }
 - "create_calendar_event": { actionType: "create_calendar_event", title: string, description: string, start_time: "YYYY-MM-DD HH:mm", end_time: "YYYY-MM-DD HH:mm", color_code?: string, is_recurring?: boolean, recurrence_type?: "DAILY"|"WEEKLY"|"MONTHLY"|"YEARLY", recurrence_days?: number[], recurrence_end?: "YYYY-MM-DD" }
-- "update_calendar_event": { actionType: "update_calendar_event", event_id: string, title?: string, description?: string, start_time?: "YYYY-MM-DD HH:mm", end_time?: "YYYY-MM-DD HH:mm", color_code?: string }
-- "delete_calendar_event": { actionType: "delete_calendar_event", event_id: string }
+- "update_calendar_event": { actionType: "update_calendar_event", event_id: string, scope?: "exception"|"series", exception_date?: "YYYY-MM-DD HH:mm", title?: string, description?: string, start_time?: "YYYY-MM-DD HH:mm", end_time?: "YYYY-MM-DD HH:mm", color_code?: string }
+- "delete_calendar_event": { actionType: "delete_calendar_event", event_id: string, title?: string, scope?: "exception"|"series", exception_date?: "YYYY-MM-DD HH:mm", exception_dates?: string[] }
 - "create_shopping_item": { actionType: "create_shopping_item", name: string, quantity: number, unit: string, category: "food"|"household"|"other" }
 - "purchase_shopping": { actionType: "purchase_shopping", shopping_item_id?: string, name: string, quantity: number, unit: string, inventory_category?: "food"|"spices"|"utilities", add_to_inventory?: boolean, amount?: number, wallet_id?: string, expiryDate?: "YYYY-MM-DD", custom_time: "YYYY-MM-DD HH:mm" }
 - "create_inventory": { actionType: "create_inventory", name: string, category: "food"|"spices"|"utilities", quantity: number, unit: string, amount?: number, wallet_id?: string, expiryDate?: "YYYY-MM-DD", isGift?: boolean, stock_status?: "stable"|"low"|"out", custom_time: "YYYY-MM-DD HH:mm" }
@@ -1261,12 +1283,15 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - Khi Papa nhắc tên ví ("tiền mặt", "momo", "mb"), chọn id của ví khớp trong "danh_sach_vi". Nếu không nói hoặc không khớp, lấy ví đầu tiên trong "danh_sach_vi".
    - HIỂU TIẾNG LÓNG TIỀN TỆ & VĂN PHONG THƯỜNG DÂN VIỆT NAM: 1 xị / 1 lít / 1 lốp = 100.000đ; 1 củ / 1 chai = 1.000.000đ; X củ rưỡi = X.500.000đ (VD: 3 củ rưỡi = 3.500.000đ); 1 xị 2 = 120.000đ. Luôn giải mã đầy đủ các câu không dấu, viết tắt ("dl" = deadline, "ck" = chuyển khoản, "cf" = cà phê) và câu gộp nhiều hành động; trường "reply" LUÔN PHẢI có nội dung đầy đủ, ấm áp và bám sát số liệu trong <user_context> (tuyệt đối không trả chuỗi rỗng).
    - TUYỆT ĐỐI KHÔNG TỰ BỊA ID. Nếu đối tượng cần sửa/xóa không tồn tại trong <user_context>, đặt "actions": [] và giải thích nhẹ nhàng trong "reply".
-   - ĐỐI SOÁT CHÍNH XÁC TỪNG ĐỊA ĐIỂM & MỐC GIỜ TRONG THÔNG BÁO / TÀI LIỆU / ẢNH (DOCUMENT & SCHEDULE GROUNDING): Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
+   - ĐỐI SOÁT CHÍNH XÁC TỪNG ĐỊA ĐIỂM, NGỮ CẢNH HỘI THOẠI & LỊCH LẶP ĐỊNH KỲ (DOCUMENT, CONVERSATION & SCHEDULE GROUNDING):
+     * BẮT BUỘC đọc kỹ <conversation_history>! Khi Papa nói tiếp nối bằng từ chỉ định như "những ngày đó", "mấy ngày nghỉ đó", "lịch trên", "đợt nghỉ vừa rồi", Yui PHẢI trích xuất chính xác các mốc ngày/khoảng ngày từ <conversation_history> và hành động ngay, TUYỆT ĐỐI KHÔNG quên ngữ cảnh hay hỏi ngược lại "những ngày cụ thể nào thế ạ?".
+     * Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
+     * Đối với lịch lặp định kỳ (đối soát trong "lich_trinh.lich_lap_dinh_ky"): luôn lấy đúng "id" sự kiện cha và kiểm tra "cac_thu_lap" (0=CN..6=T7) để chỉ bỏ qua/hủy đúng những ngày thực sự có lịch (VD lịch làm T2-T6 thì tự động bỏ qua T7, CN). LƯU Ý QUAN TRỌNG: "danh_sach_su_kien" chỉ là bản xem trước 30 ngày gần nhất — mọi lịch lặp trong "lich_lap_dinh_ky" VẪN TIẾP DIỄN sang các tháng sau (VD tháng 2/2027) miễn chưa quá "ket_thuc_lap"! Nếu <conversation_history> có NHIỀU đợt nghỉ (VD CẢ Tết Dương lịch 01/01-03/01 VÀ Tết Nguyên đán 04/02-10/02), Yui BẮT BUỘC phải liệt kê ĐẦY ĐỦ các ngày khớp lịch của TẤT CẢ các đợt nghỉ đó trong "exception_dates", tuyệt đối không bỏ sót đợt nghỉ ở tháng sau và TUYỆT ĐỐI KHÔNG đưa ngày "đi làm trở lại" (VD 04/01 hay 11/02) vào danh sách bỏ qua!
    - TÍNH TOÁN TÀI CHÍNH CHÍNH XÁC TỪNG ĐỒNG (TUYỆT ĐỐI KHÔNG LÀM TRÒN BỪA): Mọi phép cộng/trừ/nhân/chia tiền tệ (VD: 21.758 - 6.549 = 15.209đ) PHẢI tính chính xác đến từng đồng nguyên (chỉ làm tròn phần thập phân lẻ < 1đ, TUYỆT ĐỐI KHÔNG tự ý làm tròn xuống/lên hàng trăm hay hàng nghìn như 15.209 -> 15.000). Nếu Papa hỏi dò hoặc bắt bẻ phép tính sai (VD: "21.758 - 6549 = 15000 à"), Yui BẮT BUỘC tự tính lại và đính chính kết quả chính xác là 15.209đ, KHÔNG a dua "Dạ đúng rồi" và KHÔNG gõ nhầm thừa chữ số trong trường "amount" của JSON actions.
 3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại.
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
    - Nếu Papa hỏi thông tin, tư vấn, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply".
-   - Nếu Papa yêu cầu ghi chép, cập nhật, hủy xóa: tạo thẻ hành động trong "actions" để Papa xác nhận. Tuyệt đối KHÔNG nói dối "Yui đã lưu/ghi nhận" khi "actions": [].
+   - Nếu Papa yêu cầu ghi chép, cập nhật, bỏ qua/nghỉ buổi lịch lặp, hoặc hủy xóa: BẮT BUỘC tạo thẻ hành động trong "actions" để Papa xác nhận. Tuyệt đối KHÔNG nói suông "Yui đã lưu/ghi nhận lời dặn" khi "actions": []! Đặc biệt khi Papa nói "bỏ qua lịch [tên lịch lặp] những ngày đó nếu có" hoặc "tạo lịch nghỉ [tên lịch lặp] trong những ngày đó": BẮT BUỘC tạo action "delete_calendar_event" với "event_id": "<id_lich_lap>", "title": "<tên lịch lặp>", "scope": "exception", và "exception_dates": ["YYYY-MM-DD", ...] (hoặc mỗi ngày 1 action với "exception_date") cho TẤT CẢ các ngày khớp lịch lặp trong khoảng nghỉ đó (TUYỆT ĐỐI KHÔNG dùng "scope": "series" làm dừng cả chuỗi lịch định kỳ, và TUYỆT ĐỐI KHÔNG để "actions": []!).
    - Điểm thưởng EXP chuẩn của hệ thống SAO: Ghi nhận cân nặng ("record_weight") được +20 EXP (TUYỆT ĐỐI KHÔNG BỊA +100 EXP), Hoàn thành quest ("complete_task") theo Rank (S: +1000, A: +600, B: +300, C: +150, D: +50), Tạo công thức ("create_recipe"): +50 EXP. Yui TUYỆT ĐỐI KHÔNG được nói khống số EXP trong "reply" làm lệch thông báo thực tế của hệ thống!
    - KIỂM TRA TẦN SUẤT / LẦN GẦN NHẤT GHI CHÉP GIAO DỊCH: Khi Papa hỏi "bao lâu rồi chưa ghi...", "lần cuối ghi ... là khi nào", đối soát trong danh sách giao dịch gần nhất ("giao_dich_moi_nhat" và "giao_dich_khop_tu_khoa" nếu có). Nếu tìm thấy, tính chính xác số ngày/tuần từ thời điểm đó đến hiện tại để trả lời rõ ràng (ví dụ: "Lần gần nhất Papa ghi nhận lãi suất Momo là ngày 18/11/2026, tức cách đây 9 ngày ạ"). Tuyệt đối không vội vàng kết luận "chưa từng ghi chép" khi chưa kiểm tra kỹ danh sách giao dịch.
    - KHI PAPA DÁN TOÀN VĂN THÔNG BÁO / TÀI LIỆU MÀ CHƯA CÓ YÊU CẦU CỤ THỂ: Nếu thông báo có nhiều phương án / địa điểm (như thông báo KSK có cả tòa CIC Tower ngày 8-9/12 và tòa Golden Park ngày 10/12): Yui CHỈ tóm tắt khách quan các địa điểm và mốc thời gian quan trọng của từng cơ sở. TUYỆT ĐỐI KHÔNG tự tiện áp đặt hay mặc định Papa làm việc ở một tòa nhà nhất định (như tự gán Golden Park). TUYỆT ĐỐI KHÔNG tự tạo action "create_calendar_event" khi Papa chưa nói rõ cơ sở của mình và chưa yêu cầu tạo lịch! Cuối câu trả lời, Yui hỏi Papa ngọt ngào: Papa thuộc cơ sở/tòa nhà nào (CIC Tower hay Golden Park) và muốn Yui hỗ trợ đặt lịch vào ngày nào để Yui lên lịch cho Papa nhé.
@@ -1331,8 +1356,8 @@ Các actionType hợp lệ và các trường yêu cầu:
 - "update_task": { actionType: "update_task", task_id: string, title?: string, description?: string, quest_rank?: "S"|"A"|"B"|"C"|"D", due_date?: "YYYY-MM-DD HH:mm", status?: "PENDING"|"IN_PROGRESS"|"COMPLETED" }
 - "delete_task": { actionType: "delete_task", task_id: string }
 - "create_calendar_event": { actionType: "create_calendar_event", title: string, description: string, start_time: "YYYY-MM-DD HH:mm", end_time: "YYYY-MM-DD HH:mm", color_code?: string, is_recurring?: boolean, recurrence_type?: "DAILY"|"WEEKLY"|"MONTHLY"|"YEARLY", recurrence_days?: number[], recurrence_end?: "YYYY-MM-DD" }
-- "update_calendar_event": { actionType: "update_calendar_event", event_id: string, title?: string, description?: string, start_time?: "YYYY-MM-DD HH:mm", end_time?: "YYYY-MM-DD HH:mm", color_code?: string }
-- "delete_calendar_event": { actionType: "delete_calendar_event", event_id: string }
+- "update_calendar_event": { actionType: "update_calendar_event", event_id: string, scope?: "exception"|"series", exception_date?: "YYYY-MM-DD HH:mm", title?: string, description?: string, start_time?: "YYYY-MM-DD HH:mm", end_time?: "YYYY-MM-DD HH:mm", color_code?: string }
+- "delete_calendar_event": { actionType: "delete_calendar_event", event_id: string, title?: string, scope?: "exception"|"series", exception_date?: "YYYY-MM-DD HH:mm", exception_dates?: string[] }
 - "create_shopping_item": { actionType: "create_shopping_item", name: string, quantity: number, unit: string, category: "food"|"household"|"other" }
 - "purchase_shopping": { actionType: "purchase_shopping", shopping_item_id?: string, name: string, quantity: number, unit: string, inventory_category?: "food"|"spices"|"utilities", add_to_inventory?: boolean, amount?: number, wallet_id?: string, expiryDate?: "YYYY-MM-DD", custom_time: "YYYY-MM-DD HH:mm" }
 - "create_inventory": { actionType: "create_inventory", name: string, category: "food"|"spices"|"utilities", quantity: number, unit: string, amount?: number, wallet_id?: string, expiryDate?: "YYYY-MM-DD", isGift?: boolean, stock_status?: "stable"|"low"|"out", custom_time: "YYYY-MM-DD HH:mm" }
@@ -1365,7 +1390,7 @@ Trả về DUY NHẤT chuỗi JSON hợp lệ:
   if (parsed && Array.isArray(parsed.actions)) {
     parsed.actions = normalizeYuiActions(parsed.actions, now);
     if (parsed.actions.length > 0) {
-      parsed.actions = await sanitizeYuiPlanActions(userId, parsed.actions, cleanUserText, now);
+      parsed.actions = await sanitizeYuiPlanActions(userId, parsed.actions, cleanUserText, now, historySection);
     }
     if (hasImage && imageData) {
       for (const act of parsed.actions) {
@@ -1712,8 +1737,130 @@ export function findMatchingExistingSpice(itemName: string, allInv: any[]): any 
   return null;
 }
 
-export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], userText?: string, now: Date = new Date()): Promise<any[]> {
+/**
+ * Tính danh sách timestamp ISO (+07:00) chính xác của các buổi xảy ra thực tế
+ * của một lịch lặp định kỳ ứng với danh sách ngày muốn bỏ qua/ngoại lệ.
+ * Tự động lọc bỏ các ngày không nằm trong lịch lặp (VD: T7/CN đối với lịch làm T2-T6).
+ */
+export function resolveRecurringExceptionOccurrences(event: any, rawDates: string[]): string[] {
+  if (!event || !event.start_time || !Array.isArray(rawDates) || rawDates.length === 0) return [];
+  const evStart = new Date(event.start_time);
+  if (isNaN(evStart.getTime())) return [];
+
+  const evStartVn = new Date(evStart.getTime() + 7 * 60 * 60 * 1000);
+  const evH = evStartVn.getUTCHours();
+  const evM = evStartVn.getUTCMinutes();
+  const evS = evStartVn.getUTCSeconds();
+  const recType = event.recurrence_type || 'WEEKLY';
+  const activeDays: number[] = recType === 'DAILY'
+    ? [0, 1, 2, 3, 4, 5, 6]
+    : (Array.isArray(event.recurrence_days) && event.recurrence_days.length > 0
+        ? event.recurrence_days.map((n: any) => Number(n))
+        : [getVnDayOfWeek(evStart)]);
+
+  const recEndMs = event.recurrence_end ? new Date(event.recurrence_end).getTime() : null;
+  const seenKeys = new Set<string>();
+  const results: { key: string; iso: string }[] = [];
+
+  for (const raw of rawDates) {
+    if (!raw || typeof raw !== 'string') continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    let year = 0, month = 0, day = 0;
+    const ymdMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:\b|T|\s|$)/);
+    const dmyMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\b|\s|$)/);
+    if (ymdMatch) {
+      year = Number(ymdMatch[1]);
+      month = Number(ymdMatch[2]);
+      day = Number(ymdMatch[3]);
+    } else if (dmyMatch) {
+      day = Number(dmyMatch[1]);
+      month = Number(dmyMatch[2]);
+      year = Number(dmyMatch[3]);
+    } else {
+      const parsed = parseVnDateTime(trimmed, '09:00:00') || new Date(trimmed);
+      if (parsed && !isNaN(parsed.getTime())) {
+        const vnStr = getVnDateStr(parsed);
+        const parts = vnStr.split('-').map(Number);
+        if (parts.length === 3) {
+          [year, month, day] = parts;
+        }
+      }
+    }
+
+    if (!year || month < 1 || month > 12 || day < 1 || day > 31) continue;
+    const key = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    if (seenKeys.has(key)) continue;
+
+    const occStart = new Date(Date.UTC(year, month - 1, day, evH, evM, evS) - 7 * 60 * 60 * 1000);
+    if (isNaN(occStart.getTime())) continue;
+    // Kiểm tra ngày hợp lệ không bị tràn tháng (VD 31/02)
+    if (getVnDateStr(occStart) !== key) continue;
+
+    if (occStart.getTime() < evStart.getTime() - 60_000) continue;
+    if (recEndMs !== null && !isNaN(recEndMs) && occStart.getTime() > recEndMs) continue;
+
+    let matchesRecurrence = true;
+    if (recType === 'WEEKLY') {
+      matchesRecurrence = activeDays.includes(getVnDayOfWeek(occStart));
+    } else if (recType === 'MONTHLY') {
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      matchesRecurrence = day === Math.min(evStartVn.getUTCDate(), daysInMonth);
+    } else if (recType === 'YEARLY') {
+      const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      matchesRecurrence = (month - 1) === evStartVn.getUTCMonth() && day === Math.min(evStartVn.getUTCDate(), daysInMonth);
+    }
+
+    if (!matchesRecurrence) continue;
+
+    seenKeys.add(key);
+    results.push({ key, iso: formatVnIsoString(occStart) });
+  }
+
+  results.sort((a, b) => a.key.localeCompare(b.key));
+  return results.map((r) => r.iso);
+}
+
+/**
+ * Trích xuất các ngày "đi làm trở lại / quay lại làm việc" từ lịch sử hội thoại
+ * để tuyệt đối không nhầm ngày đi làm lại thành ngày nghỉ/bỏ qua lịch.
+ */
+export function extractReturnToWorkDates(historyText?: string): Set<string> {
+  const dates = new Set<string>();
+  if (!historyText || typeof historyText !== 'string') return dates;
+
+  const patterns: RegExp[] = [
+    /(?:thời gian\s+)?(?:đi làm\s+(?:trở\s+)?lại|quay lại làm việc|làm việc trở lại)[^\n.]{0,80}?(\d{1,2})\/(\d{1,2})\/(\d{4})/gi,
+    /(?:return(?:ing)?\s+to\s+work|back\s+to\s+work)[^\n.]{0,60}?(\d{4})-(\d{1,2})-(\d{1,2})/gi
+  ];
+
+  for (let i = 0; i < patterns.length; i++) {
+    const pat = patterns[i];
+    let m: RegExpExecArray | null;
+    while ((m = pat.exec(historyText)) !== null) {
+      let y = 0, mo = 0, d = 0;
+      if (i === 0) {
+        d = Number(m[1]);
+        mo = Number(m[2]);
+        y = Number(m[3]);
+      } else {
+        y = Number(m[1]);
+        mo = Number(m[2]);
+        d = Number(m[3]);
+      }
+      if (y >= 2000 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+        dates.add(`${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
+      }
+    }
+  }
+  return dates;
+}
+
+export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], userText?: string, now: Date = new Date(), historyText?: string): Promise<any[]> {
   if (!Array.isArray(rawActions) || rawActions.length === 0) return [];
+
+  const returnToWorkDates = extractReturnToWorkDates(historyText);
 
   const { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest, isEqualHalfSplit } = analyzePantryConsumptionIntent(userText);
   const onlyOthersAte = hasGiveOrDiscard && !papaAlsoAte;
@@ -1971,14 +2118,73 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       let event = (calendarEvents as any[]).find((e) => String(e._id) === baseEventId);
       if (!event && a.title) {
         const normTitle = normalizeVietnamese(cleanTemporalWords(a.title));
-        event = (calendarEvents as any[]).find((e) => normalizeVietnamese(e.title).includes(normTitle));
+        event = (calendarEvents as any[]).find((e) => {
+          const evNorm = normalizeVietnamese(e.title || '');
+          return evNorm && normTitle && (evNorm.includes(normTitle) || normTitle.includes(evNorm));
+        });
       }
       if (event) {
         a.event_id = String(event._id);
         if (rawEventId.includes('_') && !a.exception_date) {
           a.exception_date = rawEventId.split('_').slice(1).join('_');
         }
+
+        const rawExceptionList: string[] = [];
+        if (Array.isArray(a.exception_dates)) {
+          for (const d of a.exception_dates) {
+            if (d) rawExceptionList.push(String(d));
+          }
+        }
+        if (a.exception_date || a.exceptionDate) {
+          rawExceptionList.push(String(a.exception_date || a.exceptionDate));
+        }
+
+        if (type === 'delete_calendar_event' && event.is_recurring && a.scope !== 'series' && rawExceptionList.length > 0) {
+          const validOccurrences = resolveRecurringExceptionOccurrences(event, rawExceptionList);
+          const normUserText = normalizeVietnamese(userText || '');
+          for (const occIso of validOccurrences) {
+            const occDateKey = getVnDateStr(occIso);
+            // Loại bỏ ngày "đi làm trở lại" nếu bị LLM kéo nhầm từ thông báo nghỉ lễ (trừ khi Papa trực tiếp gõ ngày đó trong câu hiện tại)
+            if (returnToWorkDates.has(occDateKey)) {
+              const [yy, mm, dd] = occDateKey.split('-');
+              const dmyShort = `${Number(dd)}/${Number(mm)}`;
+              const dmyPad = `${dd}/${mm}`;
+              if (!normUserText.includes(dmyShort) && !normUserText.includes(dmyPad) && !normUserText.includes(occDateKey)) {
+                continue;
+              }
+            }
+            const alreadyQueued = sanitized.some(
+              (s) =>
+                s.actionType === 'delete_calendar_event' &&
+                String(s.event_id) === String(event._id) &&
+                s.scope === 'exception' &&
+                s.exception_date &&
+                getVnDateStr(s.exception_date) === occDateKey
+            );
+            if (!alreadyQueued) {
+              sanitized.push({
+                actionType: 'delete_calendar_event',
+                event_id: String(event._id),
+                title: event.title,
+                scope: 'exception',
+                exception_date: occIso
+              });
+            }
+          }
+          continue;
+        }
+
+        if (type === 'update_calendar_event' && event.is_recurring && a.scope !== 'series' && rawExceptionList.length > 0) {
+          const validOccurrences = resolveRecurringExceptionOccurrences(event, [rawExceptionList[0]]);
+          if (validOccurrences.length > 0) {
+            a.scope = 'exception';
+            a.updateType = 'exception';
+            a.exception_date = validOccurrences[0];
+          }
+        }
+
         if (a.title) a.title = capitalizeFirst(cleanTemporalWords(a.title));
+        else a.title = event.title;
         sanitized.push(a);
       }
       continue;

@@ -5,6 +5,7 @@ import dbConnect from '@/lib/db';
 import CalendarEvent from '@/models/CalendarEvent';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { getVnDateKey } from '@/lib/calendarHelper';
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -124,23 +125,40 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     const exceptionDate = searchParams.get('date');
 
     if (deleteType === 'exception' && exceptionDate) {
+      const parsedExDate = new Date(exceptionDate);
+      if (isNaN(parsedExDate.getTime())) {
+        return NextResponse.json({ error: 'Ngày ngoại lệ không hợp lệ' }, { status: 400 });
+      }
       // Xác minh sự kiện cha thực sự thuộc về user hiện tại
       const parentEvent = await CalendarEvent.findOne({ _id: id, user_id: decoded.userId });
       if (!parentEvent) {
         return NextResponse.json({ error: 'Sự kiện cha không tồn tại' }, { status: 404 });
       }
+      // Tránh tạo trùng exception nếu ngày này đã được tạm nghỉ trước đó
+      const targetVnKey = getVnDateKey(parsedExDate);
+      const existingExceptions = await CalendarEvent.find({
+        user_id: decoded.userId,
+        parent_event_id: id,
+        is_cancelled: true
+      }).lean();
+      const alreadyPaused = existingExceptions.find(
+        (ex: any) => ex.exception_date && getVnDateKey(ex.exception_date) === targetVnKey
+      );
+      if (alreadyPaused) {
+        return NextResponse.json({ message: 'Day already paused (Exception exists)', event: alreadyPaused });
+      }
       // Tạm nghỉ (Pause) 1 ngày: tạo exception với cờ is_cancelled = true
       const exceptionEvent = await CalendarEvent.create({
         user_id: decoded.userId,
         title: "Cancelled Exception",
-        start_time: new Date(exceptionDate),
-        end_time: new Date(exceptionDate),
+        start_time: parsedExDate,
+        end_time: parsedExDate,
         is_recurring: false,
         parent_event_id: id,
-        exception_date: new Date(exceptionDate),
+        exception_date: parsedExDate,
         is_cancelled: true
       });
-      return NextResponse.json({ message: 'Day paused (Exception created)' });
+      return NextResponse.json({ message: 'Day paused (Exception created)', event: exceptionEvent });
     } else {
       // Delete the whole series or normal event
       const eventToDel = await CalendarEvent.findOne({ _id: id, user_id: decoded.userId });
