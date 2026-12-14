@@ -60,6 +60,7 @@ export default function CalendarPage() {
   const [recurrenceType, setRecurrenceType] = useState('WEEKLY');
   const [recurrenceDays, setRecurrenceDays] = useState<number[]>([]);
   const [recurrenceEndDateStr, setRecurrenceEndDateStr] = useState<string>('');
+  const [editScope, setEditScope] = useState<'exception' | 'series'>('exception');
 
   useEffect(() => {
     fetchEvents();
@@ -165,6 +166,7 @@ export default function CalendarPage() {
     setRecurrenceType(ev.recurrence_type || 'WEEKLY');
     setRecurrenceDays(ev.recurrence_days || []);
     setRecurrenceEndDateStr(ev.recurrence_end ? getLocalDateKey(ev.recurrence_end) : '');
+    setEditScope('exception');
     setIsModalOpen(true);
   };
 
@@ -204,7 +206,7 @@ export default function CalendarPage() {
       is_recurring: isRecurring,
       recurrence_type: recurrenceType,
       recurrence_days: finalRecurrenceDays,
-      recurrence_end: recEndIso
+      recurrence_end: recEndIso ?? null
     };
 
     submitLockRef.current = true;
@@ -212,11 +214,35 @@ export default function CalendarPage() {
     try {
       if (editingEvent) {
         if (editingEvent.is_virtual) {
-          await updateEvent(editingEvent.parent_event_id, {
-            updateType: 'exception',
-            exceptionDate: editingEvent.start_time,
-            ...payload
-          });
+          // Tự động phát hiện thay đổi cài đặt lặp (hạn lặp, kiểu lặp, các thứ lặp, bật/tắt lặp) -> luôn cập nhật cả chuỗi lặp
+          const origRecEndStr = editingEvent.recurrence_end ? getLocalDateKey(editingEvent.recurrence_end) : '';
+          const origDaysSorted = [...(editingEvent.recurrence_days || [])].sort().join(',');
+          const nextDaysSorted = [...finalRecurrenceDays].sort().join(',');
+          const recurrenceChanged =
+            Boolean(isRecurring) !== Boolean(editingEvent.is_recurring) ||
+            recurrenceType !== (editingEvent.recurrence_type || 'WEEKLY') ||
+            nextDaysSorted !== origDaysSorted ||
+            recurrenceEndDateStr !== origRecEndStr;
+
+          const effectiveScope = recurrenceChanged ? 'series' : editScope;
+
+          if (effectiveScope === 'series') {
+            await updateEvent(editingEvent.parent_event_id, {
+              updateType: 'series',
+              preserveStartDate: true,
+              ...payload
+            });
+          } else {
+            await updateEvent(editingEvent.parent_event_id, {
+              updateType: 'exception',
+              exceptionDate: editingEvent.start_time,
+              title: payload.title,
+              description: payload.description,
+              start_time: payload.start_time,
+              end_time: payload.end_time,
+              color_code: payload.color_code
+            });
+          }
         } else {
           await updateEvent(editingEvent._id, {
             updateType: 'single',
@@ -292,6 +318,7 @@ export default function CalendarPage() {
   };
 
   const toggleDay = (day: number) => {
+    if (editingEvent?.is_virtual) setEditScope('series');
     if (recurrenceDays.includes(day)) {
       setRecurrenceDays(recurrenceDays.filter(d => d !== day));
     } else {
@@ -495,6 +522,38 @@ export default function CalendarPage() {
         icon={editingEvent ? <Edit2 size={20} /> : <Plus size={20} />}
       >
         <form onSubmit={handleSaveEvent}>
+          {editingEvent?.is_virtual && (
+            <div className="mb-4 p-2.5 rounded bg-black/35 border border-[rgba(var(--sao-primary-rgb),0.3)]">
+              <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">
+                {language === 'en' ? 'Update Scope (Recurring Event)' : 'Phạm vi áp dụng (Lịch lặp định kỳ)'}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditScope('exception')}
+                  className={`py-1.5 px-2.5 text-xs font-bold rounded border transition-all ${
+                    editScope === 'exception'
+                      ? 'bg-[var(--sao-primary-hex,#00f0ff)]/20 border-[var(--sao-primary-hex,#00f0ff)] text-[var(--sao-primary-hex,#00f0ff)]'
+                      : 'bg-black/30 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {language === 'en' ? 'Only this day' : 'Chỉ buổi này'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditScope('series')}
+                  className={`py-1.5 px-2.5 text-xs font-bold rounded border transition-all ${
+                    editScope === 'series'
+                      ? 'bg-orange-500/20 border-orange-400 text-orange-300'
+                      : 'bg-black/30 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {language === 'en' ? 'Entire series' : 'Cả chuỗi lặp'}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className={styles.formGroup}>
             <label>{t('calendar.eventTitle')}</label>
             <SaoInput
@@ -577,7 +636,10 @@ export default function CalendarPage() {
           <div className="mt-4 pt-4 border-t border-zinc-700/30">
             <div
               className={styles.checkboxContainer}
-              onClick={() => setIsRecurring(!isRecurring)}
+              onClick={() => {
+                if (editingEvent?.is_virtual) setEditScope('series');
+                setIsRecurring(!isRecurring);
+              }}
             >
               <div className={`${styles.checkbox} ${isRecurring ? styles.checked : ''}`}>
                 {isRecurring && <div style={{ width: 10, height: 10, background: 'var(--sao-primary-hex)', borderRadius: 2 }} />}
@@ -589,19 +651,19 @@ export default function CalendarPage() {
               <div className={styles.recurringBox}>
                 <div className="flex flex-wrap gap-4 sm:gap-6 mb-3">
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
-                    <input type="radio" name="recType" checked={recurrenceType === 'DAILY'} onChange={() => setRecurrenceType('DAILY')} className="accent-orange-500 w-4 h-4" />
+                    <input type="radio" name="recType" checked={recurrenceType === 'DAILY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('DAILY'); }} className="accent-orange-500 w-4 h-4" />
                     {t('calendar.daily')}
                   </label>
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
-                    <input type="radio" name="recType" checked={recurrenceType === 'WEEKLY'} onChange={() => setRecurrenceType('WEEKLY')} className="accent-orange-500 w-4 h-4" />
+                    <input type="radio" name="recType" checked={recurrenceType === 'WEEKLY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('WEEKLY'); }} className="accent-orange-500 w-4 h-4" />
                     {t('calendar.weekly')}
                   </label>
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
-                    <input type="radio" name="recType" checked={recurrenceType === 'MONTHLY'} onChange={() => setRecurrenceType('MONTHLY')} className="accent-orange-500 w-4 h-4" />
+                    <input type="radio" name="recType" checked={recurrenceType === 'MONTHLY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('MONTHLY'); }} className="accent-orange-500 w-4 h-4" />
                     {language === 'en' ? 'Monthly' : 'Hàng tháng'}
                   </label>
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
-                    <input type="radio" name="recType" checked={recurrenceType === 'YEARLY'} onChange={() => setRecurrenceType('YEARLY')} className="accent-orange-500 w-4 h-4" />
+                    <input type="radio" name="recType" checked={recurrenceType === 'YEARLY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('YEARLY'); }} className="accent-orange-500 w-4 h-4" />
                     {t('calendar.yearly')}
                   </label>
                 </div>
@@ -624,7 +686,10 @@ export default function CalendarPage() {
                   <label className={styles.formLabel}>{t('calendar.repeatUntilOptional')}</label>
                   <SaoDatePicker
                     value={recurrenceEndDateStr}
-                    onChange={setRecurrenceEndDateStr}
+                    onChange={(val) => {
+                      if (editingEvent?.is_virtual) setEditScope('series');
+                      setRecurrenceEndDateStr(val);
+                    }}
                     placeholder={t('calendar.unlimited')}
                   />
                 </div>
