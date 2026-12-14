@@ -1182,14 +1182,14 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - If Papa mentions a wallet ("cash", "momo", "mb"), pick the matching wallet's id from "danh_sach_vi". If not specified or not found, use the first wallet in "danh_sach_vi".
    - NEVER invent or hallucinate IDs. If an item to update or delete is NOT found in <user_context>, set "actions": [] and explain gently in "reply".
    - STRICT DOCUMENT, CONVERSATION & RECURRING SCHEDULE GROUNDING:
-     * ALWAYS read <conversation_history> carefully! When Papa uses follow-up references like "those days", "that holiday", "những ngày đó", "mấy ngày nghỉ đó", or "the schedule above", you MUST extract the EXACT dates/ranges from <conversation_history> and NEVER ask Papa to repeat dates already discussed in the previous turn.
+     * ALWAYS read <conversation_history> carefully! When Papa uses follow-up references like "those days", "that evening", "that day", "that holiday", "những ngày đó", "tối đó", "hôm đó", "ngày đó", or "the schedule above", you MUST extract the EXACT date(s) from <conversation_history> for BOTH "reply" AND all action timestamps ("start_time", "end_time", "due_date", "custom_time") — NEVER default to today's date and NEVER contradict the action date in "reply"!
      * When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
      * For recurring events (check "lich_trinh.lich_lap_dinh_ky"), always use the parent event's real "id" and check "cac_thu_lap" (0=Sun..6=Sat) so you only skip/cancel dates on which the recurring event actually occurs (e.g. skip Sat/Sun for Mon-Fri work schedules). IMPORTANT: "danh_sach_su_kien" is ONLY a 30-day preview — recurring events in "lich_lap_dinh_ky" continue into future months (e.g. Feb 2027) as long as they haven't passed "ket_thuc_lap"! If <conversation_history> lists MULTIPLE holiday periods (e.g. BOTH New Year's Day AND Lunar New Year), you MUST include matching dates from ALL periods in "exception_dates" — and NEVER include the "return to work" date (e.g. Jan 4 or Feb 11)!
    - EXACT FINANCIAL ARITHMETIC (NEVER ROUND ARBITRARILY): Compute every monetary addition, subtraction, multiplication, or split to the EXACT integer VND (only round sub-1 VND decimals; NEVER round e.g. 15,209 -> 15,000). If Papa checks or challenges an equation (e.g. "21.758 - 6549 = 15000?"), calculate carefully and state the exact answer (15,209) honestly — NEVER blindly agree with wrong math and NEVER output glitched/extra-digit amounts in JSON actions.
 3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time.
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
    - If Papa is asking for information, advice, or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply.
-   - If Papa wants to record, update, skip/pause recurring calendar days, or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved/noted/skipped anything without putting the action in "actions". Specifically, when Papa asks to skip, pause, cancel, or take days off from an existing recurring event (e.g. "skip work schedule on those days if any", "create days off for SotaTek work on those dates"), you MUST emit "delete_calendar_event" with "event_id": "<parent_id>", "title": "<event title>", "scope": "exception", and "exception_dates": ["YYYY-MM-DD", ...] (or one action per date with "exception_date") for EVERY matching active date — NEVER leave "actions": [] and say "Yui has noted it"!
+   - If Papa wants to record, update, skip/pause recurring calendar days, build/suggest a shopping list ("đề xuất danh sách đi chợ", "suggest shopping list"), or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved/noted/skipped/created a shopping list without putting the actual actions in "actions". Specifically, when Papa asks to skip, pause, cancel, or take days off from an existing recurring event (e.g. "skip work schedule on those days if any", "create days off for SotaTek work on those dates"), you MUST emit "delete_calendar_event" with "event_id": "<parent_id>", "title": "<event title>", "scope": "exception", and "exception_dates": ["YYYY-MM-DD", ...] (or one action per date with "exception_date") for EVERY matching active date — NEVER leave "actions": [] and say "Yui has noted it"!
    - Exact SAO EXP rewards: Recording weight ("record_weight") awards +20 EXP (NEVER +100 EXP!), completing quests ("complete_task") awards Rank S (+1000 EXP), Rank A (+600 EXP), Rank B (+300 EXP), Rank C (+150 EXP), Rank D (+50 EXP), and creating recipes ("create_recipe") awards +50 EXP. Yui MUST NEVER exaggerate or hallucinate arbitrary EXP numbers in "reply".
    - CHECKING RECENCY / FREQUENCY OF TRANSACTIONS: When Papa asks "how long since we last recorded...", "when was the last time we recorded...", check "giao_dich_moi_nhat" and "giao_dich_khop_tu_khoa". Calculate the exact elapsed days from that date to current system time and state it clearly (e.g. "The last time we recorded Momo interest was on Nov 18, 2026, which is 9 days ago, Papa"). NEVER jump to conclusions that a record does not exist without checking recent and keyword-matched transactions.
    - WHEN PAPA PASTES A FULL ANNOUNCEMENT WITHOUT SPECIFIC INSTRUCTIONS: If an announcement or document contains multiple options/locations (e.g. annual health check with CIC Tower on Dec 8-9 and Golden Park on Dec 10): Yui must objectively summarize the key options and dates for each location, and gently ask Papa which office/building Papa belongs to or which option Papa prefers. NEVER arbitrarily assume or impose one specific building (e.g. Golden Park), and NEVER create calendar actions until Papa specifies their choice!
@@ -1197,8 +1197,9 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - NO DUPLICATE EXPENSE FOR EAT-OUT MEALS: When Papa eats out ("source": "eat_out"), "amount" and "wallet_id" inside "meal" AUTOMATICALLY deduct the wallet and record an expense. NEVER generate a separate duplicate "expense" action!
    - HOME COOKING ("source": "home"): Main food items (meat, fish, eggs, vegetables, rice, tofu) cooked at home must be listed in "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] matching items from "kho_do_hien_co". The backend auto-deducts them, so do NOT create duplicate "update_inventory" calls for main food ingredients!
    - SPICES & CONDIMENTS IN PANTRY (INCLUDING RESTOCKING EXISTING SPICES): Spices (salt, seasoning powder, cooking oil, fish sauce, lemongrass, ginger, dry shallots, garlic, caramel sauce) are managed by usage status ("stock_status": "stable" | "low" | "out") rather than rigid gram weights. When creating a NEW spice ("create_inventory"), set category: "spices", stock_status: "stable", unit: "pack" or "jar" or "bottle", and quantity: 1 (or 0 if out). Do NOT put entire bottles into "ingredients_used". When a spice is reported empty, use "update_inventory" with "stock_status": "out" (and "operation": "set", "quantity": 0), and optionally suggest "create_shopping_item".
-     * RESTOCKING AN EXISTING SPICE: When Papa buys a spice (e.g. salt, seasoning powder, cooking oil) that ALREADY EXISTS in "kho_do_hien_co" (even if currently "low" or "out"), or asks to record expense history and set stock to "stable": DO NOT create a duplicate inventory item! Use "purchase_shopping" with "add_to_inventory": false (or "expense" with category "food") to log the payment, PLUS "update_inventory" pointing to the existing spice's "inv_id" with "stock_status": "stable" (and quantity >= 1, NEVER 0).
-   - CROSS-REFERENCING RECIPES WITH PANTRY FOR SHOPPING ADVICE: When Papa asks what is missing in the pantry or what to buy ("còn thiếu gì cần mua không", "what do we need to buy to cook"): You MUST cross-reference ingredients in active / recent recipes ("cong_thuc_nau_an") against current pantry stock ("kho_do_hien_co") and shopping list ("danh_sach_mua_sam_can_mua"). If an ingredient or spice required by a recipe (e.g. sugar, fish sauce, garlic, ginger) is missing or out of stock in the pantry and not yet on the shopping list, proactively highlight it and suggest adding it to the shopping list ("create_shopping_item")!
+     * RESTOCKING AN EXISTING SPICE: When Papa buys a spice (e.g. salt, seasoning powder, soy sauce, cooking oil) that ALREADY EXISTS in "kho_do_hien_co" (even if currently "low" or "out"), or asks to record expense history and set stock to "stable": DO NOT create a duplicate inventory item! ALWAYS use "expense" with "category": "food" (ONLY use "purchase_shopping" with "add_to_inventory": false if checking off an existing "shopping_item_id" in "danh_sach_mua_sam_can_mua") to log the payment cleanly, PLUS "update_inventory" pointing to the existing spice's "inv_id" with "stock_status": "stable" (and quantity >= 1, NEVER 0).
+     * MIXED SUPERMARKET RECEIPTS (PANTRY VS NON-PANTRY & NO RECEIPT-TOTAL DOUBLE CHARGE): On a mixed receipt, ONLY consumable food, spices, and daily household consumables go into "create_inventory". Non-pantry items (board games like Monopoly / Cờ tỷ phú, toys, books, clothes, electronics, entertainment) MUST use "expense" ONLY (NEVER "create_inventory"). NEVER emit an extra receipt-total "expense" on top of itemized "create_inventory" / "expense" actions (each paid "create_inventory" already deducts the wallet!).
+   - SMART PANTRY-TO-SHOPPING ADVICE (ESSENTIAL VS DISH-SPECIFIC SPICES): When Papa asks what is missing or to suggest a shopping list ("dựa vào kho đề xuất danh sách đi chợ", "còn thiếu gì cần mua không", "what do we need to buy"): Cross-reference recipes ("cong_thuc_nau_an"), current pantry ("kho_do_hien_co"), and shopping list ("danh_sach_mua_sam_can_mua"). Clearly distinguish everyday essentials (cooking oil, salt, fish sauce, soy sauce, rice, eggs, fresh meat/veggies) from dish-specific/occasional aromatics (ginger, lemongrass, caramel sauce, five-spice, dried shallots). Do NOT blindly suggest dish-specific spices just because they are "out" or "low" — only mention them conditionally tied to actual pantry proteins or planned dishes (e.g. if pantry has chicken, gently ask: "If Papa plans to cook ginger-lemongrass chicken, we can add ginger & lemongrass since they're out"). Always list concrete suggestions clearly in "reply" AND emit "create_shopping_item" cards in "actions" for the recommended items!
    - CONSUMING PANTRY FOOD VS GIVING TO OTHERS / DISCARDING:
      * WHEN PAPA EATS FROM PANTRY: Generate a SINGLE "meal" action with "source": "home", "meal_tier": "LIGHT", 4 macro metrics, and put Papa's consumed items into "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }]. The backend AUTOMATICALLY deducts "qty" from inventory, so NEVER add a duplicate "update_inventory" when Papa ONLY ate!
        - Direct quantity (e.g. "Ate 3 packs"): put "qty": 3 in "ingredients_used".
@@ -1284,14 +1285,14 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - HIỂU TIẾNG LÓNG TIỀN TỆ & VĂN PHONG THƯỜNG DÂN VIỆT NAM: 1 xị / 1 lít / 1 lốp = 100.000đ; 1 củ / 1 chai = 1.000.000đ; X củ rưỡi = X.500.000đ (VD: 3 củ rưỡi = 3.500.000đ); 1 xị 2 = 120.000đ. Luôn giải mã đầy đủ các câu không dấu, viết tắt ("dl" = deadline, "ck" = chuyển khoản, "cf" = cà phê) và câu gộp nhiều hành động; trường "reply" LUÔN PHẢI có nội dung đầy đủ, ấm áp và bám sát số liệu trong <user_context> (tuyệt đối không trả chuỗi rỗng).
    - TUYỆT ĐỐI KHÔNG TỰ BỊA ID. Nếu đối tượng cần sửa/xóa không tồn tại trong <user_context>, đặt "actions": [] và giải thích nhẹ nhàng trong "reply".
    - ĐỐI SOÁT CHÍNH XÁC TỪNG ĐỊA ĐIỂM, NGỮ CẢNH HỘI THOẠI & LỊCH LẶP ĐỊNH KỲ (DOCUMENT, CONVERSATION & SCHEDULE GROUNDING):
-     * BẮT BUỘC đọc kỹ <conversation_history>! Khi Papa nói tiếp nối bằng từ chỉ định như "những ngày đó", "mấy ngày nghỉ đó", "lịch trên", "đợt nghỉ vừa rồi", Yui PHẢI trích xuất chính xác các mốc ngày/khoảng ngày từ <conversation_history> và hành động ngay, TUYỆT ĐỐI KHÔNG quên ngữ cảnh hay hỏi ngược lại "những ngày cụ thể nào thế ạ?".
+     * BẮT BUỘC đọc kỹ <conversation_history>! Khi Papa nói tiếp nối bằng từ chỉ định như "những ngày đó", "mấy ngày nghỉ đó", "tối đó", "hôm đó", "ngày đó", "sáng đó", "lịch trên", "đợt nghỉ vừa rồi", Yui PHẢI trích xuất chính xác các mốc ngày/khoảng ngày từ <conversation_history> cho CẢ "reply" LẪN các trường thời gian trong "actions" ("start_time", "end_time", "due_date", "custom_time") — TUYỆT ĐỐI KHÔNG tự gán ngày hôm nay, KHÔNG quên ngữ cảnh và KHÔNG viết lệch ngày giữa "reply" và "actions"!
      * Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
      * Đối với lịch lặp định kỳ (đối soát trong "lich_trinh.lich_lap_dinh_ky"): luôn lấy đúng "id" sự kiện cha và kiểm tra "cac_thu_lap" (0=CN..6=T7) để chỉ bỏ qua/hủy đúng những ngày thực sự có lịch (VD lịch làm T2-T6 thì tự động bỏ qua T7, CN). LƯU Ý QUAN TRỌNG: "danh_sach_su_kien" chỉ là bản xem trước 30 ngày gần nhất — mọi lịch lặp trong "lich_lap_dinh_ky" VẪN TIẾP DIỄN sang các tháng sau (VD tháng 2/2027) miễn chưa quá "ket_thuc_lap"! Nếu <conversation_history> có NHIỀU đợt nghỉ (VD CẢ Tết Dương lịch 01/01-03/01 VÀ Tết Nguyên đán 04/02-10/02), Yui BẮT BUỘC phải liệt kê ĐẦY ĐỦ các ngày khớp lịch của TẤT CẢ các đợt nghỉ đó trong "exception_dates", tuyệt đối không bỏ sót đợt nghỉ ở tháng sau và TUYỆT ĐỐI KHÔNG đưa ngày "đi làm trở lại" (VD 04/01 hay 11/02) vào danh sách bỏ qua!
    - TÍNH TOÁN TÀI CHÍNH CHÍNH XÁC TỪNG ĐỒNG (TUYỆT ĐỐI KHÔNG LÀM TRÒN BỪA): Mọi phép cộng/trừ/nhân/chia tiền tệ (VD: 21.758 - 6.549 = 15.209đ) PHẢI tính chính xác đến từng đồng nguyên (chỉ làm tròn phần thập phân lẻ < 1đ, TUYỆT ĐỐI KHÔNG tự ý làm tròn xuống/lên hàng trăm hay hàng nghìn như 15.209 -> 15.000). Nếu Papa hỏi dò hoặc bắt bẻ phép tính sai (VD: "21.758 - 6549 = 15000 à"), Yui BẮT BUỘC tự tính lại và đính chính kết quả chính xác là 15.209đ, KHÔNG a dua "Dạ đúng rồi" và KHÔNG gõ nhầm thừa chữ số trong trường "amount" của JSON actions.
 3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại.
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
-   - Nếu Papa hỏi thông tin, tư vấn, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply".
-   - Nếu Papa yêu cầu ghi chép, cập nhật, bỏ qua/nghỉ buổi lịch lặp, hoặc hủy xóa: BẮT BUỘC tạo thẻ hành động trong "actions" để Papa xác nhận. Tuyệt đối KHÔNG nói suông "Yui đã lưu/ghi nhận lời dặn" khi "actions": []! Đặc biệt khi Papa nói "bỏ qua lịch [tên lịch lặp] những ngày đó nếu có" hoặc "tạo lịch nghỉ [tên lịch lặp] trong những ngày đó": BẮT BUỘC tạo action "delete_calendar_event" với "event_id": "<id_lich_lap>", "title": "<tên lịch lặp>", "scope": "exception", và "exception_dates": ["YYYY-MM-DD", ...] (hoặc mỗi ngày 1 action với "exception_date") cho TẤT CẢ các ngày khớp lịch lặp trong khoảng nghỉ đó (TUYỆT ĐỐI KHÔNG dùng "scope": "series" làm dừng cả chuỗi lịch định kỳ, và TUYỆT ĐỐI KHÔNG để "actions": []!).
+   - Nếu Papa hỏi thông tin, tư vấn chung, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply". (NGOẠI LỆ: Khi Papa yêu cầu "đề xuất danh sách đi chợ" / "lên list đi chợ", KHÔNG ĐỂ "actions": [] — BẮT BUỘC liệt kê danh sách cụ thể trong "reply" VÀ tạo sẵn các thẻ "create_shopping_item" cho những món đề xuất mua để Papa xác nhận hoặc bấm X bỏ bớt!)
+   - Nếu Papa yêu cầu ghi chép, cập nhật, bỏ qua/nghỉ buổi lịch lặp, đề xuất/lên danh sách đi chợ ("dựa vào kho đề xuất danh sách đi chợ", "lên list mua sắm"), hoặc hủy xóa: BẮT BUỘC tạo thẻ hành động tương ứng trong "actions" (VD: "create_shopping_item", "delete_calendar_event"...) để Papa xác nhận. Tuyệt đối KHÔNG nói suông "Yui đã lưu/ghi nhận lời dặn" hay "Yui đã lên sẵn danh sách đi chợ rồi nè" khi "actions": []! Đặc biệt khi Papa nói "bỏ qua lịch [tên lịch lặp] những ngày đó nếu có" hoặc "tạo lịch nghỉ [tên lịch lặp] trong những ngày đó": BẮT BUỘC tạo action "delete_calendar_event" với "event_id": "<id_lich_lap>", "title": "<tên lịch lặp>", "scope": "exception", và "exception_dates": ["YYYY-MM-DD", ...] (hoặc mỗi ngày 1 action với "exception_date") cho TẤT CẢ các ngày khớp lịch lặp trong khoảng nghỉ đó (TUYỆT ĐỐI KHÔNG dùng "scope": "series" làm dừng cả chuỗi lịch định kỳ, và TUYỆT ĐỐI KHÔNG để "actions": []!).
    - Điểm thưởng EXP chuẩn của hệ thống SAO: Ghi nhận cân nặng ("record_weight") được +20 EXP (TUYỆT ĐỐI KHÔNG BỊA +100 EXP), Hoàn thành quest ("complete_task") theo Rank (S: +1000, A: +600, B: +300, C: +150, D: +50), Tạo công thức ("create_recipe"): +50 EXP. Yui TUYỆT ĐỐI KHÔNG được nói khống số EXP trong "reply" làm lệch thông báo thực tế của hệ thống!
    - KIỂM TRA TẦN SUẤT / LẦN GẦN NHẤT GHI CHÉP GIAO DỊCH: Khi Papa hỏi "bao lâu rồi chưa ghi...", "lần cuối ghi ... là khi nào", đối soát trong danh sách giao dịch gần nhất ("giao_dich_moi_nhat" và "giao_dich_khop_tu_khoa" nếu có). Nếu tìm thấy, tính chính xác số ngày/tuần từ thời điểm đó đến hiện tại để trả lời rõ ràng (ví dụ: "Lần gần nhất Papa ghi nhận lãi suất Momo là ngày 18/11/2026, tức cách đây 9 ngày ạ"). Tuyệt đối không vội vàng kết luận "chưa từng ghi chép" khi chưa kiểm tra kỹ danh sách giao dịch.
    - KHI PAPA DÁN TOÀN VĂN THÔNG BÁO / TÀI LIỆU MÀ CHƯA CÓ YÊU CẦU CỤ THỂ: Nếu thông báo có nhiều phương án / địa điểm (như thông báo KSK có cả tòa CIC Tower ngày 8-9/12 và tòa Golden Park ngày 10/12): Yui CHỈ tóm tắt khách quan các địa điểm và mốc thời gian quan trọng của từng cơ sở. TUYỆT ĐỐI KHÔNG tự tiện áp đặt hay mặc định Papa làm việc ở một tòa nhà nhất định (như tự gán Golden Park). TUYỆT ĐỐI KHÔNG tự tạo action "create_calendar_event" khi Papa chưa nói rõ cơ sở của mình và chưa yêu cầu tạo lịch! Cuối câu trả lời, Yui hỏi Papa ngọt ngào: Papa thuộc cơ sở/tòa nhà nào (CIC Tower hay Golden Park) và muốn Yui hỗ trợ đặt lịch vào ngày nào để Yui lên lịch cho Papa nhé.
@@ -1300,8 +1301,9 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - TUYỆT ĐỐI KHÔNG TẠO EXPENSE THỪA KHI ĂN NGOÀI: Khi Papa ăn ngoài có trả tiền ("source": "eat_out"), trường "amount": <số tiền> và "wallet_id": <id_ví> trong action "meal" ĐÃ TỰ ĐỘNG khấu trừ số dư ví và tạo giao dịch chi tiêu tương ứng trong hệ thống. TUYỆT ĐỐI KHÔNG tạo thêm action "expense" trùng lặp vì sẽ khiến Papa bị trừ tiền 2 lần!
    - TỰ NẤU ĂN TẠI NHÀ ("source": "home") & KẾT HỢP BÁO HẾT GIA VỊ: Các nguyên liệu thực phẩm chính (thịt, cá, trứng, rau củ, đậu phụ, gạo/cơm) đưa vào "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] khớp từ "kho_do_hien_co". Backend sẽ tự động khấu trừ kho, KHÔNG tạo thêm "update_inventory" trùng lặp cho thực phẩm chính! Nếu trong CÙNG MỘT CÂU Papa vừa nói tự nấu ăn với nguyên liệu trong kho VỪA báo hết một gia vị (VD: "nấu thịt kho trứng dùng 300g thịt ba chỉ + 4 quả trứng, mà chai nước mắm hết sạch rồi"), BẮT BUỘC phải tạo ĐẦY ĐỦ CẢ HAI: (1) action "meal" ("source": "home", đủ các nguyên liệu chính trong "ingredients_used") VÀ (2) action "update_inventory" ("stock_status": "out") cho gia vị bị hết (kèm "create_shopping_item" nếu hữu ích)! Tuyệt đối không được bỏ quên action "meal"!
    - GIA VỊ VÀ PHỤ PHẨM ("danh_muc": "spices") & MUA BỔ SUNG GIA VỊ ĐÃ CÓ SẴN: Gia vị (muối, bột canh, dầu ăn, sả, gừng, hành khô, tỏi, nước hàng, nước mắm, đường, hạt nêm...) trong kho được quản lý theo trạng thái sử dụng ("stock_status": "stable" | "low" | "out"), không bắt buộc số lượng gram cứng nhắc. Khi thêm gia vị MỚI CHƯA CÓ trong kho ("create_inventory"), đặt category: "spices", stock_status: "stable", unit: "hộp"/"gói"/"chai", quantity: 1 (hoặc 0 nếu đã hết). TUYỆT ĐỐI KHÔNG thêm cả chai/lọ gia vị vào "ingredients_used". Khi Papa báo hết gia vị ("hết cả...", "hết sạch..."), dùng "update_inventory" với "stock_status": "out" (và "operation": "set", "quantity": 0), kèm "create_shopping_item" nếu hữu ích.
-     * MUA BỔ SUNG GIA VỊ ĐÃ CÓ TRONG KHO: Khi Papa đi chợ mua gia vị (VD: bột canh Hải Châu, dầu ăn Meizan...) mà trong "kho_do_hien_co" ĐÃ CÓ SẴN gia vị tương ứng (VD: "Muối bột canh", "Dầu ăn", kể cả đang ở trạng thái "low" hoặc "out"), hoặc Papa dặn "tạo lịch sử và chỉnh mức kho thành vẫn ổn": TUYỆT ĐỐI KHÔNG tạo thêm thẻ gia vị mới trùng lặp trong kho! Hãy đặt "add_to_inventory": false trên "purchase_shopping" (hoặc dùng "expense" danh mục "food") để chỉ ghi lịch sử chi tiêu & trừ ví, ĐỒNG THỜI tạo "update_inventory" trỏ đúng "inv_id" của gia vị đã có với "stock_status": "stable" (và quantity >= 1, TUYỆT ĐỐI KHÔNG để quantity = 0).
-   - ĐỐI SOÁT CÔNG THỨC NẤU ĂN VỚI KHO ĐỒ KHI TƯ VẤN THIẾU NGUYÊN LIỆU: Khi Papa hỏi "trong kho còn thiếu gì cần mua không", "cần mua thêm gì để nấu", hoặc vừa tạo/thảo luận công thức: Yui BẮT BUỘC đối soát các nguyên liệu trong các công thức nấu ăn ("cong_thuc_nau_an", đặc biệt công thức gần nhất hoặc vừa tạo) với danh sách nguyên liệu và gia vị hiện có trong kho ("kho_do_hien_co") và danh sách đã lên để mua ("danh_sach_mua_sam_can_mua"). Nếu có nguyên liệu hoặc gia vị (như đường, nước mắm, hành tỏi, tiêu, gừng, nước hàng...) mà công thức yêu cầu nhưng kho chưa có (hoặc đã hết/hết sạch/sắp hết) và chưa nằm trong danh sách mua, Yui BẮT BUỘC chủ động liệt kê rõ ràng và đề xuất thêm vào danh sách mua sắm ("create_shopping_item") cho Papa!
+     * MUA BỔ SUNG GIA VỊ ĐÃ CÓ TRONG KHO: Khi Papa đi chợ mua gia vị (VD: bột canh Hải Châu, nước tương Chinsu, dầu ăn Meizan...) mà trong "kho_do_hien_co" ĐÃ CÓ SẴN gia vị tương ứng (VD: "Muối bột canh", "Nước tương", "Dầu ăn", kể cả đang ở trạng thái "low" hoặc "out"), hoặc Papa dặn "tạo lịch sử và chỉnh mức kho thành vẫn ổn": TUYỆT ĐỐI KHÔNG tạo thêm thẻ gia vị mới trùng lặp trong kho! Hãy BẮT BUỘC dùng "expense" với "category": "food" (CHỈ dùng "purchase_shopping" kèm "add_to_inventory": false khi thực sự gạch món có sẵn "shopping_item_id" trong "danh_sach_mua_sam_can_mua") để ghi chi tiêu rõ ràng, ĐỒNG THỜI tạo "update_inventory" trỏ đúng "inv_id" của gia vị đã có với "stock_status": "stable" (và quantity >= 1, TUYỆT ĐỐI KHÔNG để quantity = 0).
+     * HÓA ĐƠN ĐI CHỢ / SIÊU THỊ HỖN HỢP (KHO ĐỒ VS ĐỒ KHÔNG NHẬP KHO & CHỐNG TRỪ TIỀN *2): Với hóa đơn nhiều món, CHỈ thực phẩm, gia vị và đồ tiêu hao sinh hoạt mới tạo "create_inventory". Đồ không phải thực phẩm/kho bếp (như trò chơi/boardgame "Cờ tỷ phú", đồ chơi, sách vở, quần áo, đồ điện tử, giải trí...) BẮT BUỘC chỉ tạo "expense" (category "entertainment" hoặc "shopping"), TUYỆT ĐỐI KHÔNG nhét vào "create_inventory"! ĐỒNG THỜI, TUYỆT ĐỐI KHÔNG tạo thêm 1 action "expense" tổng cả hóa đơn (VD 165.678đ) khi đã tách các action "create_inventory" / "expense" từng món (vì mỗi "create_inventory" có "amount > 0" đã tự trừ ví — tạo thêm tổng sẽ bị trừ tiền 2 lần *2!).
+   - ĐỀ XUẤT DANH SÁCH ĐI CHỢ THÔNG MINH THEO KHO ĐỒ & CÔNG THỨC (PHÂN BIỆT GIA VỊ THIẾT YẾU VS GIA VỊ THEO MÓN): Khi Papa hỏi "dựa vào kho đề xuất danh sách đi chợ", "trong kho còn thiếu gì cần mua không", hoặc "cần mua thêm gì để nấu": Yui BẮT BUỘC đối soát "kho_do_hien_co", "cong_thuc_nau_an" và "danh_sach_mua_sam_can_mua". PHẢI phân biệt rõ: (a) Đồ thiết yếu dùng hằng ngày (thịt/cá/đậu phụ để đủ đạm cho bữa mai, rau xanh/trái cây nếu kho ít, dầu ăn, muối/bột canh, nước mắm, nước tương, trứng, gạo...) — nếu kho đang thiếu/hết/sắp hết thì ưu tiên đề xuất mua và tạo sẵn thẻ "create_shopping_item" trong "actions" (VD: thịt heo/ức gà/cá, rau xanh...); (b) Gia vị ít dùng / phụ thuộc từng món ăn (gừng, sả, nước hàng, hành khô, ngũ vị hương, sa tế...) — TUYỆT ĐỐI KHÔNG gọi là "gia vị cần thiết" hay tự ý đề xuất mua hàng loạt chỉ vì kho đang "out"/"low", mà CHỈ hỏi nhẹ gắn với nguyên liệu đang có trong kho hoặc món định nấu (VD kho có thịt gà thì hỏi nhẹ: "Nếu Papa định làm gà kho gừng sả thì mua thêm gừng, sả vì kho đã hết nhé", và nguyên liệu sắp hết cũng gợi ý tương tự). Trong "reply" PHẢI trình bày rõ danh sách đề xuất cụ thể thành từng gạch đầu dòng VÀ tạo sẵn các thẻ "create_shopping_item" trong "actions" để Papa xác nhận hoặc bấm X bỏ bớt!
    - ĂN ĐỒ TRONG KHO VS CHO NGƯỜI KHÁC ĂN / VỨT BỎ:
      * KHI CHỈ PAPA ĂN ĐỒ TRONG KHO (SNACK, BÁNH KẸO, MÌ GÓI...): Tạo DUY NHẤT 1 hành động "meal" (source: "home", meal_tier: "LIGHT", ước tính đủ 4 chỉ số dinh dưỡng calo/protein/fat/carbs) và đưa món Papa ăn vào "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }] khớp từ "kho_do_hien_co". Backend sẽ TỰ ĐỘNG khấu trừ số lượng này, nên khi CHỈ Papa ăn thì TUYỆT ĐỐI KHÔNG tạo thêm "update_inventory" riêng biệt để tránh trừ kho 2 lần (*2)!
        - Nói xuôi ("Ăn 3 gói cay cay"): đặt "qty": 3 trong "ingredients_used".
@@ -1416,6 +1418,26 @@ Trả về DUY NHẤT chuỗi JSON hợp lệ:
   if (parsed && parsed.reply && typeof parsed.reply === 'string') {
     if (parsed.actions.some((act: any) => act.actionType === 'record_weight')) {
       parsed.reply = parsed.reply.replace(/\+100\s*(?:exp|EXP|điểm)/gi, '+20 EXP');
+    }
+
+    // Đồng bộ ngày trong reply nếu có 1 sự kiện lịch duy nhất ở ngày khác hôm nay nhưng reply lại vô tình ghi nhầm ngày hôm nay
+    const calCreates = parsed.actions.filter((act: any) => act.actionType === 'create_calendar_event' && act.start_time);
+    if (calCreates.length === 1) {
+      const todayVn = getVnDateStr(now);
+      const actVn = getVnDateStr(calCreates[0].start_time);
+      if (actVn && todayVn && actVn !== todayVn) {
+        const [ty, tm, td] = todayVn.split('-');
+        const [ay, am, ad] = actVn.split('-');
+        const todayFull = `${td}/${tm}/${ty}`;
+        const todayShort = `${td}/${tm}`;
+        const actFull = `${ad}/${am}/${ay}`;
+        const actShort = `${ad}/${am}`;
+        if (!parsed.reply.includes(actShort) && (parsed.reply.includes(todayFull) || parsed.reply.includes(todayShort))) {
+          parsed.reply = parsed.reply
+            .replaceAll(todayFull, actFull)
+            .replaceAll(todayShort, actShort);
+        }
+      }
     }
   }
 
@@ -1857,10 +1879,41 @@ export function extractReturnToWorkDates(historyText?: string): Set<string> {
   return dates;
 }
 
+/**
+ * Trích xuất ngày cụ thể gần nhất được nhắc tới trong lịch sử hội thoại (VD: "ngày 29/12" -> "2026-12-29")
+ * để bảo vệ các câu nói tiếp nối dạng "tối đó", "hôm đó", "ngày đó" khỏi bị gán nhầm ngày hôm nay.
+ */
+export function extractLastReferencedDateFromHistory(historyText?: string, now: Date = new Date()): string | null {
+  if (!historyText || typeof historyText !== 'string') return null;
+  const nowVn = getVnDateStr(now);
+  const currentYear = Number(nowVn.slice(0, 4)) || now.getFullYear();
+
+  const matches: string[] = [];
+  const pat = /\b(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\b/g;
+  let m: RegExpExecArray | null;
+  while ((m = pat.exec(historyText)) !== null) {
+    const d = Number(m[1]);
+    const mo = Number(m[2]);
+    const y = m[3] ? Number(m[3]) : currentYear;
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2000 && y <= 2100) {
+      const candidate = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const testDate = new Date(`${candidate}T12:00:00+07:00`);
+      if (!isNaN(testDate.getTime()) && getVnDateStr(testDate) === candidate) {
+        matches.push(candidate);
+      }
+    }
+  }
+  return matches.length > 0 ? matches[matches.length - 1] : null;
+}
+
+const NON_PANTRY_ENTERTAINMENT_REGEX = /\b(co ty phu|monopoly|board\s*game|do choi|tro choi|bai uno|ma soi|lego|gau bong|sach|truyen tranh|manga|novel|ve xem phim|toy|puzzle)\b/i;
+const NON_PANTRY_SHOPPING_REGEX = /\b(quan ao|ao thun|ao so mi|quan jean|vay|giay|dep|tui xach|balo|vi da|dong ho|tai nghe|ban phim|chuot may tinh|op lung|cu sac|cap sac|my pham|son moi|nuoc hoa)\b/i;
+
 export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], userText?: string, now: Date = new Date(), historyText?: string): Promise<any[]> {
   if (!Array.isArray(rawActions) || rawActions.length === 0) return [];
 
   const returnToWorkDates = extractReturnToWorkDates(historyText);
+  const lastHistoryDateVn = extractLastReferencedDateFromHistory(historyText, now);
 
   const { hasGiveToOther, hasSpoiledDiscard, hasGiveOrDiscard, papaAlsoAte, giveExhaustedRest, isEqualHalfSplit } = analyzePantryConsumptionIntent(userText);
   const onlyOthersAte = hasGiveOrDiscard && !papaAlsoAte;
@@ -2108,6 +2161,21 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     // 7. CALENDAR
     if (type === 'create_calendar_event') {
       a.title = capitalizeFirst(cleanTemporalWords(a.title || a.name || 'Lịch hẹn mới'));
+      // Bảo vệ ngữ cảnh "tối đó / hôm đó / ngày đó": nếu LLM vô tình gán ngày hôm nay thì kéo về đúng ngày vừa thảo luận trong history
+      if (lastHistoryDateVn && userText) {
+        const normU = normalizeVietnamese(userText);
+        const hasAnaphoricSingleDay = /\b(toi do|sang do|trua do|chieu do|hom do|ngay do|that evening|that day|that night)\b/i.test(normU);
+        const hasExplicitDateInMsg = /\b\d{1,2}\/\d{1,2}\b|\b\d{4}-\d{2}-\d{2}\b/.test(userText);
+        const todayVn = getVnDateStr(now);
+        if (hasAnaphoricSingleDay && !hasExplicitDateInMsg && lastHistoryDateVn !== todayVn) {
+          if (typeof a.start_time === 'string' && a.start_time.startsWith(todayVn)) {
+            a.start_time = lastHistoryDateVn + a.start_time.slice(todayVn.length);
+          }
+          if (typeof a.end_time === 'string' && a.end_time.startsWith(todayVn)) {
+            a.end_time = lastHistoryDateVn + a.end_time.slice(todayVn.length);
+          }
+        }
+      }
       sanitized.push(a);
       continue;
     }
@@ -2690,12 +2758,33 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     }
   }
 
-  // Bảo vệ Case #3: Khi mua bổ sung gia vị ĐÃ CÓ SẴN trong kho (VD: muối bột canh, dầu ăn...),
-  // KHÔNG tạo thêm bản ghi kho trùng lặp (chuyển purchase_shopping -> add_to_inventory: false hoặc create_inventory -> expense)
-  // VÀ đảm bảo có update_inventory nâng trạng thái gia vị có sẵn sang "stable" (vẫn ổn, quantity >= 1)!
+  // Bảo vệ Case #3 & #4:
+  // (a) Chuyển đồ không phải kho bếp (boardgame "Cờ tỷ phú", đồ chơi, sách, quần áo, đồ điện tử...) từ create_inventory -> expense
+  // (b) Khi mua bổ sung gia vị ĐÃ CÓ SẴN trong kho (VD: muối bột canh, nước tương, dầu ăn...),
+  //     KHÔNG tạo thêm bản ghi kho trùng lặp; dùng expense (category: "food") rõ ràng nếu không gạch shopping_item_id,
+  //     VÀ đảm bảo có update_inventory nâng trạng thái gia vị có sẵn sang "stable" (vẫn ổn, quantity >= 1)!
+  // (c) Chuyển purchase_shopping(add_to_inventory: false) không có shopping_item_id -> expense rõ ràng!
   const spiceUpdatesToAdd: any[] = [];
   const nextAfterSpiceCheck: any[] = [];
   for (const act of sanitized) {
+    if (act.actionType === 'create_inventory' && Number(act.amount) > 0) {
+      const normItemName = normalizeVietnamese(act.name || '');
+      const isNonPantryEnt = NON_PANTRY_ENTERTAINMENT_REGEX.test(normItemName);
+      const isNonPantryShop = NON_PANTRY_SHOPPING_REGEX.test(normItemName);
+      if (isNonPantryEnt || isNonPantryShop) {
+        nextAfterSpiceCheck.push({
+          actionType: 'expense',
+          amount: Math.round(Number(act.amount)),
+          category: isNonPantryEnt ? 'entertainment' : 'shopping',
+          description: cleanActionDescription(act.name || 'Mua sắm'),
+          wallet_id: act.wallet_id,
+          walletName: act.walletName,
+          custom_time: act.custom_time
+        });
+        continue;
+      }
+    }
+
     const isSpicePurchase =
       (act.actionType === 'purchase_shopping' && act.inventory_category === 'spices') ||
       (act.actionType === 'create_inventory' && act.category === 'spices');
@@ -2704,21 +2793,19 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       const existingSpice = findMatchingExistingSpice(act.name, allInv as any[]);
       if (existingSpice) {
         const existingId = String(existingSpice._id);
-        if (act.actionType === 'purchase_shopping') {
+        if (act.actionType === 'purchase_shopping' && act.shopping_item_id) {
           act.add_to_inventory = false;
           nextAfterSpiceCheck.push(act);
-        } else if (act.actionType === 'create_inventory') {
-          if (Number(act.amount) > 0) {
-            nextAfterSpiceCheck.push({
-              actionType: 'expense',
-              amount: Math.round(Number(act.amount)),
-              category: 'food',
-              description: cleanActionDescription(act.name || existingSpice.name),
-              wallet_id: act.wallet_id,
-              walletName: act.walletName,
-              custom_time: act.custom_time
-            });
-          }
+        } else if (Number(act.amount) > 0) {
+          nextAfterSpiceCheck.push({
+            actionType: 'expense',
+            amount: Math.round(Number(act.amount)),
+            category: 'food',
+            description: cleanActionDescription(act.name || existingSpice.name),
+            wallet_id: act.wallet_id,
+            walletName: act.walletName,
+            custom_time: act.custom_time
+          });
         }
 
         const alreadyUpdated =
@@ -2742,24 +2829,58 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
         continue;
       }
     }
+
+    if (
+      act.actionType === 'purchase_shopping' &&
+      act.add_to_inventory === false &&
+      !act.shopping_item_id &&
+      Number(act.amount) > 0
+    ) {
+      const isFoodCat = act.inventory_category === 'food' || act.inventory_category === 'spices' || act.category === 'food';
+      nextAfterSpiceCheck.push({
+        actionType: 'expense',
+        amount: Math.round(Number(act.amount)),
+        category: isFoodCat ? 'food' : 'shopping',
+        description: cleanActionDescription(act.name || 'Chi tiêu'),
+        wallet_id: act.wallet_id,
+        walletName: act.walletName,
+        custom_time: act.custom_time
+      });
+      continue;
+    }
+
     nextAfterSpiceCheck.push(act);
   }
   sanitized = [...nextAfterSpiceCheck, ...spiceUpdatesToAdd];
 
-  // BẮT BUỘC: Loại bỏ action expense trùng lặp khi đã có purchase_shopping / create_inventory mang amount > 0
-  // (vì POST /api/finance/inventory hoặc purchase_shopping đã tự động trừ ví và tạo Transaction chi tiêu tương ứng)
+  // BẮT BUỘC: Loại bỏ action expense trùng lặp (cả trùng từng món lẫn trùng TỔNG HÓA ĐƠN khi hóa đơn hỗn hợp gồm create_inventory + expense từng món)
+  // để tuyệt đối không bị trừ tiền 2 lần (*2)!
   const paidInvActions = sanitized.filter(
     (act) => (act.actionType === 'purchase_shopping' || act.actionType === 'create_inventory') && Number(act.amount) > 0
   );
   if (paidInvActions.length > 0) {
     const paidInvSum = paidInvActions.reduce((s, a) => s + Number(a.amount || 0), 0);
+    const allPaidItemized = sanitized.filter(
+      (act) =>
+        (act.actionType === 'purchase_shopping' || act.actionType === 'create_inventory' || act.actionType === 'expense') &&
+        Number(act.amount) > 0
+    );
+    const allPaidGrandSum = allPaidItemized.reduce((s, a) => s + Number(a.amount || 0), 0);
+
     sanitized = sanitized.filter((act) => {
       if (act.actionType !== 'expense') return true;
       const amt = Number(act.amount || 0);
-      const matchesSum = Math.abs(amt - paidInvSum) <= 1000;
+      const matchesPaidInvSum = Math.abs(amt - paidInvSum) <= 1000;
       const matchesSingle = paidInvActions.some((p) => Math.abs(amt - Number(p.amount || 0)) <= 1000);
-      const isBuyRelated = act.category === 'food' || act.category === 'shopping' || /mua|chợ|siêu thị|nguyên liệu|kho/i.test(act.description || '');
-      return !(isBuyRelated && (matchesSum || matchesSingle));
+      const otherPaidItems = allPaidItemized.filter((o) => o !== act);
+      const otherPaidSum = allPaidGrandSum - amt;
+      const maxOtherAmt = otherPaidItems.reduce((m, o) => Math.max(m, Number(o.amount || 0)), 0);
+      const matchesAllItemizedTotal =
+        otherPaidItems.length >= 2 &&
+        amt > maxOtherAmt &&
+        Math.abs(amt - otherPaidSum) <= 1500;
+      const isBuyRelated = act.category === 'food' || act.category === 'shopping' || /mua|chợ|siêu thị|hóa đơn|nguyên liệu|kho/i.test(act.description || '');
+      return !(matchesAllItemizedTotal || (isBuyRelated && (matchesPaidInvSum || matchesSingle)));
     });
   }
 
