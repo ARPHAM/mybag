@@ -16,4 +16,6 @@ const HealthAnalysisSchema = new mongoose.Schema<IHealthAnalysis>({
   end_date: { type: Date, required: true }
 });
 
+HealthAnalysisSchema.index({ user_id: 1, analyzed_at: -1 });
+
 export default mongoose.models.HealthAnalysis || mongoose.model<IHealthAnalysis>('HealthAnalysis', HealthAnalysisSchema);

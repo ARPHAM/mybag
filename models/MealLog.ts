@@ -77,7 +77,7 @@ const MealLogSchema = new mongoose.Schema<IMealLog>({
 
 MealLogSchema.index({ user_id: 1, consumed_at: -1 });
 
-if (mongoose.models.MealLog) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.MealLog) {
   delete mongoose.models.MealLog;
 }
-export default mongoose.model<IMealLog>('MealLog', MealLogSchema);
+export default mongoose.models.MealLog || mongoose.model<IMealLog>('MealLog', MealLogSchema);

@@ -18,7 +18,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
     const { action, actionAmount, wallet_id, personName, dueDate, date, budget_category, category } = body;
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -34,18 +42,44 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         return NextResponse.json({ error: 'Loại thao tác nợ không hợp lệ' }, { status: 400 });
       }
       const cleanActionAmount = Math.round(Number(actionAmount));
-      if (!cleanActionAmount || cleanActionAmount <= 0 || !wallet_id) {
+      if (!cleanActionAmount || cleanActionAmount <= 0 || !wallet_id || !mongoose.Types.ObjectId.isValid(String(wallet_id))) {
         return NextResponse.json({ error: 'Thông tin giao dịch không hợp lệ' }, { status: 400 });
       }
 
-      if (action === 'pay_back' && cleanActionAmount > debt.remainingAmount) {
-        return NextResponse.json({ error: 'Số tiền trả không thể lớn hơn số nợ còn lại' }, { status: 400 });
+      const actionDate = date ? new Date(date) : getRequestNow(req);
+      if (isNaN(actionDate.getTime())) {
+        return NextResponse.json({ error: 'Ngày giao dịch không hợp lệ' }, { status: 400 });
       }
+
+      // Khấu trừ nguyên tử remainingAmount TRƯỚC khi động vào ví để chống double pay_back khi gọi song song
+      let payBackReserved = false;
+      let reservedRemainingAfter = debt.remainingAmount;
+      if (action === 'pay_back') {
+        const reservedDebt = await Debt.findOneAndUpdate(
+          { _id: id, user_id: decoded.userId, remainingAmount: { $gte: cleanActionAmount } },
+          { $inc: { remainingAmount: -cleanActionAmount } },
+          { returnDocument: 'after' }
+        );
+        if (!reservedDebt) {
+          return NextResponse.json({ error: 'Số tiền trả không thể lớn hơn số nợ còn lại' }, { status: 400 });
+        }
+        payBackReserved = true;
+        reservedRemainingAfter = Math.max(0, reservedDebt.remainingAmount);
+      }
+
+      const releasePayBackReservation = async () => {
+        if (payBackReserved) {
+          payBackReserved = false;
+          await Debt.findOneAndUpdate(
+            { _id: id, user_id: decoded.userId },
+            { $inc: { remainingAmount: cleanActionAmount } }
+          );
+        }
+      };
 
       let wallet;
       let transactionType: 'income' | 'expense';
       let description = '';
-      const actionDate = date ? new Date(date) : getRequestNow(req);
 
       if (action === 'pay_back') {
         if (debt.type === 'lent') {
@@ -55,7 +89,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
             { $inc: { balance: cleanActionAmount } },
             { returnDocument: 'after' }
           );
-          if (!wallet) return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
+          if (!wallet) {
+            await releasePayBackReservation();
+            return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
+          }
           transactionType = 'income';
           description = `${debt.personName} trả tiền nợ`;
         } else {
@@ -65,7 +102,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
             { $inc: { balance: -cleanActionAmount } },
             { returnDocument: 'after' }
           );
-          if (!wallet) return NextResponse.json({ error: 'Số dư ví không đủ để thanh toán nợ' }, { status: 400 });
+          if (!wallet) {
+            await releasePayBackReservation();
+            return NextResponse.json({ error: 'Số dư ví không đủ để thanh toán nợ' }, { status: 400 });
+          }
           transactionType = 'expense';
           description = `Trả tiền nợ cho ${debt.personName}`;
         }
@@ -112,32 +152,51 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         });
         txId = tx._id;
 
-        if (action === 'pay_back') {
-          debt.remainingAmount -= cleanActionAmount;
-          if (debt.remainingAmount <= 0) {
-            debt.remainingAmount = 0;
-            debt.status = 'paid';
-            debt.completedDate = actionDate;
-          } else {
-            debt.status = 'partial';
-          }
-        } else {
-          debt.totalAmount += cleanActionAmount;
-          debt.remainingAmount += cleanActionAmount;
-          debt.status = debt.remainingAmount < debt.totalAmount ? 'partial' : 'unpaid';
-        }
-
-        debt.history.push({
+        const historyEntry = {
           date: actionDate,
           amount: cleanActionAmount,
           type: action,
           walletName: wallet.name
-        } as any);
+        };
 
-        await debt.save();
-        return NextResponse.json(debt);
+        let updatedDebt;
+        if (action === 'pay_back') {
+          const nextStatus = reservedRemainingAfter <= 0 ? 'paid' : 'partial';
+          const setFields: Record<string, any> = {
+            remainingAmount: reservedRemainingAfter,
+            status: nextStatus,
+          };
+          if (reservedRemainingAfter <= 0) {
+            setFields.completedDate = actionDate;
+          }
+          updatedDebt = await Debt.findOneAndUpdate(
+            { _id: id, user_id: decoded.userId },
+            { $set: setFields, $push: { history: historyEntry } },
+            { returnDocument: 'after' }
+          );
+        } else {
+          const incrementedDebt = await Debt.findOneAndUpdate(
+            { _id: id, user_id: decoded.userId },
+            {
+              $inc: { totalAmount: cleanActionAmount, remainingAmount: cleanActionAmount },
+              $push: { history: historyEntry }
+            },
+            { returnDocument: 'after' }
+          );
+          if (incrementedDebt) {
+            const nextStatus = incrementedDebt.remainingAmount < incrementedDebt.totalAmount ? 'partial' : 'unpaid';
+            if (incrementedDebt.status !== nextStatus) {
+              incrementedDebt.status = nextStatus;
+              await incrementedDebt.save();
+            }
+          }
+          updatedDebt = incrementedDebt;
+        }
+
+        return NextResponse.json(updatedDebt);
       } catch (err: any) {
-        // Rollback ví và transaction nếu lưu thất bại
+        // Rollback ví, giữ chỗ nợ và transaction nếu lưu thất bại
+        await releasePayBackReservation();
         if (action === 'pay_back') {
           if (debt.type === 'lent') {
             await Wallet.findOneAndUpdate({ _id: wallet_id, user_id: decoded.userId }, { $inc: { balance: -cleanActionAmount } });
@@ -161,13 +220,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     // Handle Normal Update (Edit details)
     else {
       if (personName) debt.personName = personName;
-      if (dueDate) debt.dueDate = new Date(dueDate);
+      if (dueDate) {
+        const parsedDue = new Date(dueDate);
+        if (isNaN(parsedDue.getTime())) {
+          return NextResponse.json({ error: 'Ngày đáo hạn không hợp lệ' }, { status: 400 });
+        }
+        debt.dueDate = parsedDue;
+      }
       await debt.save();
       return NextResponse.json(debt);
     }
 
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance debt [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
 
@@ -195,6 +261,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
 
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance debt [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

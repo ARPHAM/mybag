@@ -23,9 +23,9 @@ export async function GET(req: Request) {
 
     const url = new URL(req.url);
     const month = url.searchParams.get('month') || getVnDateStr(getRequestNow(req)).slice(0, 7);
-
-    // Fetch budgets for this month
-    const budgets = await Budget.find({ user_id: decoded.userId, month }).lean();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return NextResponse.json({ error: 'Định dạng tháng không hợp lệ (YYYY-MM)' }, { status: 400 });
+    }
 
     // Calculate spent for each category in this month (Vietnam timezone UTC+7)
     const [mYear, mNum] = month.split('-').map(Number);
@@ -34,20 +34,24 @@ export async function GET(req: Request) {
     const startDate = new Date(`${month}-01T00:00:00+07:00`);
     const endDate = new Date(`${nextYear}-${String(nextMonth).padStart(2, '0')}-01T00:00:00+07:00`);
 
-    const spendings = await Transaction.aggregate([
-      {
-        $match: {
-          user_id: new mongoose.Types.ObjectId(decoded.userId),
-          type: 'expense',
-          date: { $gte: startDate, $lt: endDate }
+    // Fetch budgets & spendings in parallel
+    const [budgets, spendings] = await Promise.all([
+      Budget.find({ user_id: decoded.userId, month }).lean(),
+      Transaction.aggregate([
+        {
+          $match: {
+            user_id: new mongoose.Types.ObjectId(decoded.userId),
+            type: 'expense',
+            date: { $gte: startDate, $lt: endDate }
+          }
+        },
+        {
+          $group: {
+            _id: { $ifNull: ['$category', 'other'] },
+            totalSpent: { $sum: '$amount' }
+          }
         }
-      },
-      {
-        $group: {
-          _id: { $ifNull: ['$category', 'other'] },
-          totalSpent: { $sum: '$amount' }
-        }
-      }
+      ])
     ]);
 
     const spentMap = spendings.reduce((acc, curr) => {
@@ -129,6 +133,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ...budget.toObject(), spent: 0 }, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

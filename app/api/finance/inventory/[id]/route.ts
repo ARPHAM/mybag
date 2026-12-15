@@ -176,12 +176,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const txCategory = (resolvedCategory === 'food' || resolvedCategory === 'spices') ? 'food' : 'shopping';
 
     if (hasFinancialChange) {
+      const needsNewPayment = !resolvedIsGift && resolvedTotalValue !== undefined && resolvedTotalValue !== null && resolvedTotalValue > 0;
+      // Validate ví mới TRƯỚC khi hoàn/xóa giao dịch cũ để không bao giờ để lại trạng thái nửa chừng
+      if (needsNewPayment && (!resolvedWalletId || !mongoose.Types.ObjectId.isValid(String(resolvedWalletId)))) {
+        return NextResponse.json({ error: 'Cần chọn ví thanh toán hợp lệ' }, { status: 400 });
+      }
+
+      let oldTxDoc: any = null;
       let oldTxAmount = 0;
 
-      // 1. Revert old transaction if existed
+      // 1. Revert old transaction if existed (lưu bản sao oldTxDoc để khôi phục nếu bước 2 lỗi)
       if (oldTransactionId) {
         const oldTx = await Transaction.findById(oldTransactionId);
         if (oldTx && oldWalletId) {
+          oldTxDoc = oldTx.toObject();
           oldTxAmount = oldTx.amount;
           await Wallet.findOneAndUpdate(
             { _id: oldWalletId, user_id: decoded.userId },
@@ -193,12 +201,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         newWalletName = undefined;
       }
 
-      // 2. Apply new transaction if it's not a gift and has cost
-      if (!resolvedIsGift && resolvedTotalValue !== undefined && resolvedTotalValue !== null && resolvedTotalValue > 0) {
-        if (!resolvedWalletId) return NextResponse.json({ error: 'Cần chọn ví thanh toán' }, { status: 400 });
+      const rollbackOldTx = async () => {
+        if (oldTxDoc && oldWalletId && oldTxAmount > 0) {
+          await Wallet.findOneAndUpdate(
+            { _id: oldWalletId, user_id: decoded.userId },
+            { $inc: { balance: -oldTxAmount } }
+          );
+          await Transaction.create(oldTxDoc);
+        }
+      };
 
+      // 2. Apply new transaction if it's not a gift and has cost
+      if (needsNewPayment) {
         const diff = resolvedTotalValue - oldTotalValue;
-        const newTxAmount = oldTxAmount > 0 ? oldTxAmount + diff : resolvedTotalValue;
+        const newTxAmount = Math.round(oldTxAmount > 0 ? oldTxAmount + diff : resolvedTotalValue);
 
         if (newTxAmount > 0) {
           const wallet = await Wallet.findOneAndUpdate(
@@ -208,12 +224,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
           );
 
           if (!wallet) {
-            if (oldTxAmount > 0 && oldWalletId) {
-              await Wallet.findOneAndUpdate(
-                { _id: oldWalletId, user_id: decoded.userId },
-                { $inc: { balance: -oldTxAmount } }
-              );
-            }
+            await rollbackOldTx();
             const exists = await Wallet.findOne({ _id: resolvedWalletId, user_id: decoded.userId });
             if (!exists) return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
             return NextResponse.json({ error: 'Số dư ví không đủ' }, { status: 400 });
@@ -221,17 +232,26 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
           newWalletName = wallet.name;
 
-          const transaction = await Transaction.create({
-            user_id: decoded.userId,
-            type: 'expense',
-            amount: newTxAmount,
-            date: purchaseDate ? new Date(`${purchaseDate.split('T')[0]}T12:00:00+07:00`) : getRequestNow(req),
-            description: `Mua dự trữ: ${resolvedName}`,
-            category: txCategory,
-            wallet_id: resolvedWalletId,
-            walletName: newWalletName
-          });
-          newTransactionId = transaction._id;
+          try {
+            const transaction = await Transaction.create({
+              user_id: decoded.userId,
+              type: 'expense',
+              amount: newTxAmount,
+              date: purchaseDate ? new Date(`${purchaseDate.split('T')[0]}T12:00:00+07:00`) : getRequestNow(req),
+              description: `Mua dự trữ: ${resolvedName}`,
+              category: txCategory,
+              wallet_id: resolvedWalletId,
+              walletName: newWalletName
+            });
+            newTransactionId = transaction._id;
+          } catch (txErr) {
+            await Wallet.findOneAndUpdate(
+              { _id: resolvedWalletId, user_id: decoded.userId },
+              { $inc: { balance: newTxAmount } }
+            );
+            await rollbackOldTx();
+            throw txErr;
+          }
         }
       }
     } else if (oldTransactionId && (name || category || purchaseDate)) {
@@ -256,7 +276,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
     item.isGift = resolvedIsGift;
     item.totalValue = resolvedTotalValue;
-    item.originalValue = resolvedTotalValue;
+    // Chỉ cập nhật originalValue khi thực sự có thay đổi tài chính hoặc chưa có originalValue (tránh ghi đè bằng giá trị còn lại khi chỉ đổi tên/đơn vị)
+    if (hasFinancialChange || !item.originalValue) {
+      item.originalValue = resolvedTotalValue;
+    }
     item.wallet_id = (!resolvedIsGift && (resolvedTotalValue || 0) > 0) ? (resolvedWalletId as any) : undefined;
     item.walletName = newWalletName;
     item.transaction_id = newTransactionId;
@@ -267,7 +290,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     await item.save();
     return NextResponse.json(item);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance inventory [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
 
@@ -285,7 +309,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const item = await Inventory.findOne({ _id: id, user_id: decoded.userId });
+    // Xóa bản ghi kho nguyên tử TRƯỚC khi hoàn tiền để chống double-refund khi gọi DELETE song song
+    const item = await Inventory.findOneAndDelete({ _id: id, user_id: decoded.userId });
 
     if (!item) return NextResponse.json({ error: 'Không tìm thấy đồ dự trữ' }, { status: 404 });
 
@@ -300,7 +325,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     let refundedAmount = 0;
     let refundedWalletId: string | undefined = undefined;
     if (!isDiscard && item.transaction_id && item.quantity > 0 && currentTotalValue > 0) {
-      const tx = await Transaction.findById(item.transaction_id);
+      const tx = await Transaction.findOne({ _id: item.transaction_id, user_id: decoded.userId });
       if (tx && item.wallet_id) {
         // Nếu số lượng còn nguyên vẹn hoặc giá trị còn lại >= số tiền giao dịch ban đầu:
         // Hoàn lại toàn bộ chi tiêu gốc và xóa bản ghi transaction
@@ -312,7 +337,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
           );
           refundedAmount = refundAmount;
           refundedWalletId = item.wallet_id.toString();
-          await Transaction.findByIdAndDelete(item.transaction_id);
+          await Transaction.findOneAndDelete({ _id: item.transaction_id, user_id: decoded.userId });
         } else {
           // Nếu đã dùng một phần: hoàn lại giá trị còn lại, đảm bảo tx.amount còn lại luôn >= 1
           const refundAmount = Math.min(currentTotalValue, Math.max(0, Math.round(tx.amount) - 1));
@@ -330,9 +355,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       }
     }
 
-    await item.deleteOne();
     return NextResponse.json({ success: true, refundedAmount, refundedWalletId });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance inventory [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

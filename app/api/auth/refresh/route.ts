@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/db';
 import User from '@/models/User';
-import { verifyToken, signAccessToken } from '@/lib/auth';
+import { verifyToken, signAccessToken, signRefreshToken } from '@/lib/auth';
+import { hashRefreshToken } from '@/lib/apiHelpers';
 import { cookies } from 'next/headers';
 import { RATE_LIMIT_PRESETS, enforceRateLimit, getClientIp } from '@/lib/rateLimit';
 
@@ -41,7 +42,15 @@ export async function POST(req: Request) {
       return response;
     }
 
-    if (!user.refresh_tokens || !user.refresh_tokens.includes(refreshToken)) {
+    const hashedIncoming = hashRefreshToken(refreshToken);
+    const storedTokens = user.refresh_tokens || [];
+    const matchedEntry = storedTokens.includes(hashedIncoming)
+      ? hashedIncoming
+      : storedTokens.includes(refreshToken)
+        ? refreshToken
+        : null;
+
+    if (!matchedEntry) {
       console.log('Refresh Token Failed: Token mismatch in DB');
       const response = NextResponse.json({ error: 'Refresh token không khớp' }, { status: 401 });
       response.cookies.delete('auth_token');
@@ -49,8 +58,16 @@ export async function POST(req: Request) {
       return response;
     }
 
-    // Sinh Access Token mới
-    const accessToken = await signAccessToken({ userId: user._id.toString(), username: user.username });
+    // Rotate refresh token + mint new access token
+    const [accessToken, newRefreshToken] = await Promise.all([
+      signAccessToken({ userId: user._id.toString(), username: user.username }),
+      signRefreshToken({ userId: user._id.toString() }),
+    ]);
+
+    const nextTokens = storedTokens.filter((t: string) => t !== matchedEntry);
+    nextTokens.push(hashRefreshToken(newRefreshToken));
+    user.refresh_tokens = nextTokens.slice(-5);
+    await user.save();
 
     const response = NextResponse.json({ message: 'Làm mới token thành công' }, { status: 200 });
 
@@ -58,9 +75,20 @@ export async function POST(req: Request) {
       name: 'auth_token',
       value: accessToken,
       httpOnly: true,
+      sameSite: 'lax',
       path: '/',
       secure: process.env.NODE_ENV === 'production',
       maxAge: 60 * 15, // 15 phút
+    });
+
+    response.cookies.set({
+      name: 'refresh_token',
+      value: newRefreshToken,
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 60 * 60 * 24 * 30, // 30 ngày
     });
 
     return response;

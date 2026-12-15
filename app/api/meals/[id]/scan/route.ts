@@ -5,7 +5,7 @@ import dbConnect from '@/lib/db';
 import MealLog from '@/models/MealLog';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
-import { deleteS3Object } from '@/lib/s3';
+import { extractOwnedS3Key, fetchOwnedS3ImageAsDataUri, deleteS3Object } from '@/lib/s3';
 import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -42,26 +42,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: 'No image attached to this meal' }, { status: 400 });
     }
 
-    // SSRF Protection: Đảm bảo URL ảnh thuộc S3 bucket của hệ thống hoặc data URI an toàn
-    const isS3Url = meal.image_url.includes('.amazonaws.com/') || (process.env.AWS_S3_BUCKET_NAME && meal.image_url.includes(process.env.AWS_S3_BUCKET_NAME));
-    const isDataUri = meal.image_url.startsWith('data:image/');
-    if (!isS3Url && !isDataUri) {
-      return NextResponse.json({ error: 'URL hình ảnh không hợp lệ hoặc không an toàn' }, { status: 400 });
+    // SSRF & Ownership Protection: chỉ chấp nhận data:image/ hoặc ảnh S3 trong temp/ thuộc user hiện tại
+    let imageDataUri: string;
+    if (meal.image_url.startsWith('data:image/')) {
+      imageDataUri = meal.image_url;
+    } else {
+      const fetched = await fetchOwnedS3ImageAsDataUri(meal.image_url, decoded.userId, ['temp/']);
+      if (!fetched) {
+        meal.ai_status = 'failed';
+        await meal.save();
+        return NextResponse.json({ error: 'URL hình ảnh không hợp lệ hoặc không thể tải từ S3' }, { status: 400 });
+      }
+      imageDataUri = fetched;
     }
-
-    // 1. Fetch the image from S3 URL to get its base64 buffer for Gemini
-    const imageRes = await fetch(meal.image_url);
-    if (!imageRes.ok) {
-      meal.ai_status = 'failed';
-      await meal.save();
-      return NextResponse.json({ error: 'Could not fetch image from S3' }, { status: 400 });
-    }
-    
-    const arrayBuffer = await imageRes.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    const base64Data = buffer.toString('base64');
-    const mimeType = imageRes.headers.get('content-type') || 'image/jpeg';
-    const imageDataUri = `data:${mimeType};base64,${base64Data}`;
 
     // 2. Call Gemini API via shared helper
     const prompt = `Bạn là một chuyên gia dinh dưỡng. Dưới đây là hình ảnh một bữa ăn có tên là "${meal.food_name}".
@@ -87,13 +80,15 @@ Chỉ trả về JSON, không thêm bất kỳ văn bản nào khác. Ước lư
       return NextResponse.json({ error: 'AI không thể phân tích hoặc lỗi định dạng JSON' }, { status: 500 });
     }
 
-    // 3. Delete the image from S3
-    if (meal.image_url && meal.image_url.includes('.amazonaws.com/')) {
-      try {
-        const oldKey = meal.image_url.split('.amazonaws.com/')[1];
-        await deleteS3Object(oldKey);
-      } catch (err) {
-        console.error("Lỗi khi xóa ảnh trên S3:", err);
+    // 3. Delete the image from S3 ONLY if it is strictly owned by this user in temp/
+    if (meal.image_url) {
+      const ownedOldKey = extractOwnedS3Key(meal.image_url, decoded.userId, ['temp/']);
+      if (ownedOldKey) {
+        try {
+          await deleteS3Object(ownedOldKey);
+        } catch (err) {
+          console.error("Lỗi khi xóa ảnh trên S3:", err);
+        }
       }
     }
 

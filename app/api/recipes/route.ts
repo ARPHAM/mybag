@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const recipes = await Recipe.find({ user_id: decoded.userId }).sort({ created_at: -1 });
+    const recipes = await Recipe.find({ user_id: decoded.userId }).sort({ created_at: -1 }).limit(300).lean();
     return NextResponse.json(recipes, {
       headers: {
         'Cache-Control': 'private, max-age=300, stale-while-revalidate=600', // Cache 5 phút

@@ -63,16 +63,16 @@ export function convertQtyToInventoryUnit(
     }
   }
 
-  // 2. Bảo vệ chống lỗi AI tự chia 1000 (đổi gam -> kg ngầm, vd: ăn 150g ức gà nhưng truyền qty = 0.15 vào kho đơn vị 'g')
-  // Trong thực tế nấu ăn, không ai lấy < 1 gam (0.15g) thịt/cá/rau khi kho đang lưu đơn vị gam (vd 450g).
-  if (toUnit === 'g' && qty > 0 && qty < 1) {
+  // 2. Bảo vệ chống lỗi AI tự chia 1000 (đổi gam -> kg ngầm, vd: ăn 150g ức gà nhưng truyền qty = 0.15 mà KHÔNG ghi rõ đơn vị 'g')
+  // Nếu đầu vào đã ghi tường minh đơn vị 'g'/'ml' (vd 0.5 g) thì tôn trọng tuyệt đối, không nhân 1000!
+  if (toUnit === 'g' && !fromUnit && qty > 0 && qty < 1) {
     const refStock = Number(referenceStockQty) || 0;
     if (refStock >= 5 || refStock === 0) {
       return Number((qty * 1000).toFixed(4));
     }
   }
 
-  if (toUnit === 'ml' && qty > 0 && qty < 1) {
+  if (toUnit === 'ml' && !fromUnit && qty > 0 && qty < 1) {
     const refStock = Number(referenceStockQty) || 0;
     if (refStock >= 5 || refStock === 0) {
       return Number((qty * 1000).toFixed(4));

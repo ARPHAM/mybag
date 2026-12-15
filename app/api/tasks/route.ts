@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
     // Tối ưu read-path: chỉ ghi DB (updateMany) khi thực sự có task mới quá hạn
     const now = getRequestNow(req);
-    const tasks = await Task.find({ user_id: decoded.userId }).sort({ createdAt: -1 });
+    const tasks = await Task.find({ user_id: decoded.userId }).sort({ createdAt: -1 }).limit(500).lean();
     const newlyOverdueIds: any[] = [];
     for (const task of tasks) {
       if ((task.status === 'PENDING' || task.status === 'IN_PROGRESS') && task.due_date && new Date(task.due_date) < now) {
@@ -116,8 +116,16 @@ export async function PATCH(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const body = await req.json().catch(() => ({}));
-    if (body.action !== 'reschedule_overdue') {
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `tasks-patch:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || body.action !== 'reschedule_overdue') {
       return NextResponse.json({ error: 'Thao tác hàng loạt không hợp lệ' }, { status: 400 });
     }
     const daysOffset = Math.max(1, Math.min(30, Math.round(Number(body.daysOffset) || 2)));

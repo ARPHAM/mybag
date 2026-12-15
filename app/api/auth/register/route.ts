@@ -4,6 +4,7 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import Wallet from '@/models/Wallet';
 import { signAccessToken, signRefreshToken } from '@/lib/auth';
+import { hashRefreshToken } from '@/lib/apiHelpers';
 import { RATE_LIMIT_PRESETS, enforceRateLimit, getClientIp } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
     const accessToken = await signAccessToken({ userId: newUser._id.toString(), username: newUser.username });
     const refreshToken = await signRefreshToken({ userId: newUser._id.toString() });
 
-    newUser.refresh_tokens = [refreshToken];
+    newUser.refresh_tokens = [hashRefreshToken(refreshToken)];
     await newUser.save();
 
     const response = NextResponse.json({ message: 'Tạo nhân vật thành công', user: { username: newUser.username } }, { status: 201 });
@@ -82,6 +83,7 @@ export async function POST(req: Request) {
       name: 'auth_token',
       value: accessToken,
       httpOnly: true,
+      sameSite: 'lax',
       path: '/',
       secure: process.env.NODE_ENV === 'production',
       maxAge: 60 * 15, // 15 minutes
@@ -91,6 +93,7 @@ export async function POST(req: Request) {
       name: 'refresh_token',
       value: refreshToken,
       httpOnly: true,
+      sameSite: 'lax',
       path: '/',
       secure: process.env.NODE_ENV === 'production',
       maxAge: 60 * 60 * 24 * 30, // 30 days

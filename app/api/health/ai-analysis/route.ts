@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const latest = await HealthAnalysis.findOne({ user_id: decoded.userId }).sort({ analyzed_at: -1 });
+    const latest = await HealthAnalysis.findOne({ user_id: decoded.userId }).sort({ analyzed_at: -1 }).lean();
     return NextResponse.json(latest || null, {
       status: 200,
       headers: {
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     const now = getRequestNow(req);
 
     // Kiểm tra cooldown chỉ dựa trên lượt phân tích THÀNH CÔNG đã lưu trước đó (tránh chặn khi AI gặp sự cố/quá tải)
-    const latestAnalysis = await HealthAnalysis.findOne({ user_id: decoded.userId }).sort({ analyzed_at: -1 });
+    const latestAnalysis = await HealthAnalysis.findOne({ user_id: decoded.userId }).select('analyzed_at').sort({ analyzed_at: -1 }).lean();
     if (latestAnalysis && latestAnalysis.analyzed_at) {
       const elapsedMs = now.getTime() - new Date(latestAnalysis.analyzed_at).getTime();
       const COOLDOWN_MS = 10 * 60 * 1000; // 10 phút cooldown
@@ -80,10 +80,18 @@ export async function POST(req: Request) {
     const end_date = now;
     const start_date = new Date(todayStartVn.getTime() - 6 * 24 * 60 * 60 * 1000);
 
-    const meals = await MealLog.find({
-      user_id: decoded.userId,
-      consumed_at: { $gte: start_date, $lte: end_date }
-    }).sort({ consumed_at: 1 });
+    const todayEndVn = new Date(`${todayVnStr}T23:59:59.999+07:00`);
+    const [meals, user, recentWeights] = await Promise.all([
+      MealLog.find({
+        user_id: decoded.userId,
+        consumed_at: { $gte: start_date, $lte: end_date }
+      }).sort({ consumed_at: 1 }).lean(),
+      User.findById(decoded.userId).select('height').lean(),
+      WeightLog.find({ user_id: decoded.userId, date: { $lte: todayEndVn } })
+        .sort({ date: -1 })
+        .limit(2)
+        .lean()
+    ]);
 
     if (meals.length === 0) {
       return NextResponse.json({ error: 'Không có dữ liệu ăn uống trong 7 ngày qua để phân tích' }, { status: 400 });
@@ -97,8 +105,15 @@ export async function POST(req: Request) {
     const activeDays = new Set<string>();
 
     meals.forEach(meal => {
+      const mealCalo = Number(meal.calo) || 0;
+      const mealProtein = Number(meal.protein) || 0;
+      const mealFat = Number(meal.fat) || 0;
+      const mealCarbs = Number(meal.carbs) || 0;
+      const mealSugar = Number(meal.sugar) || 0;
       const mealVnDate = vnDateFormatter.format(new Date(meal.consumed_at));
-      activeDays.add(mealVnDate);
+      if (mealCalo > 0 || meal.ai_status === 'completed') {
+        activeDays.add(mealVnDate);
+      }
       const date = mealVnDate.split('-').reverse().join('/');
       historyText += `- ${date}: ${meal.food_name} (${meal.source === 'home' ? 'Nấu tại nhà' : 'Ăn ngoài'}). `;
       if (meal.ingredients_text) {
@@ -107,18 +122,14 @@ export async function POST(req: Request) {
       if (meal.ai_description) {
         historyText += `Mô tả từ AI: ${meal.ai_description}. `;
       }
-      historyText += `Macro: ${meal.calo} Kcal, ${meal.protein}g đạm, ${meal.fat}g béo, ${meal.carbs}g tinh bột, ${meal.sugar}g đường.\n`;
-      totalCalo += meal.calo || 0;
+      historyText += `Macro: ${mealCalo} Kcal, ${mealProtein}g đạm, ${mealFat}g béo, ${mealCarbs}g tinh bột, ${mealSugar}g đường.\n`;
+      totalCalo += mealCalo;
     });
 
     const loggedDaysCount = Math.max(1, activeDays.size);
     const avgCalo = Math.round(totalCalo / loggedDaysCount);
 
-    // Get User, BMI and Weight Trend info
-    const user = await User.findById(decoded.userId);
-    const recentWeights = await WeightLog.find({ user_id: decoded.userId, date: { $lte: end_date } })
-      .sort({ date: -1 })
-      .limit(2);
+    // Body stats from parallel fetch above
     const latestWeight = recentWeights[0] || null;
     const prevWeight = recentWeights[1] || null;
     let bodyStatsStr = "Thông tin thể trạng: Chưa rõ (Khuyên người dùng cập nhật trên ứng dụng).";

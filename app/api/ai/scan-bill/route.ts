@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
+import { fetchOwnedS3ImageAsDataUri } from '@/lib/s3';
 import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
@@ -38,16 +39,19 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing image_data' }, { status: 400 });
     }
 
-    const isSafeDataUri = image_data.startsWith('data:image/');
-    const isOwnS3Url =
-      image_data.startsWith('https://') &&
-      (image_data.includes('.amazonaws.com/') && (!process.env.AWS_S3_BUCKET_NAME || image_data.includes(process.env.AWS_S3_BUCKET_NAME)));
-    if (!isSafeDataUri && !isOwnS3Url) {
-      return NextResponse.json({ error: 'Định dạng hình ảnh không hợp lệ' }, { status: 400 });
-    }
-
     if (image_data.length > 8 * 1024 * 1024) {
       return NextResponse.json({ error: 'Ảnh hóa đơn quá lớn (>6MB), vui lòng nén ảnh trước khi tải lên' }, { status: 400 });
+    }
+
+    let resolvedImageData: string;
+    if (image_data.startsWith('data:image/')) {
+      resolvedImageData = image_data;
+    } else {
+      const fetched = await fetchOwnedS3ImageAsDataUri(image_data, decoded.userId, ['temp/']);
+      if (!fetched) {
+        return NextResponse.json({ error: 'Định dạng hình ảnh không hợp lệ' }, { status: 400 });
+      }
+      resolvedImageData = fetched;
     }
 
     const prompt = `Bạn là một trợ lý tài chính và quản lý kho thông minh.
@@ -78,7 +82,7 @@ Trả về DUY NHẤT một mảng JSON các object theo đúng cấu trúc sau 
 
     let result;
     try {
-      const text = await generateContentWithFallback(prompt, image_data, true);
+      const text = await generateContentWithFallback(prompt, resolvedImageData, true);
       result = JSON.parse(text);
     } catch (aiError) {
       console.error("AI Generation Error:", aiError);

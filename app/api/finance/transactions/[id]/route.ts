@@ -24,7 +24,8 @@ export async function DELETE(
     if (!mongoose.Types.ObjectId.isValid(params.id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const transaction = await Transaction.findOne({ _id: params.id, user_id: decoded.userId });
+    // Atomic claim-and-delete trước để chống race condition bấm đúp hoàn tiền 2 lần (khôi phục nếu ví không đủ số dư để hoàn)
+    const transaction = await Transaction.findOneAndDelete({ _id: params.id, user_id: decoded.userId });
     if (!transaction) return NextResponse.json({ error: 'Giao dịch không tồn tại' }, { status: 404 });
 
     const { type, amount, wallet_id, to_wallet_id } = transaction;
@@ -34,7 +35,10 @@ export async function DELETE(
         { _id: wallet_id, user_id: decoded.userId, balance: { $gte: amount } },
         { $inc: { balance: -amount } }
       );
-      if (!wallet) return NextResponse.json({ error: 'Không thể hủy do ví không đủ số dư để hoàn trả' }, { status: 400 });
+      if (!wallet) {
+        await Transaction.create(transaction.toObject());
+        return NextResponse.json({ error: 'Không thể hủy do ví không đủ số dư để hoàn trả' }, { status: 400 });
+      }
     } 
     else if (type === 'expense') {
       await Wallet.findOneAndUpdate(
@@ -47,7 +51,10 @@ export async function DELETE(
         { _id: to_wallet_id, user_id: decoded.userId, balance: { $gte: amount } },
         { $inc: { balance: -amount } }
       );
-      if (!destWallet) return NextResponse.json({ error: 'Ví nhận không đủ số dư để hoàn tiền' }, { status: 400 });
+      if (!destWallet) {
+        await Transaction.create(transaction.toObject());
+        return NextResponse.json({ error: 'Ví nhận không đủ số dư để hoàn tiền' }, { status: 400 });
+      }
 
       await Wallet.findOneAndUpdate(
         { _id: wallet_id, user_id: decoded.userId },
@@ -55,11 +62,10 @@ export async function DELETE(
       );
     }
 
-    await Transaction.deleteOne({ _id: params.id });
-
     return NextResponse.json({ success: true }, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance transaction [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
 
@@ -83,7 +89,15 @@ export async function PUT(
     const oldTx = await Transaction.findOne({ _id: params.id, user_id: decoded.userId });
     if (!oldTx) return NextResponse.json({ error: 'Giao dịch không tồn tại' }, { status: 404 });
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
     const type = body.type ?? oldTx.type;
     const rawAmount = body.amount !== undefined ? body.amount : oldTx.amount;
     const date = body.date;
@@ -93,15 +107,15 @@ export async function PUT(
     const to_wallet_id = body.to_wallet_id ?? oldTx.to_wallet_id?.toString();
 
     const cleanAmount = Math.round(Number(rawAmount));
-    if (!type || !cleanAmount || !description || cleanAmount <= 0) {
+    if (!['income', 'expense', 'transfer'].includes(type) || !cleanAmount || !description || cleanAmount <= 0) {
       return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
     }
 
-    if (type === 'transfer' && (!wallet_id || !to_wallet_id || wallet_id === to_wallet_id)) {
+    if (type === 'transfer' && (!wallet_id || !to_wallet_id || wallet_id === to_wallet_id || !mongoose.Types.ObjectId.isValid(String(wallet_id)) || !mongoose.Types.ObjectId.isValid(String(to_wallet_id)))) {
       return NextResponse.json({ error: 'Thông tin ví chuyển/nhận không hợp lệ' }, { status: 400 });
     }
-    if (type !== 'transfer' && !wallet_id) {
-      return NextResponse.json({ error: 'Cần chọn ví' }, { status: 400 });
+    if (type !== 'transfer' && (!wallet_id || !mongoose.Types.ObjectId.isValid(String(wallet_id)))) {
+      return NextResponse.json({ error: 'Cần chọn ví hợp lệ' }, { status: 400 });
     }
 
     // 1. Revert old transaction
@@ -181,6 +195,7 @@ export async function PUT(
 
     return NextResponse.json(oldTx, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Finance transaction [id] error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

@@ -9,6 +9,7 @@ import Transaction from '@/models/Transaction';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
 import { parseVnDateTime } from '@/lib/vnTime';
+import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -20,6 +21,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.generalWrite, `shopping-purchase:${decoded.userId}`);
+    if (rateLimited) return rateLimited;
+
     const { id } = await params;
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
@@ -28,6 +32,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const shoppingItem = await ShoppingItem.findOne({ _id: id, user_id: decoded.userId });
     if (!shoppingItem) {
       return NextResponse.json({ error: 'Không tìm thấy món hàng trong danh sách đi chợ' }, { status: 404 });
+    }
+    if (shoppingItem.checked) {
+      return NextResponse.json({ error: 'Món hàng này đã được đánh dấu mua trước đó rồi' }, { status: 409 });
     }
 
     const body = await req.json().catch(() => ({}));
@@ -76,10 +83,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       }
     }
 
-    // 1. Validate & atomically deduct wallet FIRST before mutating shopping/inventory (PM constraint)
+    // 1. Atomic claim ShoppingItem (chống bấm đúp / race condition trừ tiền 2 lần)
+    const claimedItem = await ShoppingItem.findOneAndUpdate(
+      { _id: id, user_id: decoded.userId, checked: false },
+      { $set: { checked: true, checkedAt: now } },
+      { returnDocument: 'after' }
+    );
+    if (!claimedItem) {
+      return NextResponse.json({ error: 'Món hàng này đã được mua hoặc đang được xử lý' }, { status: 409 });
+    }
+
+    // 2. Validate & atomically deduct wallet (hoàn trạng thái checked nếu trừ ví thất bại)
     let walletDoc: any = null;
     if (!isGift && cleanAmount > 0) {
       if (!walletId || !mongoose.Types.ObjectId.isValid(walletId)) {
+        await ShoppingItem.updateOne({ _id: id, user_id: decoded.userId }, { $set: { checked: false, checkedAt: null } });
         return NextResponse.json({ error: 'Cần chọn ví thanh toán hợp lệ' }, { status: 400 });
       }
       walletDoc = await Wallet.findOneAndUpdate(
@@ -88,13 +106,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         { returnDocument: 'after' }
       );
       if (!walletDoc) {
+        await ShoppingItem.updateOne({ _id: id, user_id: decoded.userId }, { $set: { checked: false, checkedAt: null } });
         const exists = await Wallet.findOne({ _id: walletId, user_id: decoded.userId });
         if (!exists) return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
         return NextResponse.json({ error: 'Số dư ví không đủ' }, { status: 400 });
       }
     }
 
-    // 2. Create Transaction + Inventory + mark ShoppingItem checked (with rollback on error)
+    // 3. Create Transaction + Inventory (with full rollback on error)
     let createdTx: any = null;
     let createdInv: any = null;
     try {
@@ -105,7 +124,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
           type: 'expense',
           amount: cleanAmount,
           date: parsedPurchaseDate,
-          description: `Mua & cất kho: ${shoppingItem.name}`,
+          description: `Mua & cất kho: ${claimedItem.name}`,
           category: txCategory,
           wallet_id: walletDoc._id,
           walletName: walletDoc.name
@@ -115,7 +134,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       if (addToInventory) {
         createdInv = await Inventory.create({
           user_id: decoded.userId,
-          name: shoppingItem.name,
+          name: claimedItem.name,
           category: invCategory,
           stock_status: invCategory === 'spices' ? 'stable' : undefined,
           quantity: qty,
@@ -132,21 +151,21 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         });
       }
 
-      shoppingItem.checked = true;
-      shoppingItem.checkedAt = now;
-      await shoppingItem.save();
-
       return NextResponse.json({
         message: addToInventory
-          ? `Đã mua "${shoppingItem.name}" và cất vào kho thành công!`
-          : `Đã đánh dấu mua "${shoppingItem.name}" thành công!`,
-        shoppingItem,
+          ? `Đã mua "${claimedItem.name}" và cất vào kho thành công!`
+          : `Đã đánh dấu mua "${claimedItem.name}" thành công!`,
+        shoppingItem: claimedItem,
         inventoryItem: createdInv,
         transaction: createdTx,
         walletBalance: walletDoc ? walletDoc.balance : undefined
       }, { status: 201 });
     } catch (innerErr) {
-      // Rollback wallet + tx + inventory on partial failure
+      // Rollback shoppingItem + wallet + tx + inventory on partial failure
+      await ShoppingItem.updateOne(
+        { _id: id, user_id: decoded.userId },
+        { $set: { checked: false, checkedAt: null } }
+      );
       if (walletDoc && cleanAmount > 0) {
         await Wallet.findOneAndUpdate(
           { _id: walletDoc._id, user_id: decoded.userId },
@@ -163,6 +182,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
   } catch (error: any) {
     console.error('POST /api/shopping/[id]/purchase error:', error);
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

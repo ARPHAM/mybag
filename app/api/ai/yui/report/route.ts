@@ -56,7 +56,7 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Yui Report POST error:', error);
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
 
@@ -83,7 +83,7 @@ export async function GET(req: Request) {
       query.status = status;
     }
 
-    const reports = await YuiReport.find(query).sort({ createdAt: -1 }).limit(50);
+    const reports = await YuiReport.find(query).sort({ createdAt: -1 }).limit(50).lean();
 
     return NextResponse.json({
       success: true,
@@ -92,6 +92,6 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     console.error('Yui Report GET error:', error);
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

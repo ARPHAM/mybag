@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import Inventory from '@/models/Inventory';
 import Wallet from '@/models/Wallet';
@@ -44,7 +45,7 @@ export async function GET(req: Request) {
       query.expiryDate = { $ne: null, $lte: threeDaysLater };
     }
 
-    const items = await Inventory.find(query).sort({ createdAt: -1 });
+    const items = await Inventory.find(query).sort({ createdAt: -1 }).limit(500).lean();
     return NextResponse.json(items, {
       headers: {
         'Cache-Control': 'private, no-cache, no-store, must-revalidate',
@@ -80,17 +81,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
     }
 
-    let transactionId = undefined;
-    let walletName = undefined;
+    const cleanTotalValue = totalValue !== undefined && totalValue !== null ? Math.round(Number(totalValue)) : undefined;
+    if (cleanTotalValue !== undefined && (isNaN(cleanTotalValue) || cleanTotalValue < 0)) {
+      return NextResponse.json({ error: 'Giá trị món đồ không hợp lệ' }, { status: 400 });
+    }
+
+    const now = getRequestNow(req);
+    const parsedPurchaseDate = (typeof purchaseDate === 'string' && purchaseDate.trim())
+      ? new Date(`${purchaseDate.trim().split('T')[0]}T12:00:00+07:00`)
+      : now;
+    if (isNaN(parsedPurchaseDate.getTime())) {
+      return NextResponse.json({ error: 'Ngày mua không hợp lệ' }, { status: 400 });
+    }
+    const parsedExpiryDate = (typeof expiryDate === 'string' && expiryDate.trim())
+      ? new Date(`${expiryDate.trim().split('T')[0]}T12:00:00+07:00`)
+      : undefined;
+    if (parsedExpiryDate && isNaN(parsedExpiryDate.getTime())) {
+      return NextResponse.json({ error: 'Hạn sử dụng không hợp lệ' }, { status: 400 });
+    }
+
+    let transactionId: any = undefined;
+    let walletName: string | undefined = undefined;
+    let deductedWalletId: string | undefined = undefined;
+    const paidAmount = (!isGift && cleanTotalValue && cleanTotalValue > 0) ? cleanTotalValue : 0;
 
     // Handle payment if it's not a gift and has cost
-    if (!isGift && totalValue && totalValue > 0) {
-      if (!wallet_id) return NextResponse.json({ error: 'Cần chọn ví thanh toán' }, { status: 400 });
+    if (paidAmount > 0) {
+      if (!wallet_id || !mongoose.Types.ObjectId.isValid(String(wallet_id))) {
+        return NextResponse.json({ error: 'Cần chọn ví thanh toán hợp lệ' }, { status: 400 });
+      }
 
-      // Atomic query: chỉ trừ tiền nếu số dư >= totalValue (tránh race condition)
+      // Atomic query: chỉ trừ tiền nếu số dư >= paidAmount (tránh race condition)
       const wallet = await Wallet.findOneAndUpdate(
-        { _id: wallet_id, user_id: decoded.userId, balance: { $gte: totalValue } },
-        { $inc: { balance: -totalValue } },
+        { _id: wallet_id, user_id: decoded.userId, balance: { $gte: paidAmount } },
+        { $inc: { balance: -paidAmount } },
         { returnDocument: 'after' }
       );
       if (!wallet) {
@@ -99,42 +123,59 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Số dư ví không đủ' }, { status: 400 });
       }
       walletName = wallet.name;
-
-      const now = getRequestNow(req);
-      const txCategory = (category === 'food' || category === 'spices') ? 'food' : 'shopping';
-      const transaction = await Transaction.create({
-        user_id: decoded.userId,
-        type: 'expense',
-        amount: totalValue,
-        date: purchaseDate ? new Date(`${purchaseDate.split('T')[0]}T12:00:00+07:00`) : now,
-        description: `Mua dự trữ: ${name}`,
-        category: txCategory,
-        wallet_id,
-        walletName
-      });
-      transactionId = transaction._id;
+      deductedWalletId = String(wallet._id);
     }
 
-    const item = await Inventory.create({
-      user_id: decoded.userId,
-      name,
-      category,
-      stock_status: stock_status || (category === 'spices' ? (quantity <= 0 ? 'out' : quantity <= 2 ? 'low' : 'stable') : undefined),
-      quantity,
-      originalQuantity: quantity,
-      unit,
-      purchaseDate: purchaseDate ? new Date(`${purchaseDate.split('T')[0]}T12:00:00+07:00`) : getRequestNow(req),
-      expiryDate: expiryDate ? new Date(`${expiryDate.split('T')[0]}T12:00:00.000Z`) : undefined,
-      isGift,
-      totalValue,
-      originalValue: totalValue,
-      wallet_id: (!isGift && totalValue > 0) ? wallet_id : undefined,
-      walletName,
-      transaction_id: transactionId
-    });
+    try {
+      if (paidAmount > 0 && deductedWalletId) {
+        const txCategory = (category === 'food' || category === 'spices') ? 'food' : 'shopping';
+        const transaction = await Transaction.create({
+          user_id: decoded.userId,
+          type: 'expense',
+          amount: paidAmount,
+          date: parsedPurchaseDate,
+          description: `Mua dự trữ: ${name}`,
+          category: txCategory,
+          wallet_id: deductedWalletId,
+          walletName
+        });
+        transactionId = transaction._id;
+      }
 
-    return NextResponse.json(item, { status: 201 });
+      const item = await Inventory.create({
+        user_id: decoded.userId,
+        name,
+        category,
+        stock_status: stock_status || (category === 'spices' ? (quantity <= 0 ? 'out' : quantity <= 2 ? 'low' : 'stable') : undefined),
+        quantity,
+        originalQuantity: quantity,
+        unit,
+        purchaseDate: parsedPurchaseDate,
+        expiryDate: parsedExpiryDate,
+        isGift,
+        totalValue: paidAmount > 0 ? paidAmount : (cleanTotalValue ?? undefined),
+        originalValue: paidAmount > 0 ? paidAmount : (cleanTotalValue ?? undefined),
+        wallet_id: paidAmount > 0 ? deductedWalletId : undefined,
+        walletName,
+        transaction_id: transactionId
+      });
+
+      return NextResponse.json(item, { status: 201 });
+    } catch (innerErr) {
+      // Rollback ví & giao dịch nếu tạo Transaction/Inventory thất bại
+      if (deductedWalletId && paidAmount > 0) {
+        await Wallet.findOneAndUpdate(
+          { _id: deductedWalletId, user_id: decoded.userId },
+          { $inc: { balance: paidAmount } }
+        );
+      }
+      if (transactionId) {
+        await Transaction.findByIdAndDelete(transactionId);
+      }
+      throw innerErr;
+    }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('POST /api/finance/inventory error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

@@ -20,8 +20,8 @@ const WalletSchema = new mongoose.Schema<IWallet>({
 
 WalletSchema.index({ user_id: 1 });
 
-// Prevent caching in dev
-if (mongoose.models.Wallet) {
+// Prevent stale schema caching in dev only
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Wallet) {
   delete mongoose.models.Wallet;
 }
-export default mongoose.model<IWallet>('Wallet', WalletSchema);
+export default mongoose.models.Wallet || mongoose.model<IWallet>('Wallet', WalletSchema);

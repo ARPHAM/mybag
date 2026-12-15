@@ -1,48 +1,36 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { verifyToken } from '@/lib/auth';
+import { requireAuth, safeServerError } from '@/lib/apiHelpers';
 import { parseYuiRequest, getYuiProactiveBriefing } from '@/lib/yuiEngine';
 import { getRequestNow } from '@/lib/simClock';
 import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
 
-async function getAuthenticatedUserId(): Promise<string | NextResponse> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get('auth_token')?.value;
-  if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const decoded = await verifyToken(token);
-  if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
-  return decoded.userId;
-}
-
 export async function GET(req: Request) {
   try {
-    const auth = await getAuthenticatedUserId();
+    const auth = await requireAuth();
     if (auth instanceof NextResponse) return auth;
 
     const { searchParams } = new URL(req.url);
     const lang = searchParams.get('lang') === 'en' ? 'en' : 'vi';
 
-    const briefing = await getYuiProactiveBriefing(auth, lang, getRequestNow(req));
+    const briefing = await getYuiProactiveBriefing(auth.userId, lang, getRequestNow(req));
     return NextResponse.json({ success: true, data: briefing });
   } catch (error: unknown) {
-    console.error('GET /api/ai/yui error:', error);
-    const msg = error instanceof Error ? error.message : 'Lỗi tải nhắc nhở Yui';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return safeServerError('GET /api/ai/yui', error, 'Lỗi tải nhắc nhở Yui');
   }
 }
 
 export async function POST(req: Request) {
   let slot: { release: () => void } | null = null;
   try {
-    const auth = await getAuthenticatedUserId();
+    const auth = await requireAuth();
     if (auth instanceof NextResponse) return auth;
 
-    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiYui, auth);
+    const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiYui, auth.userId);
     if (rateLimited) return rateLimited;
 
-    const slotOrRes = acquireConcurrencySlot('ai:yui', auth, 2, 'Yui đang xử lý câu hỏi trước của Papa ạ! Đợi Yui một chút nhé.');
+    const slotOrRes = acquireConcurrencySlot('ai:yui', auth.userId, 2, 'Yui đang xử lý câu hỏi trước của Papa ạ! Đợi Yui một chút nhé.');
     if (slotOrRes instanceof NextResponse) return slotOrRes;
     slot = slotOrRes;
 
@@ -72,7 +60,7 @@ export async function POST(req: Request) {
     const safeHistory = Array.isArray(history) ? history.slice(-12) : [];
 
     const data = await parseYuiRequest(
-      auth,
+      auth.userId,
       cleanText,
       safeHistory,
       hasValidImage ? imageData : undefined,
@@ -85,9 +73,7 @@ export async function POST(req: Request) {
       data
     });
   } catch (error: unknown) {
-    console.error('POST /api/ai/yui error:', error);
-    const msg = error instanceof Error ? error.message : 'Lỗi xử lý của Yui';
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return safeServerError('POST /api/ai/yui', error, 'Lỗi xử lý của Yui');
   } finally {
     slot?.release();
   }

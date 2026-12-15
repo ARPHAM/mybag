@@ -48,6 +48,7 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('POST /api/finance/inventory/cleanup-expired error:', error);
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('Cleanup expired inventory error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

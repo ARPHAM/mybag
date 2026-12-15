@@ -48,7 +48,10 @@ export async function POST(request: Request) {
     }
 
     // Create a safe, unique filename scoped to the user in the temp folder
-    const safeFilename = (typeof filename === "string" && filename ? filename : "upload.jpg").replace(/[^a-zA-Z0-9.-]/g, "_").slice(0, 80);
+    const safeFilename = (typeof filename === "string" && filename ? filename : "upload.jpg")
+      .replace(/[^a-zA-Z0-9.-]/g, "_")
+      .replace(/\.{2,}/g, "_")
+      .slice(0, 80);
     const uniqueFilename = `temp/${decoded.userId}-${Date.now()}-${safeFilename}`;
     const publicUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${uniqueFilename}`;
 

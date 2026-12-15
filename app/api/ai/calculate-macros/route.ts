@@ -5,7 +5,7 @@ import dbConnect from '@/lib/db';
 import MealLog from '@/models/MealLog';
 import { verifyToken } from '@/lib/auth';
 import { generateContentWithFallback } from '@/lib/ai';
-import { deleteS3Object } from '@/lib/s3';
+import { extractOwnedS3Key, fetchOwnedS3ImageAsDataUri, deleteS3Object } from '@/lib/s3';
 import { RATE_LIMIT_PRESETS, acquireConcurrencySlot, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
@@ -60,20 +60,12 @@ export async function POST(req: Request) {
     }
 
     if (!image_data && meal.image_url) {
-      if (meal.image_url.startsWith('data:')) {
+      if (meal.image_url.startsWith('data:image/')) {
         image_data = meal.image_url;
-      } else if (meal.image_url.includes('.amazonaws.com/') || (process.env.AWS_S3_BUCKET_NAME && meal.image_url.includes(process.env.AWS_S3_BUCKET_NAME))) {
-        try {
-          const imageRes = await fetch(meal.image_url);
-          if (imageRes.ok) {
-            const arrayBuffer = await imageRes.arrayBuffer();
-            const buffer = Buffer.from(arrayBuffer);
-            const rawMime = imageRes.headers.get('content-type') || 'image/jpeg';
-            const mimeType = rawMime.startsWith('image/') ? rawMime : 'image/jpeg';
-            image_data = `data:${mimeType};base64,${buffer.toString('base64')}`;
-          }
-        } catch (err) {
-          console.error("Error fetching S3 image for AI:", err);
+      } else {
+        const fetchedDataUri = await fetchOwnedS3ImageAsDataUri(meal.image_url, decoded.userId, ['temp/']);
+        if (fetchedDataUri) {
+          image_data = fetchedDataUri;
         }
       }
     }
@@ -122,9 +114,10 @@ Trả về kết quả dưới dạng JSON theo đúng định dạng sau (chỉ
       if (latestMeal.transaction_id) {
         try {
           const Transaction = (await import('@/models/Transaction')).default;
-          await Transaction.findByIdAndUpdate(latestMeal.transaction_id, {
-            description: `[Ăn ngoài] ${result.food_name}`
-          });
+          await Transaction.findOneAndUpdate(
+            { _id: latestMeal.transaction_id, user_id: decoded.userId },
+            { description: `[Ăn ngoài] ${result.food_name}` }
+          );
         } catch (txErr) {
           console.error("Error updating transaction description with AI food name:", txErr);
         }
@@ -139,13 +132,15 @@ Trả về kết quả dưới dạng JSON theo đúng định dạng sau (chỉ
     updateSet.sugar = Number(result.sugar) || 0;
     updateSet.ai_description = result.description || '';
 
-    // Delete image from S3 if present
-    if (latestMeal.image_url && latestMeal.image_url.includes('.amazonaws.com/')) {
-      try {
-        const oldKey = latestMeal.image_url.split('.amazonaws.com/')[1];
-        await deleteS3Object(oldKey);
-      } catch (err) {
-        console.error("Error deleting image from S3:", err);
+    // Delete image from S3 ONLY if it is strictly owned by this user in temp/
+    if (latestMeal.image_url) {
+      const ownedOldKey = extractOwnedS3Key(latestMeal.image_url, decoded.userId, ['temp/']);
+      if (ownedOldKey) {
+        try {
+          await deleteS3Object(ownedOldKey);
+        } catch (err) {
+          console.error("Error deleting image from S3:", err);
+        }
       }
     }
 

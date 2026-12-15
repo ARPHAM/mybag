@@ -21,7 +21,7 @@ const BudgetSchema = new mongoose.Schema<IBudget>({
 BudgetSchema.index({ user_id: 1, month: 1 });
 BudgetSchema.index({ user_id: 1, category: 1, month: 1 }, { unique: true });
 
-if (mongoose.models.Budget) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Budget) {
   delete mongoose.models.Budget;
 }
-export default mongoose.model<IBudget>('Budget', BudgetSchema);
+export default mongoose.models.Budget || mongoose.model<IBudget>('Budget', BudgetSchema);

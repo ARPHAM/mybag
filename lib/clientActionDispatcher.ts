@@ -1,5 +1,16 @@
 import axiosClient from './axiosClient';
 
+/**
+ * `axiosClient` response interceptor already unwraps `response.data`,
+ * while raw axios responses carry `.data`. Normalize safely in both cases.
+ */
+function unwrapData(res: any): any {
+  if (res && typeof res === 'object' && 'data' in res && res.data !== undefined && ('status' in res || 'headers' in res || 'config' in res)) {
+    return res.data;
+  }
+  return res;
+}
+
 export interface ActionResult {
   type: string;
   id?: string;
@@ -32,7 +43,8 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         image_url: action.image_url || action.imageUrl
       };
       const res = await axiosClient.post('/api/meals', payload);
-      const meal = res.data?.mealLog;
+      const body = unwrapData(res);
+      const meal = body?.mealLog;
       const hp = meal?.hp_restored || Math.floor((payload.calo || 200) * 1.0);
       return {
         type: 'meal',
@@ -61,9 +73,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         category: action.category || 'other',
         wallet_id: action.wallet_id
       });
+      const body = unwrapData(res);
       return {
         type: actionType,
-        id: res.data?._id,
+        id: body?._id,
         amount,
         name: action.description || action.name
       };
@@ -81,9 +94,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         wallet_id: fromWallet,
         to_wallet_id: toWallet
       });
+      const body = unwrapData(res);
       return {
         type: 'transfer',
-        id: res.data?._id,
+        id: body?._id,
         amount
       };
     }
@@ -100,9 +114,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         date: action.custom_time || undefined,
         wallet_id: action.wallet_id
       });
+      const body = unwrapData(res);
       return {
         type: actionType,
-        id: res.data?._id || res.data?.debt?._id,
+        id: body?._id || body?.debt?._id,
         amount,
         personName: action.personName || action.name
       };
@@ -151,9 +166,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         month: action.month,
         upsert: true
       });
+      const body = unwrapData(res);
       return {
         type: 'upsert_budget',
-        id: res.data?._id || res.data?.budget?._id,
+        id: body?._id || body?.budget?._id,
         category: action.category,
         limit
       };
@@ -181,19 +197,18 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
 
     case 'create_task': {
       const rank = action.quest_rank || 'C';
-      const rankExpMap: Record<string, number> = { S: 1000, A: 600, B: 300, C: 150, D: 50 };
       const res = await axiosClient.post('/api/tasks', {
         title: action.title || action.name,
         description: action.description || '',
         quest_rank: rank,
         due_date: action.due_date || action.custom_time || new Date().toISOString()
       });
-      const task = res.data?.task;
+      const body = unwrapData(res);
+      const task = body?.task;
       return {
         type: 'create_task',
         id: task?._id,
-        title: task?.title || action.title,
-        rewardExp: action.exp_reward || rankExpMap[rank] || 150
+        title: task?.title || action.title
       };
     }
 
@@ -201,7 +216,8 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
       const taskId = action.task_id || action.id;
       if (!taskId) throw new Error('Thiếu ID nhiệm vụ');
       const res = await axiosClient.put(`/api/tasks/${taskId}`, { status: 'COMPLETED' });
-      const exp = res.data?.reward?.exp ?? 0;
+      const body = unwrapData(res);
+      const exp = body?.reward?.exp ?? 0;
       return {
         type: 'complete_task',
         id: taskId,
@@ -241,9 +257,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         recurrence_days: action.recurrence_days,
         recurrence_end: action.recurrence_end
       });
+      const body = unwrapData(res);
       return {
         type: 'create_calendar_event',
-        id: res.data?.event?._id,
+        id: body?.event?._id,
         title: action.title
       };
     }
@@ -299,9 +316,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         unit: action.unit || 'món',
         category: ['food', 'household', 'other'].includes(action.category) ? action.category : 'food'
       });
+      const body = unwrapData(res);
       return {
         type: 'create_shopping_item',
-        id: res.data?.item?._id,
+        id: body?.item?._id,
         name: action.name
       };
     }
@@ -324,7 +342,8 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
           purchaseDate: action.custom_time || undefined,
           expiryDate: action.expiryDate || undefined
         });
-        itemId = invRes.data?._id || invRes.data?.item?._id;
+        const invBody = unwrapData(invRes);
+        itemId = invBody?._id || invBody?.item?._id;
       } else if (amount > 0) {
         const txRes = await axiosClient.post('/api/finance/transactions', {
           type: 'expense',
@@ -334,7 +353,8 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
           category: action.inventory_category === 'food' || action.inventory_category === 'spices' ? 'food' : 'shopping',
           wallet_id: action.wallet_id
         });
-        itemId = txRes.data?._id;
+        const txBody = unwrapData(txRes);
+        itemId = txBody?._id;
       }
 
       if (action.shopping_item_id) {
@@ -363,9 +383,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         stock_status: action.stock_status || (action.category === 'spices' ? 'stable' : undefined),
         isGift: Boolean(action.isGift || (!amount && !action.wallet_id))
       });
+      const body = unwrapData(res);
       return {
         type: 'create_inventory',
-        id: res.data?._id || res.data?.item?._id,
+        id: body?._id || body?.item?._id,
         name: action.name,
         amount
       };
@@ -378,12 +399,13 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
       if (action.operation === 'discard' || action.operation === 'delete') {
         const discardQuery = action.refund_to_wallet === false ? '?discard=true' : '';
         const res = await axiosClient.delete(`/api/finance/inventory/${invId}${discardQuery}`);
+        const body = unwrapData(res);
         return {
           type: 'update_inventory',
           id: invId,
           operation: 'discard',
-          refundedAmount: Number(res.data?.refundedAmount) || 0,
-          refundedWalletId: res.data?.refundedWalletId
+          refundedAmount: Number(body?.refundedAmount) || 0,
+          refundedWalletId: body?.refundedWalletId
         };
       } else {
         const updatePayload: any = {};
@@ -408,11 +430,12 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
           updatePayload.justUpdateQty = true;
         }
         const res = await axiosClient.put(`/api/finance/inventory/${invId}`, updatePayload);
+        const body = unwrapData(res);
         return {
           type: 'update_inventory',
           id: invId,
-          refundedAmount: Number(res.data?.refundedAmount) || 0,
-          refundedWalletId: res.data?.refundedWalletId
+          refundedAmount: Number(body?.refundedAmount) || 0,
+          refundedWalletId: body?.refundedWalletId
         };
       }
     }
@@ -423,10 +446,11 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         height: action.height,
         date: action.custom_time
       });
+      const body = unwrapData(res);
       return {
         type: 'record_weight',
         weight: action.weight,
-        exp: res.data?.rewardExp ?? 0
+        exp: body?.rewardExp ?? 0
       };
     }
 
@@ -436,11 +460,12 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
         ingredients: Array.isArray(action.ingredients) ? action.ingredients : [],
         instructions: action.instructions
       });
+      const body = unwrapData(res);
       return {
         type: 'create_recipe',
-        id: res.data?.recipe?._id,
+        id: body?.recipe?._id,
         name: action.name,
-        exp: res.data?.rewardExp ?? 0
+        exp: body?.rewardExp ?? 0
       };
     }
 
@@ -450,7 +475,10 @@ export async function executeActionViaStandardApi(action: any): Promise<ActionRe
   }
 }
 
-export async function executeActionsViaStandardApis(actions: any[]): Promise<{ success: boolean; message: string; results: ActionResult[] }> {
+export async function executeActionsViaStandardApis(
+  actions: any[],
+  onActionDone?: (index: number, result: ActionResult) => void
+): Promise<{ success: boolean; message: string; results: ActionResult[] }> {
   if (!Array.isArray(actions) || actions.length === 0) {
     throw new Error('Danh sách hành động không hợp lệ');
   }
@@ -458,7 +486,23 @@ export async function executeActionsViaStandardApis(actions: any[]): Promise<{ s
   const results: ActionResult[] = [];
   const inventoryRefundById = new Map<string, { amount: number; walletId?: string }>();
 
-  for (const action of actions) {
+  for (let i = 0; i < actions.length; i++) {
+    const action = actions[i];
+    // Chống chạy trùng khi thử lại sau lỗi nửa chừng: bỏ qua các action đã thực thi thành công ở lần trước
+    if (action?._executed) {
+      if (action._executedResult) {
+        const prev = action._executedResult as ActionResult;
+        if (prev.type === 'update_inventory' && prev.id && typeof prev.refundedAmount === 'number') {
+          inventoryRefundById.set(String(prev.id), {
+            amount: prev.refundedAmount,
+            walletId: prev.refundedWalletId
+          });
+        }
+        results.push(prev);
+      }
+      continue;
+    }
+
     let actionToRun = action;
 
     // Bảo vệ cân bằng ví về 0 khi cho đồ kho (hỗ trợ cả 1 món balance_inventory_id lẫn nhiều món balance_inventory_ids):
@@ -484,6 +528,7 @@ export async function executeActionsViaStandardApis(actions: any[]): Promise<{ s
         }
         if (matchedAny) {
           if (totalRefunded <= 0) {
+            onActionDone?.(i, { type: 'expense', skipped: true });
             continue;
           }
           actionToRun = {
@@ -502,6 +547,7 @@ export async function executeActionsViaStandardApis(actions: any[]): Promise<{ s
         walletId: res.refundedWalletId
       });
     }
+    onActionDone?.(i, res);
     results.push(res);
   }
 

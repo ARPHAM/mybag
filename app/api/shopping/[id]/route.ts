@@ -26,7 +26,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
 
     // Whitelist allowed fields to prevent Mass Assignment / IDOR tampering
     const updateData: any = {};

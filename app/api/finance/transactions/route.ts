@@ -43,7 +43,8 @@ export async function GET(req: Request) {
           ]
         });
       } else {
-        andConditions.push({ category: { $regex: new RegExp(`^${cleanCat}$`, 'i') } });
+        const escapedCat = cleanCat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        andConditions.push({ category: { $regex: new RegExp(`^${escapedCat}$`, 'i') } });
       }
     }
 
@@ -89,12 +90,11 @@ export async function GET(req: Request) {
       ? { date: 1, createdAt: 1 }
       : { date: -1, createdAt: -1 };
 
-    let queryBuilder = Transaction.find(query).sort(sortOption);
-    if (limit && limit > 0) {
-      queryBuilder = queryBuilder.limit(limit);
-    }
-
-    const transactions = await queryBuilder;
+    const effectiveLimit = limit && limit > 0 ? Math.min(limit, 1000) : 500;
+    const transactions = await Transaction.find(query)
+      .sort(sortOption)
+      .limit(effectiveLimit)
+      .lean();
     return NextResponse.json(transactions, {
       headers: {
         'Cache-Control': 'private, max-age=15, stale-while-revalidate=30', // Cache 15s
@@ -235,6 +235,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(transaction, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('POST /api/finance/transactions error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

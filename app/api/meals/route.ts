@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import MealLog from '@/models/MealLog';
 import Inventory from '@/models/Inventory';
-import '@/models/Recipe'; // Tránh lỗi MissingSchemaError
+import Recipe from '@/models/Recipe';
 import '@/models/User'; // Tránh lỗi MissingSchemaError cho User
 import { verifyToken } from '@/lib/auth';
+import { isSafeImageUrl } from '@/lib/s3';
 import { convertQtyToInventoryUnit } from '@/lib/unitHelper';
 import { parseVnDateTime } from '@/lib/vnTime';
 import { getRequestNow } from '@/lib/simClock';
@@ -120,7 +122,7 @@ export async function GET(req: Request) {
     }
 
     const includeSummary = searchParams.get('includeSummary') === 'true';
-    const meals = await MealLog.find(query).populate('recipe_id').sort({ consumed_at: -1 });
+    const meals = await MealLog.find(query).populate('recipe_id').sort({ consumed_at: -1 }).limit(500).lean();
     if (includeSummary) {
       let totalCalo = 0, totalProtein = 0, totalFat = 0, totalCarbs = 0, totalSugar = 0;
       const distinctDays = new Set<string>();
@@ -162,7 +164,7 @@ export async function GET(req: Request) {
     });
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : 'Server Error' }, { status: 500 });
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
 
@@ -215,6 +217,29 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Thiếu tên món ăn' }, { status: 400 });
     }
 
+    if (image_url !== undefined && image_url !== null && image_url !== '') {
+      if (typeof image_url !== 'string' || !isSafeImageUrl(image_url)) {
+        return NextResponse.json({ error: 'URL hình ảnh không hợp lệ' }, { status: 400 });
+      }
+    }
+
+    let validatedRecipeId: string | undefined = undefined;
+    if (recipe_id !== undefined && recipe_id !== null && String(recipe_id).trim() !== '') {
+      const cleanRecipeId = String(recipe_id).trim();
+      if (!mongoose.Types.ObjectId.isValid(cleanRecipeId)) {
+        return NextResponse.json({ error: 'recipe_id không hợp lệ' }, { status: 400 });
+      }
+      const ownedRecipe = await Recipe.exists({ _id: cleanRecipeId, user_id: decoded.userId });
+      if (!ownedRecipe) {
+        return NextResponse.json({ error: 'Công thức không tồn tại hoặc không thuộc quyền sở hữu của bạn' }, { status: 404 });
+      }
+      validatedRecipeId = cleanRecipeId;
+    }
+
+    if (source === 'eat_out' && wallet_id && !mongoose.Types.ObjectId.isValid(String(wallet_id))) {
+      return NextResponse.json({ error: 'wallet_id không hợp lệ' }, { status: 400 });
+    }
+
     const resolvedDate = resolveConsumedAtDate(consumed_at, getRequestNow(req));
     let calculatedCost = 0;
     let transaction_id: any = undefined;
@@ -238,10 +263,21 @@ export async function POST(req: Request) {
         }
       }
 
-      // Bước 1: Kiểm tra tồn kho hợp lệ trước khi trừ
+      // Bước 1: Batch-fetch toàn bộ nguyên liệu kho trong 1 truy vấn thay vì N+1 query
+      const invIds = Array.from(rawByInvId.keys());
+      for (const invId of invIds) {
+        if (!mongoose.Types.ObjectId.isValid(invId)) {
+          return NextResponse.json({ error: 'ID nguyên liệu kho không hợp lệ' }, { status: 400 });
+        }
+      }
+      const fetchedItems = invIds.length > 0
+        ? await Inventory.find({ _id: { $in: invIds }, user_id: decoded.userId })
+        : [];
+      const invMap = new Map<string, any>(fetchedItems.map((it) => [it._id.toString(), it]));
+
       const itemsToDeduct: { item: any; qty: number }[] = [];
       for (const [invId, rawList] of rawByInvId.entries()) {
-        const item = await Inventory.findOne({ _id: invId, user_id: decoded.userId });
+        const item = invMap.get(invId);
         if (!item) {
           return NextResponse.json({ error: 'Một nguyên liệu được chọn không còn tồn tại trong kho' }, { status: 400 });
         }
@@ -262,7 +298,7 @@ export async function POST(req: Request) {
         itemsToDeduct.push({ item, qty: Math.min(item.quantity, qty) });
       }
 
-          // Bước 2: Khấu trừ số lượng và giá trị kho chính xác
+          // Bước 2: Khấu trừ số lượng và giá trị kho chính xác (lưu song song)
           for (const { item, qty } of itemsToDeduct) {
             if (!item.originalValue && item.totalValue && item.totalValue > 0 && item.quantity === item.originalQuantity) {
               item.originalValue = item.totalValue;
@@ -282,7 +318,6 @@ export async function POST(req: Request) {
             }
 
             item.quantity = Math.max(0, Number((item.quantity - qty).toFixed(4)));
-            await item.save();
 
             processedIngredientsUsed.push({
               invId: item._id.toString(),
@@ -291,6 +326,9 @@ export async function POST(req: Request) {
               name: item.name,
               unit: item.unit
             });
+          }
+          if (itemsToDeduct.length > 0) {
+            await Promise.all(itemsToDeduct.map(({ item }) => item.save()));
           }
         } else if (source === 'eat_out' && cost > 0 && wallet_id) {
           const Wallet = (await import('@/models/Wallet')).default;
@@ -336,7 +374,7 @@ export async function POST(req: Request) {
           hp_restored,
           consumed_at: resolvedDate,
           ai_status,
-          recipe_id: recipe_id || undefined,
+          recipe_id: validatedRecipeId,
           source: source || 'home',
           ingredients_text: cleanManualIngredientsNote(ingredients_text),
           image_url: image_url || undefined,
@@ -363,6 +401,6 @@ export async function POST(req: Request) {
         return NextResponse.json({ message: 'Đã lưu bữa ăn!', mealLog: newMealLog }, { status: 201 });
       } catch (error) {
         console.error(error);
-        return NextResponse.json({ error: error instanceof Error ? error.message : 'Server Error' }, { status: 500 });
+        return NextResponse.json({ error: 'Server Error' }, { status: 500 });
       }
     }

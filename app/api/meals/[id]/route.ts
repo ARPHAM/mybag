@@ -7,7 +7,9 @@ import Inventory from '@/models/Inventory';
 import Wallet from '@/models/Wallet';
 import Transaction from '@/models/Transaction';
 import User from '@/models/User';
+import Recipe from '@/models/Recipe';
 import { verifyToken } from '@/lib/auth';
+import { isSafeImageUrl } from '@/lib/s3';
 import { convertQtyToInventoryUnit } from '@/lib/unitHelper';
 
 function toVnDateStr(date: Date | string): string {
@@ -130,7 +132,8 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return NextResponse.json({ error: 'ID không hợp lệ' }, { status: 400 });
     }
-    const meal = await MealLog.findOne({ _id: id, user_id: decoded.userId });
+    // Atomic claim-and-delete trước để chống race condition bấm đúp hoàn tiền / hoàn kho / trừ HP 2 lần
+    const meal = await MealLog.findOneAndDelete({ _id: id, user_id: decoded.userId });
     if (!meal) return NextResponse.json({ error: 'Meal not found' }, { status: 404 });
 
     // Hoàn tác tài chính hoặc kho dự trữ
@@ -144,11 +147,23 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         await Transaction.findOneAndDelete({ _id: tx._id, user_id: decoded.userId });
       }
     } else if (meal.source === 'home' && meal.ingredients_used && meal.ingredients_used.length > 0) {
+        const validDelInvIds = Array.from(
+          new Set(
+            meal.ingredients_used
+              .map((ing: any) => ing?.invId)
+              .filter((idStr: any): idStr is string => typeof idStr === 'string' && mongoose.Types.ObjectId.isValid(idStr))
+          )
+        );
+        const delItems = validDelInvIds.length > 0
+          ? await Inventory.find({ _id: { $in: validDelInvIds }, user_id: decoded.userId })
+          : [];
+        const delInvMap = new Map<string, any>(delItems.map((it) => [it._id.toString(), it]));
+
         for (const oldIng of meal.ingredients_used) {
           const oldQty = Number(oldIng.qty) || 0;
           if (!oldIng.invId || oldQty <= 0) continue;
 
-          const item = await Inventory.findOne({ _id: oldIng.invId, user_id: decoded.userId });
+          const item = delInvMap.get(oldIng.invId) || null;
           const { costToRestore, origTotalValue } = await recoverOldIngredientCost(oldIng, meal, item);
 
           if (item) {
@@ -166,7 +181,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
             await item.save();
           } else if (oldIng.name) {
             // Nếu món trong kho đã bị xóa sau khi hết hàng, khôi phục lại vào kho
-            await Inventory.create({
+            const recreated = await Inventory.create({
               _id: oldIng.invId,
               user_id: decoded.userId,
               name: oldIng.name,
@@ -179,6 +194,7 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
               totalValue: costToRestore > 0 ? costToRestore : undefined,
               originalValue: costToRestore > 0 ? costToRestore : undefined
             });
+            delInvMap.set(oldIng.invId, recreated);
           }
         }
       }
@@ -191,8 +207,6 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
           await user.save();
         }
       }
-
-      await MealLog.findByIdAndDelete(id);
 
       return NextResponse.json({ message: 'Đã xóa bữa ăn và hoàn trả nguyên liệu/chi phí' });
     } catch (error) {
@@ -218,11 +232,38 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const meal = await MealLog.findOne({ _id: id, user_id: decoded.userId });
       if (!meal) return NextResponse.json({ error: 'Meal not found' }, { status: 404 });
 
-      const body = await req.json();
+      let body: any;
+      try {
+        body = await req.json();
+      } catch {
+        return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+      }
+      if (!body || typeof body !== 'object') {
+        return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+      }
       const { food_name, consumed_at, recipe_id, source, ingredients_used, cost, ingredients_text, wallet_id, image_url } = body;
 
       if (!food_name || !String(food_name).trim()) {
         return NextResponse.json({ error: 'Thiếu tên món ăn' }, { status: 400 });
+      }
+
+      if (image_url !== undefined && image_url !== null && image_url !== '') {
+        if (typeof image_url !== 'string' || !isSafeImageUrl(image_url)) {
+          return NextResponse.json({ error: 'URL hình ảnh không hợp lệ' }, { status: 400 });
+        }
+      }
+
+      let validatedRecipeId: any = meal.recipe_id || undefined;
+      if (recipe_id !== undefined && recipe_id !== null && String(recipe_id).trim() !== '') {
+        const cleanRecipeId = String(recipe_id).trim();
+        if (!mongoose.Types.ObjectId.isValid(cleanRecipeId)) {
+          return NextResponse.json({ error: 'recipe_id không hợp lệ' }, { status: 400 });
+        }
+        const ownedRecipe = await Recipe.exists({ _id: cleanRecipeId, user_id: decoded.userId });
+        if (!ownedRecipe) {
+          return NextResponse.json({ error: 'Công thức không tồn tại hoặc không thuộc quyền sở hữu của bạn' }, { status: 404 });
+        }
+        validatedRecipeId = cleanRecipeId;
       }
 
       // Lưu trạng thái cũ trước khi sửa để đối chiếu và ghi chú thích sửa đổi
@@ -232,13 +273,38 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       const oldDateStr = toVnDateStr(meal.consumed_at);
       const oldCleanNote = cleanManualIngredientsNote(meal.ingredients_text, meal.ingredients_used) || '';
 
+      // Batch-fetch toàn bộ Inventory liên quan (cũ + mới) trong 1 truy vấn duy nhất thay vì 4-5 vòng lặp N+1
+      const allInvIdSet = new Set<string>();
+      if (meal.source === 'home' && Array.isArray(meal.ingredients_used)) {
+        for (const oldIng of meal.ingredients_used) {
+          if (oldIng?.invId && mongoose.Types.ObjectId.isValid(String(oldIng.invId))) {
+            allInvIdSet.add(String(oldIng.invId));
+          }
+        }
+      }
+      if (source === 'home' && Array.isArray(ingredients_used)) {
+        for (const ing of ingredients_used) {
+          const q = Number(ing?.qty);
+          if (ing?.invId && !isNaN(q) && q > 0) {
+            if (!mongoose.Types.ObjectId.isValid(String(ing.invId))) {
+              return NextResponse.json({ error: 'ID nguyên liệu kho không hợp lệ' }, { status: 400 });
+            }
+            allInvIdSet.add(String(ing.invId));
+          }
+        }
+      }
+      const preloadedInvDocs = allInvIdSet.size > 0
+        ? await Inventory.find({ _id: { $in: Array.from(allInvIdSet) }, user_id: decoded.userId })
+        : [];
+      const invMap = new Map<string, any>(preloadedInvDocs.map((it) => [it._id.toString(), it]));
+
       // Xây dựng bản đồ nguyên liệu cũ của bữa ăn (nếu bữa cũ là nấu tại nhà)
       const oldUsageMap = new Map<string, { qty: number; cost: number; name?: string; unit?: string }>();
       if (meal.source === 'home' && Array.isArray(meal.ingredients_used)) {
         for (const oldIng of meal.ingredients_used) {
           const q = Number(oldIng?.qty) || 0;
           if (oldIng?.invId && q > 0) {
-            const item = await Inventory.findOne({ _id: oldIng.invId, user_id: decoded.userId });
+            const item = invMap.get(oldIng.invId) || null;
             const { costToRestore } = await recoverOldIngredientCost(oldIng, meal, item);
             const prev = oldUsageMap.get(oldIng.invId);
             oldUsageMap.set(oldIng.invId, {
@@ -257,7 +323,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         for (const ing of ingredients_used) {
           const q = Number(ing?.qty);
           if (ing?.invId && !isNaN(q) && q > 0) {
-            const item = await Inventory.findOne({ _id: ing.invId, user_id: decoded.userId });
+            const item = invMap.get(ing.invId) || null;
             const oldHeld = oldUsageMap.get(ing.invId);
             const targetUnit = item?.unit || oldHeld?.unit;
             const refStock = item ? Number((item.quantity + (oldHeld?.qty || 0)).toFixed(4)) : (oldHeld?.qty || undefined);
@@ -271,7 +337,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       // 1. Kiểm tra số lượng khả dụng trong kho (Tồn hiện tại + Số lượng bữa ăn này đang giữ)
       if (source === 'home' && newUsageMap.size > 0) {
         for (const [invId, requestedQty] of newUsageMap.entries()) {
-          const item = await Inventory.findOne({ _id: invId, user_id: decoded.userId });
+          const item = invMap.get(invId) || null;
           const oldHeld = oldUsageMap.get(invId);
           const currentStock = item ? item.quantity : 0;
           const maxAvailable = Number((currentStock + (oldHeld?.qty || 0)).toFixed(4));
@@ -295,15 +361,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       // 2. Kiểm tra ví nếu là ăn ngoài
       let txToRevert = null;
       if (meal.source === 'eat_out' && meal.transaction_id) {
-        txToRevert = await Transaction.findById(meal.transaction_id);
+        txToRevert = await Transaction.findOne({ _id: meal.transaction_id, user_id: decoded.userId });
       }
 
         const effectiveWalletId = wallet_id || (txToRevert ? txToRevert.wallet_id?.toString() : undefined);
         const numericCost = Number(cost) || 0;
 
         if (source === 'eat_out' && numericCost > 0) {
-          if (!effectiveWalletId) {
-            return NextResponse.json({ error: 'Vui lòng chọn ví thanh toán cho bữa ăn ngoài' }, { status: 400 });
+          if (!effectiveWalletId || !mongoose.Types.ObjectId.isValid(String(effectiveWalletId))) {
+            return NextResponse.json({ error: 'Vui lòng chọn ví thanh toán hợp lệ cho bữa ăn ngoài' }, { status: 400 });
           }
           const newWallet = await Wallet.findOne({ _id: effectiveWalletId, user_id: decoded.userId });
           if (!newWallet) return NextResponse.json({ error: 'Ví thanh toán không tồn tại' }, { status: 400 });
@@ -321,16 +387,20 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
             // --- EXECUTION PHASE ---
             // 1. REVERT OLD CHANGES (Hoàn trả nguyên liệu + giá trị kho hoặc hoàn tiền ví cũ)
+            const dirtyInvDocs = new Set<any>();
             if (txToRevert) {
-              await Wallet.findByIdAndUpdate(txToRevert.wallet_id, { $inc: { balance: txToRevert.amount } });
-              await Transaction.findByIdAndDelete(txToRevert._id);
+              await Wallet.findOneAndUpdate(
+                { _id: txToRevert.wallet_id, user_id: decoded.userId },
+                { $inc: { balance: txToRevert.amount } }
+              );
+              await Transaction.findOneAndDelete({ _id: txToRevert._id, user_id: decoded.userId });
               } else if (meal.source === 'home' && oldUsageMap.size > 0) {
                 for (const [invId, oldHeld] of oldUsageMap.entries()) {
-                  const item = await Inventory.findOne({ _id: invId, user_id: decoded.userId });
+                  const item = invMap.get(invId) || null;
                   if (item) {
                     let origTotalValue = item.originalValue || 0;
                     if (!origTotalValue && item.transaction_id) {
-                      const tx = await Transaction.findById(item.transaction_id);
+                      const tx = await Transaction.findOne({ _id: item.transaction_id, user_id: decoded.userId });
                       if (tx && tx.amount > 0) origTotalValue = tx.amount;
                     }
                     if (origTotalValue > 0 && !item.originalValue) {
@@ -346,10 +416,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                       const restoredVal = Math.round((item.totalValue || 0) + oldHeld.cost);
                       item.totalValue = origTotalValue > 0 ? Math.min(origTotalValue, restoredVal) : restoredVal;
                     }
-                    await item.save();
+                    dirtyInvDocs.add(item);
                   } else if (oldHeld.name && oldHeld.qty > 0) {
                     // Món trong kho đã bị xóa trước đó -> Tạo lại vào kho để hoàn trả hoặc tính toán bước 2
-                    await Inventory.create({
+                    const recreated = await Inventory.create({
                       _id: invId,
                       user_id: decoded.userId,
                       name: oldHeld.name,
@@ -362,6 +432,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                       totalValue: oldHeld.cost > 0 ? oldHeld.cost : undefined,
                       originalValue: oldHeld.cost > 0 ? oldHeld.cost : undefined
                     });
+                    invMap.set(invId, recreated);
                   }
                 }
               }
@@ -404,7 +475,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
                         if (source === 'home' && newUsageMap.size > 0) {
                           for (const [invId, requestedQty] of newUsageMap.entries()) {
-                            const item = await Inventory.findOne({ _id: invId, user_id: decoded.userId });
+                            const item = invMap.get(invId) || null;
                             if (item) {
                               const actualQty = Math.min(item.quantity, requestedQty);
                               let valueToDeduct = 0;
@@ -422,7 +493,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                               }
 
                               item.quantity = Math.max(0, Number((item.quantity - actualQty).toFixed(4)));
-                              await item.save();
+                              dirtyInvDocs.add(item);
 
                               processedIngredientsUsed.push({
                                 invId: item._id.toString(),
@@ -433,15 +504,30 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                               });
                             }
                           }
-                        } else if (source === 'eat_out' && numericCost > 0 && effectiveWalletId) {
+                        }
+
+                        if (dirtyInvDocs.size > 0) {
+                          await Promise.all(Array.from(dirtyInvDocs).map((doc) => doc.save()));
+                        }
+
+                        if (source === 'eat_out' && numericCost > 0 && effectiveWalletId) {
                           const wallet = await Wallet.findOneAndUpdate(
-                            { _id: effectiveWalletId, user_id: decoded.userId },
+                            { _id: effectiveWalletId, user_id: decoded.userId, balance: { $gte: numericCost } },
                             { $inc: { balance: -numericCost } },
                             { returnDocument: 'after' }
                           );
 
-
-                          if (!wallet) return NextResponse.json({ error: 'Không thể trừ tiền từ ví này' }, { status: 400 });
+                          if (!wallet) {
+                            // Hoàn lại giao dịch cũ nếu vừa revert ở bước 1
+                            if (txToRevert) {
+                              await Wallet.findOneAndUpdate(
+                                { _id: txToRevert.wallet_id, user_id: decoded.userId },
+                                { $inc: { balance: -txToRevert.amount } }
+                              );
+                              await Transaction.create(txToRevert.toObject());
+                            }
+                            return NextResponse.json({ error: 'Số dư ví không đủ' }, { status: 400 });
+                          }
 
                           const newTx = await Transaction.create({
                             user_id: decoded.userId,
@@ -539,7 +625,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
                         // 5. UPDATE MEALLOG
                         meal.food_name = trimmedNewFoodName;
                         meal.consumed_at = resolvedConsumedAt;
-                        meal.recipe_id = recipe_id || meal.recipe_id || undefined;
+                        meal.recipe_id = validatedRecipeId;
                         meal.source = source || 'home';
                         meal.ingredients_text = newCleanNote;
                         if (image_url !== undefined) {

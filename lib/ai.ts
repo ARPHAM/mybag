@@ -123,11 +123,15 @@ export async function fetchLiveGeminiModels(apiKey: string, force: boolean = fal
     const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(url, {
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal
-    });
-    clearTimeout(timeoutId);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!res.ok) {
       console.warn(`[Gemini AI] Google API ListModels returned HTTP ${res.status}`);
@@ -196,7 +200,9 @@ export async function generateContentWithFallback(
   prompt: string,
   imageData?: string,
   isJson: boolean = false,
-  timeoutMs: number = 9000
+  timeoutMs: number = 9000,
+  totalDeadlineMs: number = 28000,
+  maxOutputTokens: number = 4096
 ): Promise<string> {
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -205,6 +211,7 @@ export async function generateContentWithFallback(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   const now = Date.now();
+  const overallDeadline = now + Math.max(timeoutMs, totalDeadlineMs);
 
   // Dọn dẹp danh sách tạm khóa quá 3 phút
   for (const [mName, expireAt] of temporarilyDisabledModels.entries()) {
@@ -223,15 +230,16 @@ export async function generateContentWithFallback(
 
   const parts: any[] = [{ text: prompt }];
 
-  if (imageData) {
-    const mimeType = imageData.split(';')[0].split(':')[1];
-    const base64Data = imageData.split(',')[1];
-    parts.push({
-      inlineData: {
-        data: base64Data,
-        mimeType
-      }
-    });
+  if (imageData && typeof imageData === 'string') {
+    const match = imageData.match(/^data:([^;]+);base64,(.+)$/);
+    if (match && match[1] && match[2]) {
+      parts.push({
+        inlineData: {
+          data: match[2],
+          mimeType: match[1]
+        }
+      });
+    }
   }
 
   let aiSuccess = false;
@@ -239,19 +247,26 @@ export async function generateContentWithFallback(
   let refreshedModelsOnce = false;
 
   for (let i = 0; i < modelsToTry.length; i++) {
+    const remainingMs = overallDeadline - Date.now();
+    if (remainingMs <= 1500) {
+      console.warn(`[Gemini AI] Đã chạm tổng giới hạn thời gian (${totalDeadlineMs}ms), dừng vòng lặp fallback.`);
+      break;
+    }
+
     const modelName = modelsToTry[i];
     const callStart = Date.now();
+    const effectiveTimeout = Math.min(timeoutMs, remainingMs);
 
     try {
-      // Đặt timeout giới hạn chặt chẽ (mặc định 9s) để không bao giờ bị đứng hình chờ đợi
+      // Đặt timeout giới hạn chặt chẽ theo tổng deadline và giới hạn maxOutputTokens để kiểm soát chi phí
       const model = genAI.getGenerativeModel(
         {
           model: modelName,
           generationConfig: isJson
-            ? { responseMimeType: "application/json", temperature: 0.2 }
-            : { temperature: 0.7 }
+            ? { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens }
+            : { temperature: 0.7, maxOutputTokens }
         },
-        { timeout: timeoutMs }
+        { timeout: effectiveTimeout }
       );
 
       const response = await model.generateContent(parts);

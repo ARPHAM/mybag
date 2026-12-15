@@ -1252,7 +1252,18 @@ export default function YuiAssistant() {
     setBusy(true);
 
     try {
-      const res: any = await executeYuiActions(msg.plan.actions);
+      const res: any = await executeYuiActions(msg.plan.actions, (actIdx, actRes) => {
+        setMsgs((prev) => {
+          const copy = [...prev];
+          const cur = copy[idx];
+          if (!cur || cur.role !== 'yui' || !cur.plan) return prev;
+          const nextActions = [...cur.plan.actions];
+          if (!nextActions[actIdx]) return prev;
+          nextActions[actIdx] = { ...nextActions[actIdx], _executed: true, _executedResult: actRes };
+          copy[idx] = { ...cur, plan: { ...cur.plan, actions: nextActions } };
+          return copy;
+        });
+      });
       const results: any[] = res?.results ?? [];
 
       const hpRestored = results.filter(r => r.type === 'meal').reduce((s, r) => s + (r.hp || 0), 0);

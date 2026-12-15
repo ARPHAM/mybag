@@ -31,7 +31,15 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    const body = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Dữ liệu JSON không hợp lệ' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
+    }
     const { status, title, description, quest_rank, due_date } = body;
     const resolvedParams = await params;
     const taskId = resolvedParams.id;
@@ -107,19 +115,30 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         });
       }
     } else if (status && status !== 'COMPLETED' && task.status === 'COMPLETED') {
-      // Thu hồi EXP & MP khi hoàn tác Quest sang BẤT KỲ trạng thái nào khác COMPLETED (chống farm vô hạn)
+      // Thu hồi EXP & MP khi hoàn tác Quest sang BẤT KỲ trạng thái nào khác COMPLETED (atomic claim chống trừ 2 lần khi bấm đúp)
       if (!['PENDING', 'IN_PROGRESS', 'OVERDUE'].includes(status)) {
         return NextResponse.json({ error: 'Trạng thái không hợp lệ' }, { status: 400 });
       }
+      const claimedUndo = await Task.findOneAndUpdate(
+        { _id: taskId, user_id: decoded.userId, status: 'COMPLETED' },
+        {
+          $set: { status, mp_rewarded: 0, exp_rewarded: 0 },
+          $unset: { completed_at: 1 }
+        },
+        { returnDocument: 'before' }
+      );
+      if (!claimedUndo) {
+        return NextResponse.json({ message: 'Quest đã được hoàn tác trước đó', task });
+      }
       const user = await User.findById(decoded.userId);
       if (user) {
-        const penaltyExp = task.exp_rewarded !== undefined ? task.exp_rewarded : (EXP_REWARDS[task.quest_rank as keyof typeof EXP_REWARDS] || 50);
+        const penaltyExp = claimedUndo.exp_rewarded !== undefined ? claimedUndo.exp_rewarded : (EXP_REWARDS[claimedUndo.quest_rank as keyof typeof EXP_REWARDS] || 50);
         user.current_exp -= penaltyExp;
 
         // Chỉ hoàn lại hạn mức EXP ngày nếu task này được hoàn thành trong hôm nay (giờ VN)
         const vnNow = new Date(now.getTime() + 7 * 60 * 60 * 1000);
         const todayKey = `${vnNow.getUTCFullYear()}-${String(vnNow.getUTCMonth() + 1).padStart(2, '0')}-${String(vnNow.getUTCDate()).padStart(2, '0')}`;
-        const completedVn = task.completed_at ? new Date(new Date(task.completed_at).getTime() + 7 * 60 * 60 * 1000) : null;
+        const completedVn = claimedUndo.completed_at ? new Date(new Date(claimedUndo.completed_at).getTime() + 7 * 60 * 60 * 1000) : null;
         const completedKey = completedVn ? `${completedVn.getUTCFullYear()}-${String(completedVn.getUTCMonth() + 1).padStart(2, '0')}-${String(completedVn.getUTCDate()).padStart(2, '0')}` : '';
 
         if (completedKey === todayKey && user.last_task_exp_date === todayKey && user.today_task_exp) {
@@ -135,22 +154,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         }
         if (user.current_exp < 0) user.current_exp = 0;
 
-        const mpToDeduct = task.mp_rewarded || 50;
+        const mpToDeduct = Number(claimedUndo.mp_rewarded) || 0;
         user.current_mp = Math.max(0, user.current_mp - mpToDeduct);
         if (user.current_hp > user.max_hp) user.current_hp = user.max_hp;
         if (user.current_mp > user.max_mp) user.current_mp = user.max_mp;
 
         await user.save();
 
-        task.status = status;
-        task.completed_at = undefined;
-        task.mp_rewarded = 0;
-        task.exp_rewarded = 0;
-        await task.save();
-
+        const updatedTask = await Task.findOne({ _id: taskId, user_id: decoded.userId });
         return NextResponse.json({ 
           message: 'Đã hoàn tác Quest', 
-          task,
+          task: updatedTask,
           penalty: { expLost: penaltyExp, mpLost: mpToDeduct, leveledDown, newLevel: user.level }
         });
       }

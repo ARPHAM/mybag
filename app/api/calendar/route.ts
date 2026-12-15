@@ -32,6 +32,9 @@ export async function GET(req: Request) {
 
     const rangeStart = new Date(startStr);
     const rangeEnd = new Date(endStr);
+    if (isNaN(rangeStart.getTime()) || isNaN(rangeEnd.getTime())) {
+      return NextResponse.json({ error: 'Khoảng thời gian start/end không hợp lệ' }, { status: 400 });
+    }
 
     // Sử dụng helper dùng chung để mở rộng sự kiện & sự kiện lặp theo chuẩn múi giờ Việt Nam
     const resultEvents = await getExpandedCalendarEvents(decoded.userId, rangeStart, rangeEnd);
@@ -102,6 +105,9 @@ export async function POST(req: Request) {
         ? new Date(`${String(recurrence_end).trim()}T23:59:59.999+07:00`)
         : new Date(recurrence_end))
       : undefined;
+    if (resolvedRecurrenceEnd && isNaN(resolvedRecurrenceEnd.getTime())) {
+      return NextResponse.json({ error: 'Ngày kết thúc lặp không hợp lệ' }, { status: 400 });
+    }
 
     const newEvent = await CalendarEvent.create({
       user_id: decoded.userId,

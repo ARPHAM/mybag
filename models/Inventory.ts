@@ -40,8 +40,9 @@ const InventorySchema = new mongoose.Schema<IInventory>({
 
 InventorySchema.index({ user_id: 1, createdAt: -1 });
 InventorySchema.index({ user_id: 1, quantity: 1 });
+InventorySchema.index({ user_id: 1, expiryDate: 1 });
 
-if (mongoose.models.Inventory) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Inventory) {
   delete mongoose.models.Inventory;
 }
-export default mongoose.model<IInventory>('Inventory', InventorySchema);
+export default mongoose.models.Inventory || mongoose.model<IInventory>('Inventory', InventorySchema);

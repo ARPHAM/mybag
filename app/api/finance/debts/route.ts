@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import mongoose from 'mongoose';
 import dbConnect from '@/lib/db';
 import Debt from '@/models/Debt';
 import Wallet from '@/models/Wallet';
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const debts = await Debt.find({ user_id: decoded.userId }).sort({ createdAt: -1 });
+    const debts = await Debt.find({ user_id: decoded.userId }).sort({ createdAt: -1 }).limit(500).lean();
     return NextResponse.json(debts, {
       headers: {
         'Cache-Control': 'private, max-age=15, stale-while-revalidate=30', // Cache 15s
@@ -54,8 +55,11 @@ export async function POST(req: Request) {
     const { personName, type, amount, dueDate, wallet_id, date } = body || {};
 
     const cleanAmount = Math.round(Number(amount));
-    if (!personName || !type || !cleanAmount || !wallet_id || cleanAmount <= 0) {
+    if (!personName || (type !== 'lent' && type !== 'borrowed') || !cleanAmount || !wallet_id || cleanAmount <= 0) {
       return NextResponse.json({ error: 'Thông tin không hợp lệ' }, { status: 400 });
+    }
+    if (!mongoose.Types.ObjectId.isValid(String(wallet_id))) {
+      return NextResponse.json({ error: 'ID nguồn tiền không hợp lệ' }, { status: 400 });
     }
 
     const now = getRequestNow(req);
@@ -63,6 +67,7 @@ export async function POST(req: Request) {
     const parsedDueDate = dueDate ? (parseVnDateTime(dueDate, '12:00:00') ?? undefined) : undefined;
 
     let wallet;
+    let walletMutated = false;
     if (type === 'lent') {
       wallet = await Wallet.findOneAndUpdate(
         { _id: wallet_id, user_id: decoded.userId, balance: { $gte: cleanAmount } },
@@ -74,13 +79,15 @@ export async function POST(req: Request) {
         if (!exists) return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
         return NextResponse.json({ error: 'Số dư ví không đủ để cho vay' }, { status: 400 });
       }
-    } else if (type === 'borrowed') {
+      walletMutated = true;
+    } else {
       wallet = await Wallet.findOneAndUpdate(
         { _id: wallet_id, user_id: decoded.userId },
         { $inc: { balance: cleanAmount } },
         { returnDocument: 'after' }
       );
       if (!wallet) return NextResponse.json({ error: 'Nguồn tiền không tồn tại' }, { status: 404 });
+      walletMutated = true;
     }
 
     let txId;
@@ -110,17 +117,19 @@ export async function POST(req: Request) {
 
       return NextResponse.json(debt, { status: 201 });
     } catch (err: any) {
-      // Rollback ví và transaction nếu tạo Debt thất bại
-      if (type === 'lent') {
-        await Wallet.findOneAndUpdate(
-          { _id: wallet_id, user_id: decoded.userId },
-          { $inc: { balance: cleanAmount } }
-        );
-      } else {
-        await Wallet.findOneAndUpdate(
-          { _id: wallet_id, user_id: decoded.userId },
-          { $inc: { balance: -cleanAmount } }
-        );
+      // Chỉ rollback ví nếu thực sự đã thay đổi số dư trước đó
+      if (walletMutated) {
+        if (type === 'lent') {
+          await Wallet.findOneAndUpdate(
+            { _id: wallet_id, user_id: decoded.userId },
+            { $inc: { balance: cleanAmount } }
+          );
+        } else {
+          await Wallet.findOneAndUpdate(
+            { _id: wallet_id, user_id: decoded.userId },
+            { $inc: { balance: -cleanAmount } }
+          );
+        }
       }
       if (txId) {
         await Transaction.findByIdAndDelete(txId);
@@ -128,6 +137,7 @@ export async function POST(req: Request) {
       throw err;
     }
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('POST /api/finance/debts error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }

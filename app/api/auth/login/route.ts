@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import { signAccessToken, signRefreshToken } from '@/lib/auth';
+import { hashRefreshToken } from '@/lib/apiHelpers';
 import {
   RATE_LIMIT_PRESETS,
   clearRateLimit,
@@ -74,9 +75,9 @@ export async function POST(req: Request) {
     const accessToken = await signAccessToken({ userId: user._id.toString(), username: user.username });
     const refreshToken = await signRefreshToken({ userId: user._id.toString() });
 
-    // Save refresh token to user (keep up to 5 concurrent sessions)
+    // Save hashed refresh token to user (keep up to 5 concurrent sessions)
     user.refresh_tokens = user.refresh_tokens || [];
-    user.refresh_tokens.push(refreshToken);
+    user.refresh_tokens.push(hashRefreshToken(refreshToken));
     if (user.refresh_tokens.length > 5) {
       user.refresh_tokens = user.refresh_tokens.slice(-5);
     }
@@ -89,6 +90,7 @@ export async function POST(req: Request) {
       name: 'auth_token',
       value: accessToken,
       httpOnly: true,
+      sameSite: 'lax',
       path: '/',
       secure: process.env.NODE_ENV === 'production',
       maxAge: 60 * 15, // 15 minutes
@@ -98,6 +100,7 @@ export async function POST(req: Request) {
       name: 'refresh_token',
       value: refreshToken,
       httpOnly: true,
+      sameSite: 'lax',
       path: '/',
       secure: process.env.NODE_ENV === 'production',
       maxAge: 60 * 60 * 24 * 30, // 30 days

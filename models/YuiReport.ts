@@ -28,9 +28,9 @@ const YuiReportSchema = new mongoose.Schema<IYuiReport>(
 );
 
 YuiReportSchema.index({ user_id: 1, createdAt: -1 });
-YuiReportSchema.index({ status: 1 });
+YuiReportSchema.index({ status: 1, createdAt: -1 });
 
-if (mongoose.models.YuiReport) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.YuiReport) {
   delete mongoose.models.YuiReport;
 }
-export default mongoose.model<IYuiReport>('YuiReport', YuiReportSchema);
+export default mongoose.models.YuiReport || mongoose.model<IYuiReport>('YuiReport', YuiReportSchema);

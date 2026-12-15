@@ -43,5 +43,7 @@ const CalendarEventSchema = new mongoose.Schema<ICalendarEvent>({
 
 CalendarEventSchema.index({ user_id: 1, start_time: 1, end_time: 1 });
 CalendarEventSchema.index({ user_id: 1, is_recurring: 1 });
+CalendarEventSchema.index({ user_id: 1, parent_event_id: 1 });
+CalendarEventSchema.index({ user_id: 1, is_recurring: 1, exception_date: 1 });
 
 export default mongoose.models.CalendarEvent || mongoose.model<ICalendarEvent>('CalendarEvent', CalendarEventSchema);

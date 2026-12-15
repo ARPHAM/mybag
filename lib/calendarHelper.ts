@@ -63,26 +63,26 @@ export async function getExpandedCalendarEvents(
   rangeStart: Date,
   rangeEnd: Date
 ) {
-  // 1. Lấy tất cả sự kiện bình thường (không lặp) + ngoại lệ (exceptions) giao với khoảng xem HOẶC có exception_date trong khoảng
-  const normalAndExceptions = await CalendarEvent.find({
-    user_id: userId,
-    is_recurring: false,
-    $or: [
-      { start_time: { $lte: rangeEnd }, end_time: { $gte: rangeStart } },
-      { exception_date: { $gte: rangeStart, $lte: rangeEnd } }
-    ]
-  }).lean();
-
-  // 2. Lấy tất cả sự kiện lặp lại có khả năng xuất hiện trong khoảng đang xem
-  const recurringEvents = await CalendarEvent.find({
-    user_id: userId,
-    is_recurring: true,
-    start_time: { $lte: rangeEnd },
-    $or: [
-      { recurrence_end: null },
-      { recurrence_end: { $gte: rangeStart } }
-    ]
-  }).lean();
+  // 1 & 2. Lấy sự kiện thường/ngoại lệ và sự kiện lặp song song
+  const [normalAndExceptions, recurringEvents] = await Promise.all([
+    CalendarEvent.find({
+      user_id: userId,
+      is_recurring: false,
+      $or: [
+        { start_time: { $lte: rangeEnd }, end_time: { $gte: rangeStart } },
+        { exception_date: { $gte: rangeStart, $lte: rangeEnd } }
+      ]
+    }).lean(),
+    CalendarEvent.find({
+      user_id: userId,
+      is_recurring: true,
+      start_time: { $lte: rangeEnd },
+      $or: [
+        { recurrence_end: null },
+        { recurrence_end: { $gte: rangeStart } }
+      ]
+    }).lean()
+  ]);
 
   const generatedEvents: any[] = [];
   const ONE_DAY_MS = 24 * 60 * 60 * 1000;

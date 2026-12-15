@@ -27,7 +27,7 @@ export async function GET(req: Request) {
     const meals = await MealLog.find({
       user_id: decoded.userId,
       consumed_at: { $gte: sevenDaysAgo, $lte: todayEndVn }
-    }).sort({ consumed_at: 1 });
+    }).select('consumed_at calo protein fat carbs sugar').sort({ consumed_at: 1 }).lean();
 
     // Aggregate by date (YYYY-MM-DD theo múi giờ Việt Nam)
     const aggregated: Record<string, any> = {};

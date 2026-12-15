@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       ]
     });
 
-    const items = await ShoppingItem.find({ user_id: decoded.userId }).sort({ createdAt: -1 });
+    const items = await ShoppingItem.find({ user_id: decoded.userId }).sort({ createdAt: -1 }).limit(300).lean();
     return NextResponse.json(items, {
       headers: {
         'Cache-Control': 'private, max-age=15, stale-while-revalidate=30', // Cache 15s

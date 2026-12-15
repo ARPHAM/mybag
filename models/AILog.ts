@@ -18,4 +18,7 @@ const AILogSchema = new mongoose.Schema<IAILog>({
   timestamp: { type: Date, required: true, default: Date.now },
 });
 
+AILogSchema.index({ user_id: 1, timestamp: -1 });
+AILogSchema.index({ timestamp: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 90 });
+
 export default mongoose.models.AILog || mongoose.model<IAILog>('AILog', AILogSchema);

@@ -44,7 +44,7 @@ const DebtSchema = new mongoose.Schema<IDebt>({
 DebtSchema.index({ user_id: 1, createdAt: -1 });
 DebtSchema.index({ user_id: 1, status: 1, createdAt: -1 });
 
-if (mongoose.models.Debt) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Debt) {
   delete mongoose.models.Debt;
 }
-export default mongoose.model<IDebt>('Debt', DebtSchema);
+export default mongoose.models.Debt || mongoose.model<IDebt>('Debt', DebtSchema);

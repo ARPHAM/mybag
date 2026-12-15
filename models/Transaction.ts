@@ -28,8 +28,10 @@ const TransactionSchema = new mongoose.Schema<ITransaction>({
 
 TransactionSchema.index({ user_id: 1, date: -1 });
 TransactionSchema.index({ user_id: 1, type: 1, date: -1 });
+TransactionSchema.index({ user_id: 1, category: 1, date: -1 });
+TransactionSchema.index({ user_id: 1, wallet_id: 1, date: -1 });
 
-if (mongoose.models.Transaction) {
+if (process.env.NODE_ENV !== 'production' && mongoose.models.Transaction) {
   delete mongoose.models.Transaction;
 }
-export default mongoose.model<ITransaction>('Transaction', TransactionSchema);
+export default mongoose.models.Transaction || mongoose.model<ITransaction>('Transaction', TransactionSchema);

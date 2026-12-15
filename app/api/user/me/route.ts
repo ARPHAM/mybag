@@ -5,7 +5,7 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
-import { copyS3Object, deleteS3Object, BUCKET_NAME } from '@/lib/s3';
+import { copyS3Object, deleteS3Object, BUCKET_NAME, extractOwnedS3Key, isAppS3Url, isSafeImageUrl } from '@/lib/s3';
 import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export const dynamic = 'force-dynamic';
@@ -20,7 +20,7 @@ export async function GET(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const user = await User.findById(decoded.userId).select('-password_hash');
+    const user = await User.findById(decoded.userId).select('-password_hash -refresh_tokens');
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
     const now = getRequestNow(req);
@@ -117,30 +117,38 @@ export async function PUT(req: Request) {
     
     let oldAvatarKeyToDelete: string | null = null;
     if (body.avatar_url && body.avatar_url !== user.avatar_url) {
-      let finalAvatarUrl = body.avatar_url;
+      if (typeof body.avatar_url !== 'string' || !isSafeImageUrl(body.avatar_url)) {
+        return NextResponse.json({ error: 'URL ảnh đại diện không hợp lệ' }, { status: 400 });
+      }
+      let finalAvatarUrl = body.avatar_url.trim();
+      const userIdStr = String(user._id);
 
-      // 1. Nếu ảnh mới nằm trong thư mục temp/, copy sang avatars/
-      if (BUCKET_NAME && typeof body.avatar_url === 'string' && body.avatar_url.includes('.amazonaws.com/temp/')) {
+      // 1. Nếu ảnh mới nằm trong thư mục temp/ trên S3 của hệ thống, bắt buộc phải thuộc sở hữu user hiện tại rồi mới copy sang avatars/
+      if (BUCKET_NAME && isAppS3Url(finalAvatarUrl) && finalAvatarUrl.includes('/temp/')) {
+        const tempKey = extractOwnedS3Key(finalAvatarUrl, userIdStr, ['temp/']);
+        if (!tempKey) {
+          return NextResponse.json({ error: 'Không có quyền sử dụng tệp tạm này' }, { status: 403 });
+        }
         try {
-          const tempKey = body.avatar_url.split('.amazonaws.com/')[1];
-          // Chống path traversal và đảm bảo an toàn S3
-          if (tempKey && tempKey.startsWith('temp/') && !tempKey.includes('..')) {
-            const filename = tempKey.replace('temp/', '');
-            const newKey = `avatars/${user._id}-${Date.now()}-${filename.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-            
-            await copyS3Object(tempKey, newKey);
-            finalAvatarUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${newKey}`;
+          const filename = tempKey.slice('temp/'.length);
+          const newKey = `avatars/${userIdStr}-${Date.now()}-${filename.replace(/[^a-zA-Z0-9.-]/g, '_').replace(/\.{2,}/g, '_')}`;
+          const copied = await copyS3Object(tempKey, newKey);
+          if (!copied) {
+            return NextResponse.json({ error: 'Không thể lưu ảnh đại diện lên S3, vui lòng thử lại' }, { status: 502 });
           }
+          const region = process.env.AWS_REGION || 'ap-southeast-2';
+          finalAvatarUrl = `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${newKey}`;
         } catch (e) {
           console.error("Lỗi khi copy ảnh từ temp sang avatars:", e);
+          return NextResponse.json({ error: 'Không thể lưu ảnh đại diện lên S3, vui lòng thử lại' }, { status: 502 });
         }
       }
 
-      // 2. Ghi nhận ảnh cũ trên S3 để xóa SAU khi lưu DB thành công (tránh mất ảnh nếu đổi mật khẩu sai)
-      if (user.avatar_url && user.avatar_url.includes('.amazonaws.com/avatars/')) {
-        const oldKey = user.avatar_url.split('.amazonaws.com/')[1];
-        if (oldKey && oldKey.startsWith('avatars/') && !oldKey.includes('..')) {
-          oldAvatarKeyToDelete = oldKey;
+      // 2. Ghi nhận ảnh cũ trên S3 để xóa SAU khi lưu DB thành công (chỉ xóa nếu đúng key thuộc user hiện tại)
+      if (user.avatar_url) {
+        const ownedOldKey = extractOwnedS3Key(user.avatar_url, userIdStr, ['avatars/']);
+        if (ownedOldKey) {
+          oldAvatarKeyToDelete = ownedOldKey;
         }
       }
 
@@ -166,36 +174,37 @@ export async function PUT(req: Request) {
 
     // Nâng cấp phân hệ hình nền đa thiết bị (Desktop vs Mobile) + lưu bền vững từ temp/ -> wallpapers/
     const oldWallpaperKeysToDelete: string[] = [];
-    const persistWallpaperFromTemp = async (rawUrl: string, slot: 'desktop' | 'mobile', previousUrl?: string): Promise<string> => {
+    const userIdStr = String(user._id);
+    const persistWallpaperFromTemp = async (rawUrl: string, slot: 'desktop' | 'mobile', previousUrl?: string): Promise<{ url?: string; error?: string; status?: number }> => {
       const cleanUrl = rawUrl.trim();
+      if (!isSafeImageUrl(cleanUrl)) {
+        return { error: `URL ảnh nền ${slot} không hợp lệ`, status: 400 };
+      }
       let finalUrl = cleanUrl;
 
-      if (BUCKET_NAME && cleanUrl && cleanUrl.includes('.amazonaws.com/temp/')) {
-        try {
-          const tempKey = cleanUrl.split('.amazonaws.com/')[1];
-          if (tempKey && tempKey.startsWith('temp/') && !tempKey.includes('..')) {
-            const filename = tempKey.replace('temp/', '');
-            const newKey = `wallpapers/${user._id}-${slot}-${Date.now()}-${filename.replace(/[^a-zA-Z0-9.-]/g, '_')}`;
-            await copyS3Object(tempKey, newKey);
-            finalUrl = `https://${BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${newKey}`;
-          }
-        } catch (e) {
-          console.error(`Lỗi khi copy ảnh nền ${slot} từ temp sang wallpapers:`, e);
+      if (BUCKET_NAME && cleanUrl && isAppS3Url(cleanUrl) && cleanUrl.includes('/temp/')) {
+        const tempKey = extractOwnedS3Key(cleanUrl, userIdStr, ['temp/']);
+        if (!tempKey) {
+          return { error: `Không có quyền sử dụng tệp ảnh nền tạm (${slot})`, status: 403 };
+        }
+        const filename = tempKey.slice('temp/'.length);
+        const newKey = `wallpapers/${userIdStr}-${slot}-${Date.now()}-${filename.replace(/[^a-zA-Z0-9.-]/g, '_').replace(/\.{2,}/g, '_')}`;
+        const copied = await copyS3Object(tempKey, newKey);
+        if (!copied) {
+          return { error: `Không thể lưu ảnh nền ${slot} lên S3, vui lòng thử lại`, status: 502 };
+        }
+        const region = process.env.AWS_REGION || 'ap-southeast-2';
+        finalUrl = `https://${BUCKET_NAME}.s3.${region}.amazonaws.com/${newKey}`;
+      }
+
+      if (previousUrl && previousUrl !== finalUrl) {
+        const ownedOldKey = extractOwnedS3Key(previousUrl, userIdStr, ['wallpapers/']);
+        if (ownedOldKey) {
+          oldWallpaperKeysToDelete.push(ownedOldKey);
         }
       }
 
-      if (
-        previousUrl &&
-        previousUrl !== finalUrl &&
-        previousUrl.includes('.amazonaws.com/wallpapers/')
-      ) {
-        const oldKey = previousUrl.split('.amazonaws.com/')[1];
-        if (oldKey && oldKey.startsWith('wallpapers/') && !oldKey.includes('..')) {
-          oldWallpaperKeysToDelete.push(oldKey);
-        }
-      }
-
-      return finalUrl;
+      return { url: finalUrl };
     };
 
     if (body.custom_wallpapers) {
@@ -206,13 +215,19 @@ export async function PUT(req: Request) {
         ? body.custom_wallpapers.mobile
         : (user.custom_wallpapers?.mobile || '');
 
-      const desktop = await persistWallpaperFromTemp(rawDesktop, 'desktop', user.custom_wallpapers?.desktop);
-      const mobile = await persistWallpaperFromTemp(rawMobile, 'mobile', user.custom_wallpapers?.mobile);
+      const desktopRes = await persistWallpaperFromTemp(rawDesktop, 'desktop', user.custom_wallpapers?.desktop);
+      if (desktopRes.error) {
+        return NextResponse.json({ error: desktopRes.error }, { status: desktopRes.status || 400 });
+      }
+      const mobileRes = await persistWallpaperFromTemp(rawMobile, 'mobile', user.custom_wallpapers?.mobile);
+      if (mobileRes.error) {
+        return NextResponse.json({ error: mobileRes.error }, { status: mobileRes.status || 400 });
+      }
       const overlay_dim = typeof body.custom_wallpapers.overlay_dim === 'number'
         ? Math.max(0.1, Math.min(0.99, body.custom_wallpapers.overlay_dim))
         : (user.custom_wallpapers?.overlay_dim ?? 0.6);
 
-      user.custom_wallpapers = { desktop, mobile, overlay_dim };
+      user.custom_wallpapers = { desktop: desktopRes.url ?? '', mobile: mobileRes.url ?? '', overlay_dim };
     }
 
     // Đồng bộ màu chủ đề (theme_color) & cỡ chữ hỗ trợ đọc (font_scale) đa thiết bị (v1.2)

@@ -34,7 +34,7 @@ export async function verifyToken(token: string, expectedType: 'access' | 'refre
   try {
     const { payload } = await jwtVerify(token, getJwtSecretKey());
     const tokenType = payload.token_type as string | undefined;
-    if (expectedType && tokenType && tokenType !== expectedType) {
+    if (expectedType && tokenType !== expectedType) {
       return null;
     }
     return payload as { userId: string; username?: string; token_type?: string };

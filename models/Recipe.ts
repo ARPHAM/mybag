@@ -16,5 +16,7 @@ const RecipeSchema = new mongoose.Schema<IRecipe>({
   created_at: { type: Date, required: true, default: Date.now },
 });
 
+RecipeSchema.index({ user_id: 1, created_at: -1 });
+
 export default mongoose.models.Recipe || mongoose.model<IRecipe>('Recipe', RecipeSchema);
 

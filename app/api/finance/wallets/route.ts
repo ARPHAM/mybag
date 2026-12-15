@@ -17,7 +17,7 @@ export async function GET(req: Request) {
     const decoded = await verifyToken(token);
     if (!decoded) return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
 
-    const wallets = await Wallet.find({ user_id: decoded.userId }).sort({ createdAt: 1 });
+    const wallets = await Wallet.find({ user_id: decoded.userId }).sort({ createdAt: 1 }).lean();
     return NextResponse.json(wallets, {
       headers: {
         'Cache-Control': 'private, max-age=15, stale-while-revalidate=30', // Cache 15s
@@ -67,6 +67,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json(wallet, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Server Error' }, { status: 500 });
+    console.error('POST /api/finance/wallets error:', error);
+    return NextResponse.json({ error: 'Server Error' }, { status: 500 });
   }
 }
