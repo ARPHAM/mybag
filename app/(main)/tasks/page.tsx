@@ -79,7 +79,8 @@ export default function TasksPage() {
     description: '',
     quest_rank: 'C',
     due_date_date: '',
-    due_date_time: '23:59'
+    due_date_time: '23:59',
+    is_daily: false
   });
 
   const toggleTask = async (task: Task) => {
@@ -132,7 +133,8 @@ export default function TasksPage() {
       description: '', 
       quest_rank: 'C', 
       due_date_date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0],
-      due_date_time: '23:59'
+      due_date_time: '23:59',
+      is_daily: false
     });
     setIsModalOpen(true);
   };
@@ -150,7 +152,8 @@ export default function TasksPage() {
       description: task.description || '',
       quest_rank: task.quest_rank,
       due_date_date: datePart,
-      due_date_time: timePart
+      due_date_time: timePart,
+      is_daily: Boolean(task.is_daily)
     });
     setIsModalOpen(true);
   };
@@ -184,14 +187,16 @@ export default function TasksPage() {
           title: formData.title,
           description: formData.description,
           quest_rank: formData.quest_rank,
-          due_date: finalDueDate
+          due_date: finalDueDate,
+          is_daily: formData.is_daily
         });
       } else {
         await createTask({ 
           title: formData.title, 
           description: formData.description,
           quest_rank: formData.quest_rank, 
-          due_date: finalDueDate 
+          due_date: finalDueDate,
+          is_daily: formData.is_daily
         });
       }
       closeModal();
@@ -545,6 +550,18 @@ export default function TasksPage() {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className={styles.formGroup}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', color: '#ffcc66', fontSize: '0.84rem', fontWeight: 600 }}>
+              <input
+                type="checkbox"
+                checked={formData.is_daily}
+                onChange={(e) => setFormData({ ...formData, is_daily: e.target.checked })}
+                style={{ width: 16, height: 16 }}
+              />
+              <span>Thói quen hàng ngày (Daily Quest — tự làm mới mỗi ngày & tính chuỗi Streak)</span>
+            </label>
           </div>
 
           <div className={styles.modalFooter}>

@@ -2,8 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Wallet, CheckSquare, Calendar, Package } from 'lucide-react';
+import { Wallet, CheckSquare, Calendar, Package, Sparkles } from 'lucide-react';
 import SaoSummaryCard from '@/app/components/SaoSummaryCard';
+import SaoButton from '@/app/components/SaoButton';
+import WeeklyDigestModal from './WeeklyDigestModal';
 import { getWallets, getTransactions, getInventory } from '@/app/(main)/finance/api';
 import { getTasks } from '@/app/(main)/tasks/api';
 import { getEvents } from '@/app/(main)/calendar/api';
@@ -49,6 +51,7 @@ export default function DailyCommandCenter() {
   const { language } = useI18n();
   const [summary, setSummary] = useState<CommandSummary>(INITIAL_SUMMARY);
   const [loaded, setLoaded] = useState(false);
+  const [digestOpen, setDigestOpen] = useState(false);
 
   const loadSummary = useCallback(async (force = false) => {
     const todayStr = getVnDateStr();
@@ -131,18 +134,29 @@ export default function DailyCommandCenter() {
   return (
     <section className={styles.hubSection} aria-label="Daily Command Center">
       <div className={styles.hubHeader}>
-        <span className={styles.hubTitle}>
-          {language === 'en' ? 'TODAY COMMAND CENTER' : 'TRUNG TÂM ĐIỀU HÀNH HÔM NAY'}
-        </span>
-        <span className={styles.hubSub}>
-          {loaded
-            ? language === 'en'
-              ? 'Tap any module to jump in'
-              : 'Chạm vào thẻ để mở nhanh'
-            : language === 'en'
-              ? 'Syncing telemetry...'
-              : 'Đang đồng bộ dữ liệu...'}
-        </span>
+        <div>
+          <span className={styles.hubTitle}>
+            {language === 'en' ? 'TODAY COMMAND CENTER' : 'TRUNG TÂM ĐIỀU HÀNH HÔM NAY'}
+          </span>
+          <span className={styles.hubSub} style={{ marginLeft: 10 }}>
+            {loaded
+              ? language === 'en'
+                ? 'Tap any module to jump in'
+                : 'Chạm vào thẻ để mở nhanh'
+              : language === 'en'
+                ? 'Syncing telemetry...'
+                : 'Đang đồng bộ dữ liệu...'}
+          </span>
+        </div>
+        <SaoButton
+          type="button"
+          variant="primary"
+          onClick={() => setDigestOpen(true)}
+          style={{ fontSize: '0.74rem', padding: '5px 10px' }}
+        >
+          <Sparkles size={13} />
+          <span>{language === 'en' ? 'Weekly Digest' : 'Tổng kết tuần / tháng'}</span>
+        </SaoButton>
       </div>
 
       <div className={styles.hubGrid}>
@@ -212,6 +226,7 @@ export default function DailyCommandCenter() {
           onClick={() => router.push(summary.expiringSoonCount > 0 ? '/menu?tab=inventory' : '/shopping')}
         />
       </div>
+      <WeeklyDigestModal isOpen={digestOpen} onClose={() => setDigestOpen(false)} />
     </section>
   );
 }

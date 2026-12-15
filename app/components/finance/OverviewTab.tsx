@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import NetWorthCard from './NetWorthCard';
+import RecurringBillsPanel from './RecurringBillsPanel';
 import SaoFab from '../SaoFab';
 import SaoLoading from '../SaoLoading';
 import styles from '@/app/(main)/finance/finance.module.css';
@@ -36,6 +37,8 @@ export default function OverviewTab({ wallets, transactions, formatMoney, onAddT
       />
 
       <FinanceCharts transactions={transactions} formatMoney={formatMoney} />
+
+      <RecurringBillsPanel wallets={wallets} formatMoney={formatMoney} />
 
       <SaoFab
         title="Thêm giao dịch"

@@ -74,6 +74,15 @@ export const deleteBudget = (id: string) => axiosClient.delete(`/api/finance/bud
 export const deleteDebt = (id: string) => axiosClient.delete(`/api/finance/debts/${id}`);
 export const deleteInventory = (id: string) => axiosClient.delete(`/api/finance/inventory/${id}`);
 
+// RECURRING BILLS
+export const getRecurringBills = (force = false) =>
+  axiosClient.get(`/api/finance/recurring${force ? `?_t=${Date.now()}` : ''}`);
+export const createRecurringBill = (data: any) => axiosClient.post('/api/finance/recurring', data);
+export const updateRecurringBill = (id: string, data: any) => axiosClient.put(`/api/finance/recurring/${id}`, data);
+export const deleteRecurringBill = (id: string) => axiosClient.delete(`/api/finance/recurring/${id}`);
+export const payRecurringBill = (id: string, wallet_id?: string) =>
+  axiosClient.post(`/api/finance/recurring/${id}/pay`, wallet_id ? { wallet_id } : {});
+
 // SMART EXPENSE AI
 export const parseSmartExpense = (text: string) => axiosClient.post('/api/ai/yui', { text });
 export const executeSmartExpense = executeActionsViaStandardApis;

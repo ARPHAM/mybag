@@ -12,6 +12,8 @@ import {
   createMeal, getWallets, updateMeal, deleteMeal,
   createInventory, updateInventory, deleteInventory, cleanupExpiredInventory, createTransaction
 } from './api';
+import { createShoppingItem } from '../shopping/api';
+import { SAO_EVENTS, emitSaoEvent } from '@/lib/saoEvents';
 import InventoryTab from '@/app/components/menu/InventoryTab';
 import MealHistoryTab from '@/app/components/menu/MealHistoryTab';
 import RecipesTab from '@/app/components/menu/RecipesTab';
@@ -535,6 +537,43 @@ export default function MenuPage() {
     }
   };
 
+  const handleAddInventoryToShopping = async (item: InventoryItem) => {
+    try {
+      await createShoppingItem({
+        name: item.name,
+        category: 'food',
+        quantity: item.originalQuantity && item.originalQuantity > 0 ? item.originalQuantity : 1,
+        unit: item.unit || (item.category === 'spices' ? 'hộp' : 'kg'),
+      });
+      emitSaoEvent(SAO_EVENTS.SHOPPING_UPDATED);
+      showAlert(`Đã thêm "${item.name}" vào danh sách Đi chợ!`);
+    } catch (e: any) {
+      showAlert(e?.message || 'Lỗi thêm vào danh sách đi chợ');
+    }
+  };
+
+  const openCookFromExpiringItems = (items: InventoryItem[]) => {
+    setEditingRecipe(null);
+    setEditingMeal(null);
+    setModalType('meal');
+    setFormName(items.length === 1 ? `Món từ ${items[0].name}` : `Món tận dụng (${items.slice(0, 2).map(i => i.name).join(' + ')})`);
+    setFormCookSource('home');
+    setFormDate(toVnDateString());
+    setFormCost('');
+    setFormWalletId('');
+    setFormActualIngredients('');
+    setFormImageUrl('');
+    setSelectedIngredients(
+      items.map((item) => ({
+        invId: item.id,
+        qty: item.quantity,
+        name: item.name,
+        unit: item.unit,
+      }))
+    );
+    setIsModalOpen(true);
+  };
+
   const handleCleanupExpired = async () => {
     if (isCleaningExpired) return;
     setIsCleaningExpired(true);
@@ -942,6 +981,7 @@ export default function MenuPage() {
             onEdit={openEditInventoryModal}
             onUpdateQty={handleUpdateInventoryQty}
             onUpdateStockStatus={handleUpdateStockStatus}
+            onAddToShopping={handleAddInventoryToShopping}
             onCleanupExpired={handleCleanupExpired}
             isCleaningExpired={isCleaningExpired}
             onScanBill={handleScanBill}
@@ -950,7 +990,9 @@ export default function MenuPage() {
           /* TAB 3: CÔNG THỨC NẤU ĂN */
           <RecipesTab
             recipes={recipes}
+            inventory={inventory}
             onCookRecipe={openCookModal}
+            onCookExpiringItems={openCookFromExpiringItems}
             onEditRecipe={openEditRecipeModal}
             onDeleteRecipe={(r) => setRecipeToDelete(r)}
             onAddRecipe={openGlobalAddModal}

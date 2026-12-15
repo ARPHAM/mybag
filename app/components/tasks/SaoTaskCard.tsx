@@ -150,6 +150,27 @@ export default function SaoTaskCard({
           <span className={`${styles.rankBadge} ${styles[`rank_${task.quest_rank}`]}`}>
             « RANK {task.quest_rank} »
           </span>
+
+          {/* Daily Quest & Streak Badge */}
+          {task.is_daily && (
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                padding: '2px 7px',
+                background: 'rgba(255, 170, 0, 0.14)',
+                border: '1px solid rgba(255, 170, 0, 0.45)',
+                color: '#ffcc66',
+                letterSpacing: '0.4px',
+              }}
+              title="Nhiệm vụ thói quen lặp hàng ngày"
+            >
+              DAILY {(task.streak || 0) > 0 ? `• 🔥 ${task.streak}` : ''}
+            </span>
+          )}
         </div>
 
         {/* Cụm nút tương tác: Sửa & Xóa */}

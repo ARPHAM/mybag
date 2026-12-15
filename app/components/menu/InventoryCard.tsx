@@ -2,9 +2,9 @@
 
 import React from 'react';
 import {
-  Edit3, Wheat, Package, Wallet, ShieldAlert,
+  Edit3, Wheat, Wallet, ShieldAlert,
   Minus, Plus, Flame, Gift, CheckCircle2,
-  XCircle, AlertCircle, AlertTriangle
+  XCircle, AlertCircle, AlertTriangle, ShoppingCart
 } from 'lucide-react';
 import styles from './InventoryCard.module.css';
 import type { InventoryItem } from '@/lib/types';
@@ -16,6 +16,7 @@ export interface InventoryCardProps {
   onEdit: (item: InventoryItem) => void;
   onUpdateQty: (id: string, delta: number) => void;
   onUpdateStockStatus?: (id: string, status: 'stable' | 'low' | 'out') => void;
+  onAddToShopping?: (item: InventoryItem) => void;
 }
 
 export default function InventoryCard({
@@ -24,8 +25,9 @@ export default function InventoryCard({
   onEdit,
   onUpdateQty,
   onUpdateStockStatus,
+  onAddToShopping,
 }: InventoryCardProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const isSpice = item.category === 'spices';
 
   // Smart fractional stepper (v1.1): kg/l ±0.25, g/ml ±100, đơn vị đếm ±1
@@ -157,6 +159,34 @@ export default function InventoryCard({
           <div className={styles.warningBadge}>
             <ShieldAlert size={12} /> HSD: {item.expiryDate}
           </div>
+        )}
+
+        {/* Nút xoay vòng 1 chạm: Đồ hết / Gia vị sắp hết -> Đẩy sang Đi chợ */}
+        {onAddToShopping && (isSpice ? (resolvedStatus === 'low' || resolvedStatus === 'out') : item.quantity <= 0) && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddToShopping(item);
+            }}
+            style={{
+              marginTop: 6,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '5px 10px',
+              fontSize: '0.74rem',
+              fontWeight: 700,
+              color: '#00f0ff',
+              background: 'rgba(0, 240, 255, 0.12)',
+              border: '1px solid rgba(0, 240, 255, 0.45)',
+              cursor: 'pointer',
+              alignSelf: 'flex-start',
+            }}
+          >
+            <ShoppingCart size={12} />
+            <span>{language === 'en' ? 'Add to Shopping' : '+ Thêm vào Đi chợ'}</span>
+          </button>
         )}
       </div>
 

@@ -14,6 +14,7 @@ import SaoFab from '@/app/components/SaoFab';
 import SaoConfirmModal from '@/app/components/SaoConfirmModal';
 import CalendarEventCard from '@/app/components/calendar/CalendarEventCard';
 import CalendarQuestCard from '@/app/components/calendar/CalendarQuestCard';
+import CalendarFinanceStrip from '@/app/components/calendar/CalendarFinanceStrip';
 import { Plus, Calendar, Edit2, Trash2, PauseCircle, Clock, Columns3, CalendarDays, Award, CheckCircle2, AlertTriangle } from 'lucide-react';
 import styles from './calendar.module.css';
 import { useSaoAlert } from '../../contexts/AlertContext';
@@ -382,6 +383,8 @@ export default function CalendarPage() {
             <SaoLoading text="SCANNING TIMELINE..." />
           </div>
         )}
+
+        <CalendarFinanceStrip selectedDate={selectedDate} />
 
         {viewMode === 'day' && (
           <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 lg:gap-4 overflow-hidden">

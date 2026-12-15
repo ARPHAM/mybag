@@ -7,6 +7,7 @@ import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { getExpForNextLevel, MAX_LEVEL } from '@/lib/gameLevel';
 import { getRequestNow } from '@/lib/simClock';
+import { getVnDateStr } from '@/lib/vnTime';
 
 const EXP_REWARDS = {
   S: 1000,
@@ -40,7 +41,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (!body || typeof body !== 'object') {
       return NextResponse.json({ error: 'Dữ liệu không hợp lệ' }, { status: 400 });
     }
-    const { status, title, description, quest_rank, due_date } = body;
+    const { status, title, description, quest_rank, due_date, is_daily } = body;
     const resolvedParams = await params;
     const taskId = resolvedParams.id;
     if (!mongoose.Types.ObjectId.isValid(taskId)) {
@@ -53,11 +54,27 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     }
 
     const now = getRequestNow(req);
+    const todayVnKey = getVnDateStr(now);
+    const yesterdayVnKey = getVnDateStr(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+
     // Nếu chuyển status thành COMPLETED (chống race condition bằng atomic claim)
     if (status === 'COMPLETED' && task.status !== 'COMPLETED') {
+      const dailyUpdate: Record<string, any> = { status: 'COMPLETED', completed_at: now };
+      if (task.is_daily) {
+        const prevDate = task.last_completed_date || '';
+        const nextStreak =
+          prevDate === yesterdayVnKey
+            ? (task.streak || 0) + 1
+            : prevDate === todayVnKey
+              ? Math.max(1, task.streak || 1)
+              : 1;
+        dailyUpdate.streak = nextStreak;
+        dailyUpdate.last_completed_date = todayVnKey;
+      }
+
       const claimed = await Task.findOneAndUpdate(
         { _id: taskId, user_id: decoded.userId, status: { $ne: 'COMPLETED' } },
-        { $set: { status: 'COMPLETED', completed_at: now } },
+        { $set: dailyUpdate },
         { returnDocument: 'after' }
       );
       if (!claimed) {
@@ -119,11 +136,17 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       if (!['PENDING', 'IN_PROGRESS', 'OVERDUE'].includes(status)) {
         return NextResponse.json({ error: 'Trạng thái không hợp lệ' }, { status: 400 });
       }
+      const undoSet: Record<string, any> = { status, mp_rewarded: 0, exp_rewarded: 0 };
+      const undoUnset: Record<string, any> = { completed_at: 1 };
+      if (task.is_daily && task.last_completed_date === todayVnKey) {
+        undoSet.streak = Math.max(0, (task.streak || 1) - 1);
+        undoUnset.last_completed_date = 1;
+      }
       const claimedUndo = await Task.findOneAndUpdate(
         { _id: taskId, user_id: decoded.userId, status: 'COMPLETED' },
         {
-          $set: { status, mp_rewarded: 0, exp_rewarded: 0 },
-          $unset: { completed_at: 1 }
+          $set: undoSet,
+          $unset: undoUnset
         },
         { returnDocument: 'before' }
       );
@@ -193,6 +216,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         task.quest_rank = quest_rank;
       }
       
+      if (is_daily !== undefined) {
+        task.is_daily = Boolean(is_daily);
+      }
       if (due_date) {
         const d = new Date(due_date);
         if (isNaN(d.getTime())) {

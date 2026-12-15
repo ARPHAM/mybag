@@ -23,6 +23,7 @@ interface Props {
   onEdit: (item: InventoryItem) => void;
   onUpdateQty: (id: string, delta: number) => void;
   onUpdateStockStatus?: (id: string, status: 'stable' | 'low' | 'out') => void;
+  onAddToShopping?: (item: InventoryItem) => void;
   onCleanupExpired?: () => void;
   isCleaningExpired?: boolean;
   onScanBill: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -37,6 +38,7 @@ export default function InventoryTab({
   onEdit,
   onUpdateQty,
   onUpdateStockStatus,
+  onAddToShopping,
   onCleanupExpired,
   isCleaningExpired = false,
   onScanBill
@@ -158,6 +160,7 @@ export default function InventoryTab({
               onEdit={onEdit}
               onUpdateQty={onUpdateQty}
               onUpdateStockStatus={onUpdateStockStatus}
+              onAddToShopping={onAddToShopping}
             />
           ))}
         </div>

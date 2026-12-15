@@ -11,6 +11,9 @@ export interface ITask extends mongoose.Document {
   mp_penalty_applied: boolean;
   mp_rewarded?: number;
   exp_rewarded?: number;
+  is_daily?: boolean;
+  streak?: number;
+  last_completed_date?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -36,6 +39,9 @@ const TaskSchema = new mongoose.Schema<ITask>({
   mp_penalty_applied: { type: Boolean, required: true, default: false },
   mp_rewarded: { type: Number, default: 0 },
   exp_rewarded: { type: Number, default: 0 },
+  is_daily: { type: Boolean, default: false },
+  streak: { type: Number, default: 0 },
+  last_completed_date: { type: String },
 }, { timestamps: true });
 
 TaskSchema.index({ user_id: 1, status: 1, due_date: 1 });
