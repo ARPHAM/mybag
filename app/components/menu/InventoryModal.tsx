@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { CheckCircle2, Trash2 } from 'lucide-react';
 import SaoInput from '@/app/components/SaoInput';
 import SaoButton from '@/app/components/SaoButton';
@@ -9,6 +9,7 @@ import SaoDatePicker from '@/app/components/SaoDatePicker';
 import CyberCheckbox from './CyberCheckbox';
 import { InventoryItem } from '@/lib/types';
 import { INVENTORY_UNIT_OPTIONS, getInventoryCategoryOptions } from '@/lib/constants';
+import { getVnDateStr } from '@/lib/vnTime';
 import { useI18n } from '@/lib/i18n';
 import styles from './MenuModals.module.css';
 
@@ -26,19 +27,44 @@ export interface InventoryFormState {
 }
 
 export interface InventoryModalProps {
-  inventoryForm: InventoryFormState;
-  setInventoryForm: React.Dispatch<React.SetStateAction<InventoryFormState>>;
   editingInventoryItem: InventoryItem | null;
   wallets: { _id: string; name: string; balance: number }[];
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (formData: InventoryFormState) => void | Promise<void>;
   onDelete?: () => void;
   formatMoney: (val: number) => string;
   isSubmitting?: boolean;
 }
 
+function buildInitialForm(item: InventoryItem | null): InventoryFormState {
+  if (!item) {
+    return {
+      name: '',
+      category: 'food',
+      stock_status: 'stable',
+      quantity: '1',
+      unit: 'kg',
+      purchaseDate: getVnDateStr(),
+      expiryDate: '',
+      isGift: false,
+      totalValue: '',
+      wallet_id: ''
+    };
+  }
+  return {
+    name: item.name,
+    category: item.category || 'food',
+    stock_status: item.stock_status || (item.quantity <= 0 ? 'out' : item.quantity <= 2 ? 'low' : 'stable'),
+    quantity: item.quantity !== undefined ? item.quantity.toString() : '1',
+    unit: item.unit || 'kg',
+    purchaseDate: item.purchaseDate ? getVnDateStr(item.purchaseDate) : getVnDateStr(),
+    expiryDate: item.expiryDate ? getVnDateStr(item.expiryDate) : '',
+    isGift: !!item.isGift,
+    totalValue: item.totalValue !== undefined && item.totalValue !== null ? item.totalValue.toString() : '',
+    wallet_id: item.wallet_id || ''
+  };
+}
+
 export default function InventoryModal({
-  inventoryForm,
-  setInventoryForm,
   editingInventoryItem,
   wallets,
   onSubmit,
@@ -47,10 +73,21 @@ export default function InventoryModal({
   isSubmitting = false
 }: InventoryModalProps) {
   const { t } = useI18n();
+  const [inventoryForm, setInventoryForm] = useState<InventoryFormState>(() => buildInitialForm(editingInventoryItem));
+
+  useEffect(() => {
+    setInventoryForm(buildInitialForm(editingInventoryItem));
+  }, [editingInventoryItem]);
+
   const isSpice = inventoryForm.category === 'spices';
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit(inventoryForm);
+  };
+
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={handleSubmit}>
       {/* TÊN NGUYÊN LIỆU */}
       <div className={styles.formGroup}>
         <label className={styles.formLabel}>{t('menu.itemName')}</label>

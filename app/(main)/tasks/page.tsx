@@ -3,17 +3,12 @@
 import { useState, useEffect, useMemo } from 'react';
 import { 
   CheckSquare, 
-  Check, 
   Plus, 
   Edit2, 
-  Trash2, 
   AlertTriangle, 
-  X, 
   Clock, 
   Filter,
-  Flame, 
-  Award,
-  Sparkles
+  Award
 } from 'lucide-react';
 import styles from './tasks.module.css';
 import SaoModal from '@/app/components/SaoModal';
@@ -29,6 +24,8 @@ import SaoFab from '@/app/components/SaoFab';
 import SaoConfirmModal from '@/app/components/SaoConfirmModal';
 import { useSaoAlert } from '../../contexts/AlertContext';
 import { useI18n } from '../../contexts/I18nContext';
+import { SAO_EVENTS, emitSaoEvent } from '@/lib/saoEvents';
+import { useSaoEventRefresh } from '@/hooks/useSaoEventRefresh';
 import { getTasks, createTask, updateTask, deleteTask } from './api';
 
 import { Task } from '@/lib/types';
@@ -54,10 +51,11 @@ export default function TasksPage() {
 
   useEffect(() => {
     fetchTasks();
-    const handleUpdate = () => fetchTasks(true);
-    window.addEventListener('sao-tasks-updated', handleUpdate);
-    return () => window.removeEventListener('sao-tasks-updated', handleUpdate);
   }, []);
+
+  useSaoEventRefresh(SAO_EVENTS.TASKS_UPDATED, () => {
+    fetchTasks(true);
+  });
 
   const fetchTasks = async (force = false) => {
     try {
@@ -99,7 +97,7 @@ export default function TasksPage() {
       } else if (data.penalty?.leveledDown) {
         showAlert(`${t('tasks.levelDown')} ${data.penalty.newLevel}!`);
       }
-      window.dispatchEvent(new CustomEvent('sao-user-updated'));
+      emitSaoEvent(SAO_EVENTS.USER_UPDATED);
       fetchTasks(true);
     } catch (err) {
       console.error(err);

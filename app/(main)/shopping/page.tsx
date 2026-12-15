@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { ShoppingCart, Plus, CheckSquare, Clock, Award, CheckCircle2 } from 'lucide-react';
+import Link from 'next/link';
+import { ShoppingCart, CheckSquare, Clock, Award, CheckCircle2, Package } from 'lucide-react';
 import SaoLoading from '@/app/components/SaoLoading';
 import SaoTabs from '@/app/components/SaoTabs';
 import SaoSearchInput from '@/app/components/SaoSearchInput';
@@ -354,6 +355,14 @@ export default function ShoppingPage() {
             >
               {t('shopping.completed', 'Đã mua')} ({completedCount})
             </button>
+            <Link
+              href="/menu?tab=inventory"
+              className={styles.statusPill}
+              style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+            >
+              <Package size={13} />
+              <span>{t('menu.inventoryTab', 'Kho đồ')}</span>
+            </Link>
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -17,16 +18,20 @@ import {
 } from 'lucide-react';
 import { AlertProvider } from '../contexts/AlertContext';
 import { I18nProvider, useI18n } from '../contexts/I18nContext';
+import { UserContextProvider, AppUser } from '../contexts/UserContext';
 import { getUserProfile } from './api';
 import SaoAlert from '@/app/components/SaoAlert';
-import YuiAssistant from '@/app/components/yui/YuiAssistant';
 import SaoHeaderStatus from '@/app/components/layout/SaoHeaderStatus';
 import styles from './layout.module.css';
+
+const YuiAssistant = dynamic(() => import('@/app/components/yui/YuiAssistant'), {
+  ssr: false,
+});
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useI18n();
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<AppUser | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
 
@@ -34,14 +39,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     setMobileMoreOpen(false);
   }, [pathname]);
 
-  useEffect(() => {
-    fetchUser();
-    const handleUserUpdate = () => fetchUser(true);
-    window.addEventListener('sao-user-updated', handleUserUpdate);
-    return () => window.removeEventListener('sao-user-updated', handleUserUpdate);
-  }, []);
-
-  const fetchUser = async (force = false) => {
+  const fetchUser = useCallback(async (force = false) => {
     try {
       const data: any = await getUserProfile(force);
       if (data.user) {
@@ -95,7 +93,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     } finally {
       setIsInitializing(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    fetchUser();
+    const handleUserUpdate = () => fetchUser(true);
+    window.addEventListener('sao-user-updated', handleUserUpdate);
+    return () => window.removeEventListener('sao-user-updated', handleUserUpdate);
+  }, [fetchUser]);
+
+  const userContextValue = useMemo(
+    () => ({ user, isInitializing, refreshUser: fetchUser }),
+    [user, isInitializing, fetchUser]
+  );
 
   const menuItems = [
     { id: 'profile', path: '/profile', icon: Home, label: t('nav.profile') },
@@ -197,18 +207,38 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       }
     };
 
+    let lastIsMobile = window.innerWidth <= 768;
+    let resizeTimer: number | null = null;
+
     applyWallpaper();
 
     const handleWallpaperChange = () => {
       applyWallpaper();
     };
 
+    const handleResize = () => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      resizeTimer = window.setTimeout(() => {
+        resizeTimer = null;
+        const currentIsMobile = window.innerWidth <= 768;
+        if (currentIsMobile !== lastIsMobile) {
+          lastIsMobile = currentIsMobile;
+          applyWallpaper();
+        }
+      }, 150);
+    };
+
     window.addEventListener('sao-wallpaper-changed', handleWallpaperChange);
-    window.addEventListener('resize', applyWallpaper);
+    window.addEventListener('resize', handleResize);
 
     return () => {
       window.removeEventListener('sao-wallpaper-changed', handleWallpaperChange);
-      window.removeEventListener('resize', applyWallpaper);
+      window.removeEventListener('resize', handleResize);
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
     };
   }, []);
 
@@ -307,7 +337,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className={styles.mainContent}>
-          {children}
+          <UserContextProvider value={userContextValue}>
+            {children}
+          </UserContextProvider>
         </div>
       </div>
 

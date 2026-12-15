@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useSaoAlert, ToastItem } from '../contexts/AlertContext';
+import { useSaoAlertState, ToastItem } from '../contexts/AlertContext';
 import { useI18n } from '@/lib/i18n';
 import { CheckCircle2, XCircle, AlertTriangle, Info, HelpCircle, X } from 'lucide-react';
 import SaoButton from './SaoButton';
@@ -86,7 +86,7 @@ function SaoToastCard({ toast, onDismiss }: { toast: ToastItem; onDismiss: (id: 
 }
 
 export default function SaoAlert() {
-  const { toasts, confirmState, dismissToast, closeConfirm } = useSaoAlert();
+  const { toasts, confirmState, dismissToast, closeConfirm } = useSaoAlertState();
   const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);

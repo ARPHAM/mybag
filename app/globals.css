@@ -63,3 +63,29 @@ div[class*="tabContent"]:hover,
   box-shadow: inset -2px 0 6px -1px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.35);
   transition: box-shadow 0.25s ease;
 }
+
+/* ========================================================
+   TỐI ƯU HIỆU NĂNG GPU / MOBILE & ACCESSIBILITY
+   - Hỗ trợ prefers-reduced-motion cho người dùng nhạy cảm chuyển động
+   - Giảm áp lực repaint khi cuộn danh sách trên mobile
+   ======================================================== */
+@media (max-width: 768px) {
+  div[class*="scrollArea"],
+  div[class*="taskList"],
+  div[class*="groceryList"],
+  div[class*="tabContent"] {
+    -webkit-overflow-scrolling: touch;
+    contain: layout style;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

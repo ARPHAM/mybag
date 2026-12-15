@@ -16,20 +16,15 @@ import InventoryTab from '@/app/components/menu/InventoryTab';
 import MealHistoryTab from '@/app/components/menu/MealHistoryTab';
 import RecipesTab from '@/app/components/menu/RecipesTab';
 import MealModal from '@/app/components/menu/MealModal';
-import RecipeModal from '@/app/components/menu/RecipeModal';
-import InventoryModal from '@/app/components/menu/InventoryModal';
-import BillScanReviewModal from '@/app/components/menu/BillScanReviewModal';
+import RecipeModal, { RecipeFormPayload } from '@/app/components/menu/RecipeModal';
+import InventoryModal, { InventoryFormState } from '@/app/components/menu/InventoryModal';
+import BillScanReviewModal, { ScannedBillItem } from '@/app/components/menu/BillScanReviewModal';
 import styles from './menu.module.css';
 
 import { MenuTabId, Recipe, MealRecord, MealIngredientUsed, InventoryItem } from '@/lib/types';
-import {
-  MENU_TABS,
-  INVENTORY_CATEGORY_OPTIONS,
-  INVENTORY_UNIT_OPTIONS,
-  getMenuTabs,
-  getInventoryCategoryOptions
-} from '@/lib/constants';
+import { getMenuTabs } from '@/lib/constants';
 import { useI18n } from '@/lib/i18n';
+import { getVnDateStr } from '@/lib/vnTime';
 import { convertQtyToInventoryUnit, parseRecipeIngredientString, isSpiceIngredient } from '@/lib/unitHelper';
 import { computeOptimisticInventoryQtyUpdate } from '@/lib/inventoryHelper';
 
@@ -39,28 +34,20 @@ interface Wallet {
   balance: number;
 }
 
-function toVnDateString(dateInput?: string | Date): string {
-  const d = dateInput ? new Date(dateInput) : new Date();
-  if (isNaN(d.getTime())) {
-    return new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
-  }
-  try {
-    return new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    }).format(d);
-  } catch {
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
-  }
-}
+const toVnDateString = (dateInput?: string | Date): string => getVnDateStr(dateInput);
 
 export default function MenuPage() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const { showAlert } = useSaoAlert();
-  // Ưu tiên hiển thị Lịch sử bữa ăn trước tiên, công thức và kho đồ là các tab kế bên
-  const [activeTab, setActiveTab] = useState<MenuTabId>('history');
+  // Ưu tiên hiển thị Lịch sử bữa ăn trước tiên, hỗ trợ mở thẳng tab qua URL ?tab=inventory|recipes|history
+  const [activeTab, setActiveTab] = useState<MenuTabId>(() => {
+    if (typeof window !== 'undefined') {
+      const tabFromUrl = new URLSearchParams(window.location.search).get('tab') as MenuTabId | null;
+      const validTabs: MenuTabId[] = ['history', 'inventory', 'recipes'];
+      if (tabFromUrl && validTabs.includes(tabFromUrl)) return tabFromUrl;
+    }
+    return 'history';
+  });
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalType, setModalType] = useState<'cook' | 'recipe' | 'meal' | 'inventory' | 'scan_bill_review'>('meal');
   const [editingRecipe, setEditingRecipe] = useState<Recipe | null>(null);
@@ -75,10 +62,8 @@ export default function MenuPage() {
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Meal & Recipe Form states
+  // Meal Form states
   const [formName, setFormName] = useState('');
-  const [formIngredients, setFormIngredients] = useState('');
-  const [formInstructions, setFormInstructions] = useState('');
   const [formCookSource, setFormCookSource] = useState<'home' | 'eat_out'>('home');
   const [formDate, setFormDate] = useState(toVnDateString());
   const [formActualIngredients, setFormActualIngredients] = useState('');
@@ -89,27 +74,13 @@ export default function MenuPage() {
   const [mealToDelete, setMealToDelete] = useState<string | null>(null);
   const [formImageUrl, setFormImageUrl] = useState<string>('');
 
-  // Inventory Form states
+  // Inventory Modal selection states
   const [editingInventoryItem, setEditingInventoryItem] = useState<InventoryItem | null>(null);
   const [inventoryToDelete, setInventoryToDelete] = useState<string | null>(null);
   const [isInventoryFabExpanded, setIsInventoryFabExpanded] = useState(false);
-  const [inventoryForm, setInventoryForm] = useState({
-    name: '',
-    category: 'food',
-    stock_status: 'stable' as 'stable' | 'low' | 'out',
-    quantity: '1',
-    unit: 'kg',
-    purchaseDate: toVnDateString(),
-    expiryDate: '',
-    isGift: false,
-    totalValue: '',
-    wallet_id: ''
-  });
 
   // AI Scan Bill states
-  const [isScanningBill, setIsScanningBill] = useState(false);
-  const [scannedBillItems, setScannedBillItems] = useState<any[]>([]);
-  const [billWalletId, setBillWalletId] = useState('');
+  const [scannedBillItems, setScannedBillItems] = useState<ScannedBillItem[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCleaningExpired, setIsCleaningExpired] = useState(false);
   const submitLockRef = useRef(false);
@@ -345,9 +316,6 @@ export default function MenuPage() {
 
     if (activeTab === 'recipes') {
       setModalType('recipe');
-      setFormName('');
-      setFormIngredients('');
-      setFormInstructions('');
       setIsModalOpen(true);
     } else if (activeTab === 'inventory') {
       openAddInventoryModal();
@@ -414,36 +382,12 @@ export default function MenuPage() {
   // Inventory CRUD handlers
   const openAddInventoryModal = () => {
     setEditingInventoryItem(null);
-    setInventoryForm({
-      name: '',
-      category: 'food',
-      stock_status: 'stable',
-      quantity: '1',
-      unit: 'kg',
-      purchaseDate: toVnDateString(),
-      expiryDate: '',
-      isGift: false,
-      totalValue: '',
-      wallet_id: ''
-    });
     setModalType('inventory');
     setIsModalOpen(true);
   };
 
   const openEditInventoryModal = (item: InventoryItem) => {
     setEditingInventoryItem(item);
-    setInventoryForm({
-      name: item.name,
-      category: item.category || 'food',
-      stock_status: item.stock_status || (item.quantity <= 0 ? 'out' : item.quantity <= 2 ? 'low' : 'stable'),
-      quantity: item.quantity !== undefined ? item.quantity.toString() : '1',
-      unit: item.unit || 'kg',
-      purchaseDate: item.purchaseDate ? toVnDateString(item.purchaseDate) : toVnDateString(),
-      expiryDate: item.expiryDate ? toVnDateString(item.expiryDate) : '',
-      isGift: !!item.isGift,
-      totalValue: item.totalValue !== undefined && item.totalValue !== null ? item.totalValue.toString() : '',
-      wallet_id: item.wallet_id || ''
-    });
     setModalType('inventory');
     setIsModalOpen(true);
   };
@@ -531,27 +475,26 @@ export default function MenuPage() {
     }
   };
 
-  const handleSaveInventory = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveInventory = async (formData: InventoryFormState) => {
     if (submitLockRef.current || isSubmitting) return;
     submitLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const isSpice = inventoryForm.category === 'spices';
-      const parsedQty = parseFloat(inventoryForm.quantity);
-      const defaultQty = isSpice && inventoryForm.stock_status === 'out' ? 0 : 1;
+      const isSpice = formData.category === 'spices';
+      const parsedQty = parseFloat(formData.quantity);
+      const defaultQty = isSpice && formData.stock_status === 'out' ? 0 : 1;
 
       const reqData = {
-        name: inventoryForm.name.trim(),
-        category: inventoryForm.category,
-        stock_status: isSpice ? inventoryForm.stock_status : undefined,
+        name: formData.name.trim(),
+        category: formData.category,
+        stock_status: isSpice ? formData.stock_status : undefined,
         quantity: !isNaN(parsedQty) ? parsedQty : defaultQty,
-        unit: inventoryForm.unit || (isSpice ? 'hộp' : 'kg'),
-        purchaseDate: inventoryForm.purchaseDate,
-        expiryDate: inventoryForm.expiryDate || undefined,
-        isGift: inventoryForm.isGift,
-        totalValue: parseFloat(inventoryForm.totalValue) || 0,
-        wallet_id: inventoryForm.isGift ? undefined : inventoryForm.wallet_id
+        unit: formData.unit || (isSpice ? 'hộp' : 'kg'),
+        purchaseDate: formData.purchaseDate,
+        expiryDate: formData.expiryDate || undefined,
+        isGift: formData.isGift,
+        totalValue: parseFloat(formData.totalValue) || 0,
+        wallet_id: formData.isGift ? undefined : formData.wallet_id
       };
 
       if (editingInventoryItem) {
@@ -612,7 +555,6 @@ export default function MenuPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setIsScanningBill(true);
     try {
       const reader = new FileReader();
       reader.onloadend = async () => {
@@ -632,33 +574,29 @@ export default function MenuPage() {
               keep: true,
             }));
             setScannedBillItems(items);
-            setBillWalletId('');
             setModalType('scan_bill_review');
             setIsModalOpen(true);
           } else {
             showAlert(data.error || 'Lỗi quét hóa đơn');
           }
-        } catch (err) {
+        } catch {
           showAlert('Lỗi gọi AI phân tích hóa đơn');
         } finally {
-          setIsScanningBill(false);
           e.target.value = '';
         }
       };
       reader.readAsDataURL(file);
-    } catch (error) {
+    } catch {
       showAlert('Lỗi đọc ảnh hóa đơn');
-      setIsScanningBill(false);
       e.target.value = '';
     }
   };
 
-  const handleSaveScannedBill = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveScannedBill = async (items: ScannedBillItem[], walletId: string) => {
     if (submitLockRef.current || isSubmitting) return;
-    const itemsToSave = scannedBillItems.filter(i => i.keep);
-    const needsWallet = itemsToSave.some(i => !i.isGift && (i.price > 0));
-    if (needsWallet && !billWalletId) {
+    const itemsToSave = items.filter(i => i.keep);
+    const needsWallet = itemsToSave.some(i => !i.isGift && ((i.price || 0) > 0));
+    if (needsWallet && !walletId) {
       showAlert(t('menu.enterBillWalletPrompt'));
       return;
     }
@@ -677,7 +615,7 @@ export default function MenuPage() {
               date: new Date().toISOString(),
               description: `Mua đồ dùng: ${item.name}`,
               category: item.category || 'utilities',
-              wallet_id: billWalletId
+              wallet_id: walletId
             });
           }
         } else {
@@ -691,7 +629,7 @@ export default function MenuPage() {
             purchaseDate: new Date().toISOString(),
             isGift: item.isGift,
             totalValue: item.price || 0,
-            wallet_id: (!item.isGift && (item.price || 0) > 0) ? billWalletId : undefined
+            wallet_id: (!item.isGift && (item.price || 0) > 0) ? walletId : undefined
           });
         }
       }
@@ -725,9 +663,6 @@ export default function MenuPage() {
 
   const openEditRecipeModal = (recipe: Recipe) => {
     setEditingRecipe(recipe);
-    setFormName(recipe.name);
-    setFormIngredients(recipe.ingredients.join(', '));
-    setFormInstructions(recipe.instructions || '');
     setModalType('recipe');
     setIsModalOpen(true);
   };
@@ -745,27 +680,16 @@ export default function MenuPage() {
     }
   };
 
-  const handleSaveRecipe = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSaveRecipe = async (payload: RecipeFormPayload) => {
     if (submitLockRef.current || isSubmitting) return;
     submitLockRef.current = true;
     setIsSubmitting(true);
     try {
-      const ingredients = formIngredients.split(',').map(s => s.trim()).filter(Boolean);
-      const instructions = formInstructions ? formInstructions.trim() : undefined;
       if (editingRecipe) {
-        await updateRecipe(editingRecipe._id, {
-          name: formName.trim(),
-          ingredients,
-          instructions
-        });
+        await updateRecipe(editingRecipe._id, payload);
         showAlert(t('common.updateSuccess', 'Đã cập nhật công thức!'));
       } else {
-        await createRecipe({
-          name: formName.trim(),
-          ingredients,
-          instructions
-        });
+        await createRecipe(payload);
         showAlert(t('common.success', 'Đã tạo công thức mới!'));
       }
       setIsModalOpen(false);
@@ -902,12 +826,7 @@ export default function MenuPage() {
     if (modalType === 'recipe') {
       return (
         <RecipeModal
-          formName={formName}
-          setFormName={setFormName}
-          formIngredients={formIngredients}
-          setFormIngredients={setFormIngredients}
-          formInstructions={formInstructions}
-          setFormInstructions={setFormInstructions}
+          editingRecipe={editingRecipe}
           onSubmit={handleSaveRecipe}
           isSubmitting={isSubmitting}
         />
@@ -951,8 +870,6 @@ export default function MenuPage() {
     if (modalType === 'inventory') {
       return (
         <InventoryModal
-          inventoryForm={inventoryForm}
-          setInventoryForm={setInventoryForm}
           editingInventoryItem={editingInventoryItem}
           wallets={wallets}
           onSubmit={handleSaveInventory}
@@ -966,10 +883,7 @@ export default function MenuPage() {
     if (modalType === 'scan_bill_review') {
       return (
         <BillScanReviewModal
-          scannedBillItems={scannedBillItems}
-          setScannedBillItems={setScannedBillItems}
-          billWalletId={billWalletId}
-          setBillWalletId={setBillWalletId}
+          initialItems={scannedBillItems}
           wallets={wallets}
           onSubmit={handleSaveScannedBill}
           formatMoney={formatMoney}
@@ -987,6 +901,7 @@ export default function MenuPage() {
         tabs={getMenuTabs(t).map(t => ({ id: t.id, label: t.label, icon: <t.icon size={18} /> }))}
         activeTab={activeTab}
         onChange={(id) => setActiveTab(id as MenuTabId)}
+        urlParamKey="tab"
       />
 
       <div className={styles.scrollArea}>

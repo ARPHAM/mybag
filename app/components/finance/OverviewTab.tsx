@@ -1,10 +1,16 @@
 "use client";
 
-import FinanceCharts from './FinanceCharts';
+import dynamic from 'next/dynamic';
 import NetWorthCard from './NetWorthCard';
 import SaoFab from '../SaoFab';
+import SaoLoading from '../SaoLoading';
 import styles from '@/app/(main)/finance/finance.module.css';
 import type { WalletSource, Transaction } from '@/lib/types';
+
+const FinanceCharts = dynamic(() => import('./FinanceCharts'), {
+  ssr: false,
+  loading: () => <SaoLoading />,
+});
 
 interface Props {
   wallets: WalletSource[];

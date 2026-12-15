@@ -1,20 +1,24 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { User, Mail, Shield, Save, Loader2, Heart, Brain, Zap, Calendar, KeyRound, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { User, Mail, Shield, Save, Heart, Brain, Zap, Calendar, KeyRound, Lock, Settings } from 'lucide-react';
 import SaoInput from '@/app/components/SaoInput';
 import SaoButton from '@/app/components/SaoButton';
 import SaoImageUpload from '@/app/components/SaoImageUpload';
 import SaoPanel from '@/app/components/SaoPanel';
 import SaoLoading from '@/app/components/SaoLoading';
+import DailyCommandCenter from '@/app/components/profile/DailyCommandCenter';
 import { useSaoAlert } from '../../contexts/AlertContext';
+import { useUser } from '../../contexts/UserContext';
+import { updateUserProfile } from '../api';
 import { useI18n } from '@/lib/i18n';
 import { getExpForNextLevel, MAX_LEVEL } from '@/lib/gameLevel';
 import styles from './profile.module.css';
 
 export default function ProfileDashboard() {
   const { t } = useI18n();
-  const [user, setUser] = useState<any>(null);
+  const { user, refreshUser } = useUser();
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -27,26 +31,15 @@ export default function ProfileDashboard() {
   const { showAlert } = useSaoAlert();
 
   useEffect(() => {
-    fetchProfile();
-  }, []);
-
-  const fetchProfile = async () => {
-    try {
-      const res = await fetch('/api/user/me');
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-        setFormData(prev => ({
-          ...prev,
-          username: data.user.username,
-          email: data.user.email,
-          avatar_url: data.user.avatar_url || '',
-        }));
-      }
-    } catch (err) {
-      console.error(err);
+    if (user) {
+      setFormData(prev => ({
+        ...prev,
+        username: user.username || '',
+        email: user.email || '',
+        avatar_url: user.avatar_url || '',
+      }));
     }
-  };
+  }, [user]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -65,30 +58,17 @@ export default function ProfileDashboard() {
 
     setIsSaving(true);
     try {
-      const res = await fetch('/api/user/me', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          username: formData.username,
-          avatar_url: formData.avatar_url,
-          password: formData.password,
-          new_password: formData.new_password,
-        }),
+      await updateUserProfile({
+        username: formData.username,
+        avatar_url: formData.avatar_url,
+        password: formData.password,
+        new_password: formData.new_password,
       });
-      const data = await res.json();
-      
-      if (res.ok) {
-        showAlert(t('profile.updateSuccess'));
-        // Dispatch global event to update header avatar instantly
-        window.dispatchEvent(new CustomEvent('sao-user-updated'));
-        setFormData(prev => ({ ...prev, password: '', new_password: '', confirm_password: '' }));
-      } else {
-        showAlert(data.error || t('profile.updateFailed'));
-      }
-    } catch (err) {
-      showAlert(t('profile.error'));
+      showAlert(t('profile.updateSuccess'));
+      await refreshUser(true);
+      setFormData(prev => ({ ...prev, password: '', new_password: '', confirm_password: '' }));
+    } catch (err: any) {
+      showAlert(err?.message || t('profile.updateFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -122,6 +102,7 @@ export default function ProfileDashboard() {
   return (
     <div className={styles.profileContainer}>
       <div className={styles.scrollContent}>
+        <DailyCommandCenter />
         <form onSubmit={handleSave} className={styles.profileForm}>
           <div className={styles.profileGrid}>
             {/* CỘT TRÁI: THẺ NHÂN VẬT (PLAYER CARD) */}
@@ -326,8 +307,14 @@ export default function ProfileDashboard() {
                 </div>
               </SaoPanel>
 
-              {/* Nút Submit Lưu hồ sơ */}
-              <div className={styles.formActions}>
+              {/* Nút Submit Lưu hồ sơ + Chuyển nhanh Cài đặt / Đăng xuất */}
+              <div className={styles.formActions} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'flex-end' }}>
+                <Link href="/settings" style={{ textDecoration: 'none' }}>
+                  <SaoButton variant="default" type="button">
+                    <Settings size={16} />
+                    <span>{t('nav.settings')}</span>
+                  </SaoButton>
+                </Link>
                 <SaoButton 
                   variant="primary" 
                   type="submit" 

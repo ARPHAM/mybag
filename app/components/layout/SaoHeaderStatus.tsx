@@ -28,8 +28,14 @@ export default function SaoHeaderStatus({ user }: Props) {
   const [mp, setMp] = useState(user?.current_mp ?? 0);
 
   const prevUserRef = useRef<UserStatus | null>(null);
+  const hpExactRef = useRef(user?.current_hp ?? 0);
+  const mpExactRef = useRef(user?.current_mp ?? 0);
+  const lastMinuteRef = useRef<number>(now.getMinutes());
+
   useEffect(() => {
     if (user && user !== prevUserRef.current) {
+      hpExactRef.current = user.current_hp;
+      mpExactRef.current = user.current_mp;
       setHp(user.current_hp);
       setMp(user.current_mp);
       prevUserRef.current = user;
@@ -37,23 +43,34 @@ export default function SaoHeaderStatus({ user }: Props) {
   }, [user]);
 
   useEffect(() => {
+    const TICK_SECONDS = 15;
     const timer = setInterval(() => {
-      setNow(new Date());
+      const current = new Date();
+      if (current.getMinutes() !== lastMinuteRef.current) {
+        lastMinuteRef.current = current.getMinutes();
+        setNow(current);
+      }
 
       if (!user) return;
 
-      setHp(prev => Math.max(0, prev - 50 / 3600));
-      setMp(prev => {
-        const overdue = user.overdueCount ?? 0;
-        if (overdue > 0) {
-          return Math.max(0, prev - (20 * overdue) / 3600);
-        }
-        return Math.min(user.max_mp ?? 500, prev + 30 / 3600);
-      });
-    }, 1000);
+      const nextHp = Math.max(0, hpExactRef.current - (50 * TICK_SECONDS) / 3600);
+      if (Math.floor(nextHp) !== Math.floor(hpExactRef.current)) {
+        setHp(nextHp);
+      }
+      hpExactRef.current = nextHp;
+
+      const overdue = user.overdueCount ?? 0;
+      const nextMp = overdue > 0
+        ? Math.max(0, mpExactRef.current - (20 * overdue * TICK_SECONDS) / 3600)
+        : Math.min(user.max_mp ?? 500, mpExactRef.current + (30 * TICK_SECONDS) / 3600);
+      if (Math.floor(nextMp) !== Math.floor(mpExactRef.current)) {
+        setMp(nextMp);
+      }
+      mpExactRef.current = nextMp;
+    }, TICK_SECONDS * 1000);
 
     return () => clearInterval(timer);
-  }, [user?.overdueCount, user?.max_mp]);
+  }, [user]);
 
   const hpPct = user ? (hp / user.max_hp) * 100 : 100;
   const mpPct = user ? (mp / (user.max_mp ?? 500)) * 100 : 100;

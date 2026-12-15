@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Sparkles, CheckCircle2 } from 'lucide-react';
 import SaoButton from '@/app/components/SaoButton';
 import SaoSelect from '@/app/components/SaoSelect';
@@ -9,39 +9,47 @@ import { useI18n } from '@/lib/i18n';
 import styles from './MenuModals.module.css';
 
 export interface ScannedBillItem {
+  id?: number;
   name: string;
   quantity: number | string;
   unit?: string;
   price?: number;
   category?: string;
+  isGift?: boolean;
   keep?: boolean;
 }
 
 export interface BillScanReviewModalProps {
-  scannedBillItems: ScannedBillItem[];
-  setScannedBillItems: React.Dispatch<React.SetStateAction<ScannedBillItem[]>>;
-  billWalletId: string;
-  setBillWalletId: (val: string) => void;
+  initialItems: ScannedBillItem[];
   wallets: { _id: string; name: string; balance: number }[];
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (items: ScannedBillItem[], walletId: string) => void | Promise<void>;
   formatMoney: (val: number) => string;
   isSubmitting?: boolean;
 }
 
 export default function BillScanReviewModal({
-  scannedBillItems,
-  setScannedBillItems,
-  billWalletId,
-  setBillWalletId,
+  initialItems,
   wallets,
   onSubmit,
   formatMoney,
   isSubmitting = false
 }: BillScanReviewModalProps) {
   const { t, language } = useI18n();
+  const [items, setItems] = useState<ScannedBillItem[]>(initialItems);
+  const [billWalletId, setBillWalletId] = useState('');
+
+  useEffect(() => {
+    setItems(initialItems);
+    setBillWalletId('');
+  }, [initialItems]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit(items, billWalletId);
+  };
 
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={handleSubmit}>
       {/* AI RECOGNIZED CALLOUT */}
       <div style={{
         display: 'flex',
@@ -61,14 +69,12 @@ export default function BillScanReviewModal({
 
       {/* DANH SÁCH MẶT HÀNG */}
       <div className={styles.scannedItemList}>
-        {scannedBillItems.map((item, idx) => (
+        {items.map((item, idx) => (
           <div key={idx} className={styles.scannedItemCard}>
             <CyberCheckbox
               checked={!!item.keep}
               onChange={checked => {
-                const newArr = [...scannedBillItems];
-                newArr[idx].keep = checked;
-                setScannedBillItems(newArr);
+                setItems(prev => prev.map((it, i) => (i === idx ? { ...it, keep: checked } : it)));
               }}
             />
             <div className={styles.scannedItemInfo}>

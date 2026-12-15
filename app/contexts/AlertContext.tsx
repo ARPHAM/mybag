@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef, ReactNode } from 'react';
 
 export type ToastVariant = 'success' | 'error' | 'warning' | 'info';
 
@@ -19,16 +19,20 @@ interface ConfirmState {
   onCancel?: () => void;
 }
 
-interface AlertContextType {
-  toasts: ToastItem[];
-  confirmState: ConfirmState;
+interface AlertActionsContextType {
   showAlert: (message: string, onConfirm?: () => void | Promise<void>, variant?: ToastVariant) => void;
   showConfirm: (message: string, onConfirm: () => void | Promise<void>, onCancel?: () => void) => void;
+}
+
+interface AlertStateContextType {
+  toasts: ToastItem[];
+  confirmState: ConfirmState;
   dismissToast: (id: string) => void;
   closeConfirm: () => void;
 }
 
-const AlertContext = createContext<AlertContextType | undefined>(undefined);
+const AlertActionsContext = createContext<AlertActionsContextType | undefined>(undefined);
+const AlertStateContext = createContext<AlertStateContextType | undefined>(undefined);
 
 function inferToastVariant(message: string): ToastVariant {
   const lower = message.toLowerCase();
@@ -90,17 +94,37 @@ export function AlertProvider({ children }: { children: ReactNode }) {
     setConfirmState((prev) => ({ ...prev, isOpen: false }));
   }, []);
 
+  const actionsValue = useMemo<AlertActionsContextType>(
+    () => ({ showAlert, showConfirm }),
+    [showAlert, showConfirm]
+  );
+
+  const stateValue = useMemo<AlertStateContextType>(
+    () => ({ toasts, confirmState, dismissToast, closeConfirm }),
+    [toasts, confirmState, dismissToast, closeConfirm]
+  );
+
   return (
-    <AlertContext.Provider value={{ toasts, confirmState, showAlert, showConfirm, dismissToast, closeConfirm }}>
-      {children}
-    </AlertContext.Provider>
+    <AlertActionsContext.Provider value={actionsValue}>
+      <AlertStateContext.Provider value={stateValue}>
+        {children}
+      </AlertStateContext.Provider>
+    </AlertActionsContext.Provider>
   );
 }
 
 export function useSaoAlert() {
-  const context = useContext(AlertContext);
+  const context = useContext(AlertActionsContext);
   if (context === undefined) {
     throw new Error('useSaoAlert must be used within an AlertProvider');
+  }
+  return context;
+}
+
+export function useSaoAlertState() {
+  const context = useContext(AlertStateContext);
+  if (context === undefined) {
+    throw new Error('useSaoAlertState must be used within an AlertProvider');
   }
   return context;
 }

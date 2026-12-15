@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import {
-  Package, Camera, ImageIcon, Plus, Trash2
+  Package, Camera, ImageIcon, Plus, Trash2, ShoppingCart
 } from 'lucide-react';
 import SaoButton from '../SaoButton';
 import SaoSearchInput from '../SaoSearchInput';
@@ -111,6 +112,16 @@ export default function InventoryTab({
             options={filterOptions}
           />
         </div>
+        <Link href="/shopping" style={{ textDecoration: 'none' }}>
+          <SaoButton
+            type="button"
+            variant="default"
+            style={{ whiteSpace: 'nowrap', fontSize: '0.78rem', padding: '6px 12px' }}
+          >
+            <ShoppingCart size={14} />
+            <span>{language === 'en' ? 'Shopping List' : 'Đi chợ'}</span>
+          </SaoButton>
+        </Link>
         {expiredCount > 0 && onCleanupExpired && (
           <SaoButton
             type="button"
