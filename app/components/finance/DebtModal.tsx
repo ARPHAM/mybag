@@ -115,7 +115,7 @@ export default function DebtModal({
     <SaoModal
       isOpen={isOpen}
       onClose={onClose}
-      title={`${editingItem ? t('common.edit') : t('common.add')} ${t('finance.debtsTab')}`}
+      title={editingItem ? 'Chỉnh sửa khoản vay / nợ' : 'Thêm khoản vay / nợ'}
     >
       <form onSubmit={handleSubmit}>
         <div className={styles.formGroup}>

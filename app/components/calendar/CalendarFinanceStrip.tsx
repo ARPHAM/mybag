@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
-import { CalendarClock, HandCoins } from 'lucide-react';
+import { CalendarClock, HandCoins, ChevronDown, ChevronUp } from 'lucide-react';
 import { getDebts, getRecurringBills } from '@/app/(main)/finance/api';
 import { getVnDateStr } from '@/lib/vnTime';
 import { SAO_EVENTS } from '@/lib/saoEvents';
@@ -17,6 +17,13 @@ export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceSt
   const { language } = useI18n();
   const [debts, setDebts] = useState<any[]>([]);
   const [bills, setBills] = useState<any[]>([]);
+  const [expanded, setExpanded] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      setExpanded(false);
+    }
+  }, []);
 
   const loadFinanceMilestones = useCallback(async (force = false) => {
     const [dRes, bRes] = await Promise.allSettled([getDebts(force), getRecurringBills(force)]);
@@ -86,10 +93,30 @@ export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceSt
         flexShrink: 0,
       }}
     >
-      <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#ffcc66', letterSpacing: '0.6px', whiteSpace: 'nowrap' }}>
-        {language === 'en' ? 'FINANCE DUE:' : 'MỐC TÀI CHÍNH:'}
-      </span>
-      {milestones.map((m) => (
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          fontSize: '0.72rem',
+          fontWeight: 800,
+          color: '#ffcc66',
+          letterSpacing: '0.6px',
+          whiteSpace: 'nowrap',
+          background: 'none',
+          border: 'none',
+          padding: 0,
+          cursor: 'pointer',
+        }}
+      >
+        <span>
+          {language === 'en' ? `FINANCE DUE (${milestones.length})` : `MỐC TÀI CHÍNH (${milestones.length})`}
+        </span>
+        {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+      </button>
+      {expanded && milestones.map((m) => (
         <Link
           key={m.id}
           href={m.href}

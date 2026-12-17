@@ -1,0 +1,74 @@
+/* Chỉ hiển thị trên Mobile (<= 768px); trên Laptop/Desktop ẩn hoàn toàn */
+.bar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 4px;
+    margin-bottom: 10px;
+    background: rgba(6, 18, 36, 0.88);
+    border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.32);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    flex-shrink: 0;
+  }
+
+  .tab {
+    flex: 1;
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #94a3b8;
+    font-family: 'Tauri', sans-serif;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tabActive {
+    background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.2);
+    border-color: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.7);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
+    text-shadow: 0 0 8px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.45);
+  }
+
+  .icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--sao-primary-hex, #00f0ff);
+  }
+
+  .label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 9px;
+    background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+}

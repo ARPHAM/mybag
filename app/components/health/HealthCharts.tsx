@@ -20,6 +20,7 @@ import styles from '@/app/(main)/health/health.module.css';
 interface HealthChartsProps {
   weightHistory: WeightEntry[];
   macros: any[];
+  mobileActiveSection?: 'weight' | 'nutrition' | 'ai';
 }
 
 function CustomWeightTooltip({ active, payload, label }: any) {
@@ -75,12 +76,13 @@ function CustomNutritionComboTooltip({ active, payload, label }: any) {
   return null;
 }
 
-export default function HealthCharts({ weightHistory, macros }: HealthChartsProps) {
+export default function HealthCharts({ weightHistory, macros, mobileActiveSection = 'weight' }: HealthChartsProps) {
   const { t } = useI18n();
 
   return (
     <>
       {/* PANEL 1: BIẾN ĐỘNG CÂN NẶNG */}
+      <div className={mobileActiveSection !== 'weight' ? styles.mobileHidden : ''}>
       <SaoPanel
         title={t('health.weightFluctuation')}
         icon={<Scale size={18} />}
@@ -90,7 +92,14 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
           <ResponsiveContainer width="100%" height={260} minHeight={260}>
             <LineChart data={weightHistory} margin={{ top: 10, right: 20, bottom: 25, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.15)" vertical={false} />
-              <XAxis dataKey="dateLabel" stroke="#a0c4ff" tick={{ fill: '#a0c4ff', fontSize: 12 }} />
+              <XAxis
+                dataKey="dateLabel"
+                stroke="#a0c4ff"
+                tick={{ fill: '#a0c4ff', fontSize: 11 }}
+                tickFormatter={(str: string) => (typeof str === 'string' ? str.replace(/-/g, '/') : str)}
+                interval="preserveStartEnd"
+                minTickGap={22}
+              />
               <YAxis domain={['dataMin - 2', 'dataMax + 2']} stroke="#a0c4ff" tick={{ fill: '#a0c4ff', fontSize: 12 }} />
               <Tooltip content={<CustomWeightTooltip />} cursor={{ stroke: 'rgba(var(--sao-primary-rgb), 0.4)', strokeWidth: 1.5 }} />
               <Line
@@ -106,8 +115,10 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
           </ResponsiveContainer>
         </div>
       </SaoPanel>
+      </div>
 
       {/* PANEL 2: DINH DƯỠNG 7 NGÀY GẦN NHẤT (COMBO CHART CALO & MACROS) */}
+      <div className={mobileActiveSection !== 'nutrition' ? styles.mobileHidden : ''}>
       <SaoPanel
         title={t('health.nutrition7Days')}
         icon={<Activity size={18} />}
@@ -118,7 +129,7 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
             <span className={styles.legendCaloLine}>
               <span className={styles.legendCaloDot} />
             </span>
-            <span className={styles.legendCaloText}>Calories (Kcal)</span>
+            <span className={styles.legendCaloText}>Calo (kcal)</span>
           </div>
           <div className={styles.legendItem}>
             <span className={styles.legendMacroSquare} style={{ background: '#00f0ff', boxShadow: '0 0 6px #00f0ff' }} />
@@ -145,7 +156,9 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
               <XAxis
                 dataKey="date"
                 stroke="#a0c4ff"
-                tick={{ fill: '#a0c4ff', fontSize: 11 }}
+                tick={{ fill: '#a0c4ff', fontSize: 10 }}
+                interval="preserveStartEnd"
+                minTickGap={22}
                 tickFormatter={(str: string) => {
                   if (!str) return '';
                   const parts = str.split('-');
@@ -177,7 +190,7 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
                 yAxisId="calo"
                 type="monotone"
                 dataKey="calo"
-                name="Calories (Kcal)"
+                name="Calo (kcal)"
                 stroke="#ffaa00"
                 strokeWidth={3}
                 dot={{ r: 4, fill: '#0a192d', stroke: '#ffaa00', strokeWidth: 2 }}
@@ -187,6 +200,7 @@ export default function HealthCharts({ weightHistory, macros }: HealthChartsProp
           </ResponsiveContainer>
         </div>
       </SaoPanel>
+      </div>
     </>
   );
 }

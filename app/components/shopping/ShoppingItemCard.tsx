@@ -58,14 +58,6 @@ export default function ShoppingItemCard({
     <div
       className={`${styles.itemCard} ${item.checked ? styles.itemCardChecked : ''}`}
       onClick={() => onToggleCheck(item)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onToggleCheck(item);
-        }
-      }}
     >
       {/* Left Laser Bar */}
       <div className={styles.leftLaserBar} />

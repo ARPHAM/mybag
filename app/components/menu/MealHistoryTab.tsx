@@ -135,7 +135,12 @@ export default function MealHistoryTab({
             return (
               <div key={date} className={styles.timelineDay}>
                 <div className={styles.timelineDateHeader}>
-                  <div className={styles.timelineDate}>{date}</div>
+                  <div className={styles.timelineDate}>
+                    {(() => {
+                      const [y, m, d] = date.split('-');
+                      return y && m && d ? `${d}/${m}/${y}` : date;
+                    })()}
+                  </div>
                   <div className={styles.dayCostBadge}>
                     <span className={styles.dayCostLabel}>{t('menu.dailyCost')}:</span>
                     <span className={styles.dayCostValue}>{formatMoney(dayTotalCost)} đ</span>

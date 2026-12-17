@@ -1,6 +1,7 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus } from 'lucide-react';
 import SaoButton, { ButtonVariant } from './SaoButton';
 import styles from './SaoFab.module.css';
@@ -26,7 +27,13 @@ export default function SaoFab({
   className = '',
   style
 }: SaoFabProps) {
-  return (
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const button = (
     <SaoButton
       type="button"
       variant={variant}
@@ -40,4 +47,12 @@ export default function SaoFab({
       {icon || <Plus size={26} strokeWidth={2.5} />}
     </SaoButton>
   );
+
+  // Portal ra document.body khi position="fixed" để không bao giờ bị bẫy bởi transform / contain: layout / clip-path của container cha đang cuộn
+  if (position === 'fixed') {
+    if (!mounted) return null;
+    return createPortal(button, document.body);
+  }
+
+  return button;
 }

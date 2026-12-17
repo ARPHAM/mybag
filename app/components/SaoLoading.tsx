@@ -6,7 +6,7 @@ interface SaoLoadingProps {
   fullPage?: boolean;
 }
 
-export default function SaoLoading({ text = 'SYSTEM CONNECTING...', fullPage = false }: SaoLoadingProps) {
+export default function SaoLoading({ text = 'Đang tải dữ liệu...', fullPage = false }: SaoLoadingProps) {
   return (
     <div className={`${styles.loadingContainer} ${fullPage ? styles.fullPage : ''}`}>
       <div className={styles.saoLoader}>
@@ -16,9 +16,7 @@ export default function SaoLoading({ text = 'SYSTEM CONNECTING...', fullPage = f
       </div>
       {text && (
         <div className={styles.textContainer}>
-          <div className={styles.textBracket}>[</div>
           <div className={styles.text}>{text}</div>
-          <div className={styles.textBracket}>]</div>
         </div>
       )}
     </div>

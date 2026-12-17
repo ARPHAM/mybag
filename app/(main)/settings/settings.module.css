@@ -28,6 +28,13 @@
   width: 100%;
 }
 
+.sectionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
 .sectionDesc {
   font-size: 0.82rem;
   color: #a0c4ff;
@@ -42,11 +49,12 @@
   gap: 14px;
 }
 
-/* Theme Grid */
+/* Theme Grid (4x2 cân xứng cho 8 chủ đề màu trên Desktop) */
 .themeGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
+  align-items: stretch;
 }
 
 /* Account Box */
@@ -132,5 +140,9 @@
   .accountAction button {
     width: 100%;
     justify-content: center;
+  }
+
+  .mobileHidden {
+    display: none !important;
   }
 }

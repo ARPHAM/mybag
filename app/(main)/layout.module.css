@@ -943,15 +943,15 @@
     gap: 10px;
   }
 
-  /* 2. Top Header - Gọn gàng hơn & Giữ chất SAO */
+  /* 2. Top Header - Gọn gàng tối đa trên Mobile để nhường không gian cho nội dung chính */
   .topHeader {
     flex-direction: column;
     align-items: stretch;
     flex-shrink: 0;
     max-width: 100%;
-    padding: 10px;
+    padding: 6px 10px 4px;
     margin: 0;
-    gap: 5px;
+    gap: 0;
   }
 
   .topHeaderLine {
@@ -1208,7 +1208,7 @@
     background: rgba(2, 8, 18, 0.7);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
-    z-index: 125;
+    z-index: 1040;
     animation: drawerFadeIn 0.2s ease-out;
   }
 
@@ -1219,7 +1219,7 @@
     left: 10px;
     right: 10px;
     bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    z-index: 130;
+    z-index: 1050;
     background: linear-gradient(
       145deg,
       rgba(8, 24, 46, 0.98) 0%,

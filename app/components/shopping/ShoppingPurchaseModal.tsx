@@ -145,13 +145,13 @@ export default function ShoppingPurchaseModal({
 
         <div className={styles.formGroup}>
           <label className={styles.formLabel}>
-            {language === 'en' ? 'Amount Paid (VND, leave 0 if gift/untracked)' : 'Số tiền đã trả (VNĐ — để 0 nếu không trừ ví)'}
+            {language === 'en' ? 'Amount Paid (VND, leave 0 if gift/untracked)' : 'Số tiền đã trả (VND — để 0 nếu không trừ ví)'}
           </label>
           <SaoInput
             type="number"
             min="0"
             step="1000"
-            placeholder="Vd: 85000"
+            placeholder="VD: 85000"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             autoFocus

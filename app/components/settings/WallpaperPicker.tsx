@@ -440,7 +440,6 @@ export default function WallpaperPicker() {
           >
             <Laptop size={18} />
             <span>{t('settings.deviceDesktop')}</span>
-            {deviceTab === 'desktop' && <span className={styles.deviceTabPill}>16:9</span>}
           </button>
           <button
             type="button"
@@ -449,7 +448,6 @@ export default function WallpaperPicker() {
           >
             <Smartphone size={18} />
             <span>{t('settings.deviceMobile')}</span>
-            {deviceTab === 'mobile' && <span className={styles.deviceTabPill}>9:16</span>}
           </button>
         </div>
       </div>
@@ -460,7 +458,7 @@ export default function WallpaperPicker() {
           <div className={styles.subTitle}>
             <Sparkles size={16} className={styles.accentIcon} />
             <span>
-              {t('settings.wallpaperPresets')} ({deviceTab === 'desktop' ? '16:9 Landscape' : '9:16 Portrait'})
+              {t('settings.wallpaperPresets')} ({deviceTab === 'desktop' ? (isEn ? 'Landscape' : 'Màn hình ngang') : (isEn ? 'Portrait' : 'Màn hình dọc')})
             </span>
           </div>
           <button
@@ -697,7 +695,7 @@ export default function WallpaperPicker() {
             <div className={styles.boxTitle}>
               <Eye size={16} className={styles.accentIcon} />
               <span>
-                {t('settings.wallpaperPreview')} ({deviceTab === 'desktop' ? '16:9 Laptop' : '9:16 Phone'})
+                {t('settings.wallpaperPreview')} ({deviceTab === 'desktop' ? 'Laptop' : 'Điện thoại'})
               </span>
               {isCustomActive && (
                 <span className={styles.customBadge}>{t('settings.wallpaperCustomActive')}</span>
@@ -722,15 +720,15 @@ export default function WallpaperPicker() {
                 <div className={styles.simCardHeader}>
                   <span className={styles.simDot} />
                   <span className={styles.simHudTitle}>
-                    {deviceTab === 'mobile' ? 'SAO MOBILE HUD' : 'SAO SYSTEM HUD'}
+                    {deviceTab === 'mobile' ? 'MYBAG DI ĐỘNG' : 'MYBAG MÁY TÍNH'}
                   </span>
                 </div>
                 <div className={styles.simBarTrack}>
                   <div className={styles.simBarFill} />
                 </div>
-                <div className={styles.simMetaRow}>
-                  <span>HP: 8,450 / 10,000</span>
-                  <span className={styles.simStatusOk}>ONLINE</span>
+                <div className={styles.simMetaRow} style={deviceTab === 'mobile' ? { fontSize: '0.62rem', gap: 6 } : undefined}>
+                  <span style={{ whiteSpace: 'nowrap' }}>{deviceTab === 'mobile' ? 'HP 8.450' : 'HP 8.450/10.000'}</span>
+                  <span className={styles.simStatusOk} style={{ whiteSpace: 'nowrap' }}>Sẵn sàng</span>
                 </div>
               </div>
             </div>

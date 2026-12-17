@@ -77,9 +77,17 @@ export default function SaoTaskCard({
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffHours < 24) {
-      if (diffHours <= 2) {
-        const diffMins = Math.max(1, Math.floor(diffMs / (1000 * 60)));
-        return { type: 'critical', text: `Khẩn cấp: ${diffMins} phút` };
+      if (diffHours < 3) {
+        const totalMins = Math.max(1, Math.floor(diffMs / (1000 * 60)));
+        if (totalMins < 60) {
+          return { type: 'critical', text: `Khẩn cấp: ${totalMins} phút` };
+        }
+        const hrs = Math.floor(totalMins / 60);
+        const mins = totalMins % 60;
+        return {
+          type: 'critical',
+          text: mins > 0 ? `Còn ${hrs}g ${mins}p` : `Còn ${hrs} giờ`,
+        };
       }
       return { type: 'warning', text: `Hôm nay (Còn ${diffHours}h)` };
     }
@@ -148,7 +156,7 @@ export default function SaoTaskCard({
 
           {/* Rank Badge */}
           <span className={`${styles.rankBadge} ${styles[`rank_${task.quest_rank}`]}`}>
-            « RANK {task.quest_rank} »
+            Mức {task.quest_rank}
           </span>
 
           {/* Daily Quest & Streak Badge */}
@@ -166,9 +174,9 @@ export default function SaoTaskCard({
                 color: '#ffcc66',
                 letterSpacing: '0.4px',
               }}
-              title="Nhiệm vụ thói quen lặp hàng ngày"
+              title="Thói quen lặp hàng ngày"
             >
-              DAILY {(task.streak || 0) > 0 ? `• 🔥 ${task.streak}` : ''}
+              Hàng ngày {(task.streak || 0) > 0 ? `• 🔥 ${task.streak}` : ''}
             </span>
           )}
         </div>

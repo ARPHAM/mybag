@@ -786,11 +786,11 @@ export default function YuiAssistant() {
                 <span className={styles.name}>YUI</span>
                 <span className={styles.pixieBadge}>
                   <span className={`${styles.statusDot} ${busy ? styles.statusDotBusy : ''}`} />
-                  MHCP-001
+                  AI
                 </span>
               </div>
               <div className={styles.sub}>
-                Navigation Pixie · {busy ? t('yui.thinking') : t('yui.readyToHelp')}
+                {busy ? t('yui.thinking') : t('yui.readyToHelp')}
               </div>
             </div>
             <div className={styles.headActions}>

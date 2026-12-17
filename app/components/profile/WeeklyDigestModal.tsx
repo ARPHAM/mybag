@@ -88,7 +88,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
       isOpen={isOpen}
       onClose={onClose}
       size="lg"
-      title={language === 'en' ? 'Yui Cross-Domain Digest' : 'Tổng kết đa miền (Yui Digest)'}
+      title={language === 'en' ? 'Weekly / Monthly Summary' : 'Báo cáo tổng hợp'}
       icon={<Sparkles size={18} />}
     >
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
@@ -137,12 +137,12 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
           {/* Meals & Cooking */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#00ffaa', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
-              <Utensils size={15} /> {language === 'en' ? 'Home vs Eat Out' : 'Nấu nhà vs Ăn ngoài'}
+              <Utensils size={15} /> {language === 'en' ? 'Home & Eat Out' : 'Tự nấu & Ăn ngoài'}
             </div>
             <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
               <div>Nấu nhà: <strong>{data.meals.homeMealsCount} bữa</strong> ({fmt(data.meals.homeMealsCost)} đ)</div>
               <div>Ăn ngoài: <strong>{data.meals.eatOutMealsCount} bữa</strong> ({fmt(data.meals.eatOutMealsCost)} đ)</div>
-              <div>TB ngày: <strong style={{ color: '#ffcc66' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g P</div>
+              <div>TB ngày: <strong style={{ color: '#ffcc66' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g đạm</div>
             </div>
           </div>
 
@@ -172,7 +172,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
             </div>
             <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
               <div>Hoàn thành: <strong>{data.tasks.completedTasks}/{data.tasks.totalPeriodTasks}</strong> ({data.tasks.completionRate}%)</div>
-              <div>Chuỗi Daily cao nhất: <strong style={{ color: '#ffcc66' }}>🔥 {data.tasks.topStreak} ngày</strong></div>
+              <div>Chuỗi thói quen cao nhất: <strong style={{ color: '#ffcc66' }}>🔥 {data.tasks.topStreak} ngày</strong></div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Package size={13} color={data.pantry.expiredCount > 0 ? '#ff6b6b' : '#00ffaa'} />
                 <span>

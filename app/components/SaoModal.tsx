@@ -83,7 +83,7 @@ export default function SaoModal({
             type="button"
             className={styles.closeButton}
             onClick={onClose}
-            aria-label="Đóng popup"
+            aria-label="Đóng hộp thoại"
             title="Đóng (ESC)"
           >
             <X size={18} />

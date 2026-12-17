@@ -63,6 +63,12 @@
   margin-bottom: 20px;
 }
 
+.overviewFullRow {
+  grid-column: 1 / -1;
+  min-width: 0;
+  width: 100%;
+}
+
 .totalBalanceCard {
   grid-column: 1 / -1;
   background: linear-gradient(135deg, rgba(var(--sao-primary-rgb), 0.1), rgba(0, 100, 255, 0.1));
@@ -778,7 +784,64 @@
 }
 
 .historyDatePickerItem {
-  width: 145px;
+  width: 170px;
+}
+
+.mobileSearchRow {
+  display: contents;
+}
+
+.mobileFilterToggle {
+  display: none;
+}
+
+.mobileFilterDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffaa00;
+  box-shadow: 0 0 6px #ffaa00;
+}
+
+@media (max-width: 768px) {
+  .mobileHidden {
+    display: none !important;
+  }
+
+  .mobileSearchRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .mobileSearchRow .historySearchWrapper {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .mobileFilterToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 40px;
+    padding: 0 12px;
+    background: rgba(6, 18, 35, 0.8);
+    border: 1px solid rgba(var(--sao-primary-rgb), 0.35);
+    color: #a0c4ff;
+    font-family: 'Tauri', sans-serif;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .mobileFilterToggleActive {
+    border-color: var(--sao-primary-hex);
+    color: #ffffff;
+    background: rgba(var(--sao-primary-rgb), 0.2);
+  }
 }
 
 .historyDateSeparator {

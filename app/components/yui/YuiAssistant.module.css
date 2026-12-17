@@ -267,8 +267,9 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 145px;
+  max-height: 230px;
   overflow-y: auto;
+  padding-bottom: 4px;
 }
 .alertItem {
   width: 100%;

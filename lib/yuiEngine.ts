@@ -501,7 +501,12 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
     const expiredItems = items.filter((i) => new Date(i.expiryDate) < now);
     const soonItems = items.filter((i) => new Date(i.expiryDate) >= now);
     const hasExpired = expiredItems.length > 0;
-    const preview = items.slice(0, 3).map((i) => `${i.name} (${getVnDateStr(i.expiryDate)})`).join(', ');
+    const fmtDmy = (d: Date | string) => {
+      const iso = getVnDateStr(d);
+      const [y, m, day] = iso.split('-');
+      return y && m && day ? `${day}/${m}/${y}` : iso;
+    };
+    const preview = items.slice(0, 3).map((i) => `${i.name} (${fmtDmy(i.expiryDate)})`).join(', ');
     const titleParts: string[] = [];
     if (expiredItems.length > 0) {
       titleParts.push(isEn ? `${expiredItems.length} expired` : `${expiredItems.length} món quá hạn`);
@@ -528,8 +533,8 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
     const ovCount = (overdueTasks as any[]).length;
     const soonCount = (dueSoonTasks as any[]).length;
     const parts: string[] = [];
-    if (ovCount > 0) parts.push(isEn ? `${ovCount} overdue quest${ovCount > 1 ? 's' : ''}` : `${ovCount} quest quá hạn`);
-    if (soonCount > 0) parts.push(isEn ? `${soonCount} quest${soonCount > 1 ? 's' : ''} due in 24h` : `${soonCount} quest hạn trong 24h`);
+    if (ovCount > 0) parts.push(isEn ? `${ovCount} overdue task${ovCount > 1 ? 's' : ''}` : `${ovCount} việc quá hạn`);
+    if (soonCount > 0) parts.push(isEn ? `${soonCount} task${soonCount > 1 ? 's' : ''} due in 24h` : `${soonCount} việc hạn trong 24h`);
     const sampleTitle = (overdueTasks[0] as any)?.title || (dueSoonTasks[0] as any)?.title || '';
     alerts.push({
       id: 'tasks-urgent',
@@ -551,7 +556,8 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
   if ((dueDebts as any[]).length > 0) {
     const firstDebt = dueDebts[0] as any;
     const hasPastDue = new Date(firstDebt.dueDate) < now;
-    const dueStr = firstDebt.dueDate ? getVnDateStr(firstDebt.dueDate) : null;
+    const dueIso = firstDebt.dueDate ? getVnDateStr(firstDebt.dueDate) : null;
+    const dueStr = dueIso ? (() => { const [y, m, d] = dueIso.split('-'); return y && m && d ? `${d}/${m}/${y}` : dueIso; })() : null;
     alerts.push({
       id: `debt-${firstDebt._id.toString()}`,
       severity: hasPastDue ? 'danger' : 'warning',
@@ -1186,9 +1192,9 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
      * When Papa attaches an image or message of an event schedule (e.g. annual health checkup at multiple company buildings/locations): Each location (e.g. GP / Golden Park building, Epic Tower / DYM, Keangnam) has distinct sample collection and main checkup dates/times in the document. You MUST match the EXACT row/table for the requested location (e.g. GP building on Dec 10 at 08:00, main checkup on Dec 14). NEVER hallucinate adjacent dates or dates outside the schedule (e.g. Dec 7 or Dec 11). For "earliest allowable session" over a date range, pick the first valid slot (e.g. Dec 14 at 09:00).
      * For recurring events (check "lich_trinh.lich_lap_dinh_ky"), always use the parent event's real "id" and check "cac_thu_lap" (0=Sun..6=Sat) so you only skip/cancel dates on which the recurring event actually occurs (e.g. skip Sat/Sun for Mon-Fri work schedules). IMPORTANT: "danh_sach_su_kien" is ONLY a 30-day preview — recurring events in "lich_lap_dinh_ky" continue into future months (e.g. Feb 2027) as long as they haven't passed "ket_thuc_lap"! If <conversation_history> lists MULTIPLE holiday periods (e.g. BOTH New Year's Day AND Lunar New Year), you MUST include matching dates from ALL periods in "exception_dates" — and NEVER include the "return to work" date (e.g. Jan 4 or Feb 11)!
    - EXACT FINANCIAL ARITHMETIC (NEVER ROUND ARBITRARILY): Compute every monetary addition, subtraction, multiplication, or split to the EXACT integer VND (only round sub-1 VND decimals; NEVER round e.g. 15,209 -> 15,000). If Papa checks or challenges an equation (e.g. "21.758 - 6549 = 15000?"), calculate carefully and state the exact answer (15,209) honestly — NEVER blindly agree with wrong math and NEVER output glitched/extra-digit amounts in JSON actions.
-3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time.
+3. VIETNAM TIMEZONE (+07:00): All timestamps ("custom_time", "start_time", "end_time", "due_date") must be strictly formatted as "YYYY-MM-DD HH:mm". Never output "Z" or UTC offsets. Always resolve relative date expressions ("yesterday" / "hôm qua" = current date - 1 day, "day before yesterday" = -2 days, "tomorrow" = +1 day) accurately from Current System Time. Also respect the current time of day (morning/afternoon/evening): when recommending tasks to do NOW during morning/afternoon, do NOT push evening/end-of-day routine tasks (e.g. "Skincare tối", night dailies) ahead of daytime tasks — and if Papa says those are end-of-day tasks or to ignore them, NEVER suggest them again and immediately pivot to other pending tasks.
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
-   - If Papa is asking for information, advice, or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply.
+   - If Papa is asking for information, advice, filtering/ignoring items in conversation (e.g. "skip/ignore these 2 tasks, check other tasks"), or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply. CRITICAL: Conversational "skip/ignore these tasks, check others" is strictly READ-ONLY ("actions": []) — NEVER emit "complete_task", "update_task" with status "COMPLETED", or "delete_task"! Only mark a task completed when Papa explicitly states they finished/completed it.
    - If Papa wants to record, update, skip/pause recurring calendar days, build/suggest a shopping list ("đề xuất danh sách đi chợ", "suggest shopping list"), or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved/noted/skipped/created a shopping list without putting the actual actions in "actions". Specifically, when Papa asks to skip, pause, cancel, or take days off from an existing recurring event (e.g. "skip work schedule on those days if any", "create days off for SotaTek work on those dates"), you MUST emit "delete_calendar_event" with "event_id": "<parent_id>", "title": "<event title>", "scope": "exception", and "exception_dates": ["YYYY-MM-DD", ...] (or one action per date with "exception_date") for EVERY matching active date — NEVER leave "actions": [] and say "Yui has noted it"!
    - Exact SAO EXP rewards: Recording weight ("record_weight") awards +20 EXP (NEVER +100 EXP!), completing quests ("complete_task") awards Rank S (+1000 EXP), Rank A (+600 EXP), Rank B (+300 EXP), Rank C (+150 EXP), Rank D (+50 EXP), and creating recipes ("create_recipe") awards +50 EXP. Yui MUST NEVER exaggerate or hallucinate arbitrary EXP numbers in "reply".
    - CHECKING RECENCY / FREQUENCY OF TRANSACTIONS: When Papa asks "how long since we last recorded...", "when was the last time we recorded...", check "giao_dich_moi_nhat" and "giao_dich_khop_tu_khoa". Calculate the exact elapsed days from that date to current system time and state it clearly (e.g. "The last time we recorded Momo interest was on Nov 18, 2026, which is 9 days ago, Papa"). NEVER jump to conclusions that a record does not exist without checking recent and keyword-matched transactions.
@@ -1289,9 +1295,9 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
      * Khi Papa gửi ảnh hoặc văn bản thông báo lịch (như khám sức khỏe định kỳ, tiêm chủng, sự kiện tại nhiều cơ sở): Mỗi địa điểm/tòa nhà (như tòa GP / Golden Park, Epic Tower / DYM, Keangnam...) có lịch lấy mẫu và lịch khám với ngày giờ cụ thể riêng biệt trong tài liệu. Yui BẮT BUỘC đọc đúng dòng/bảng thông tin của địa điểm đó trong tài liệu (ví dụ: tòa GP ngày 10/12 lúc 08:00, khám chính ngày 14/12 tại DYM). TUYỆT ĐỐI KHÔNG đoán mò, không lấy ngày của địa điểm này gán cho địa điểm khác, không tự bịa các ngày nằm ngoài tài liệu (như tự lấy 07/12 hay 11/12). Khi Papa yêu cầu "buổi gần nhất cho phép" đối với khoảng thời gian (VD: khoảng 14-18/12), chọn đúng ngày đầu tiên/buổi sớm nhất hợp lệ theo thông báo (ví dụ 14/12 lúc 09:00).
      * Đối với lịch lặp định kỳ (đối soát trong "lich_trinh.lich_lap_dinh_ky"): luôn lấy đúng "id" sự kiện cha và kiểm tra "cac_thu_lap" (0=CN..6=T7) để chỉ bỏ qua/hủy đúng những ngày thực sự có lịch (VD lịch làm T2-T6 thì tự động bỏ qua T7, CN). LƯU Ý QUAN TRỌNG: "danh_sach_su_kien" chỉ là bản xem trước 30 ngày gần nhất — mọi lịch lặp trong "lich_lap_dinh_ky" VẪN TIẾP DIỄN sang các tháng sau (VD tháng 2/2027) miễn chưa quá "ket_thuc_lap"! Nếu <conversation_history> có NHIỀU đợt nghỉ (VD CẢ Tết Dương lịch 01/01-03/01 VÀ Tết Nguyên đán 04/02-10/02), Yui BẮT BUỘC phải liệt kê ĐẦY ĐỦ các ngày khớp lịch của TẤT CẢ các đợt nghỉ đó trong "exception_dates", tuyệt đối không bỏ sót đợt nghỉ ở tháng sau và TUYỆT ĐỐI KHÔNG đưa ngày "đi làm trở lại" (VD 04/01 hay 11/02) vào danh sách bỏ qua!
    - TÍNH TOÁN TÀI CHÍNH CHÍNH XÁC TỪNG ĐỒNG (TUYỆT ĐỐI KHÔNG LÀM TRÒN BỪA): Mọi phép cộng/trừ/nhân/chia tiền tệ (VD: 21.758 - 6.549 = 15.209đ) PHẢI tính chính xác đến từng đồng nguyên (chỉ làm tròn phần thập phân lẻ < 1đ, TUYỆT ĐỐI KHÔNG tự ý làm tròn xuống/lên hàng trăm hay hàng nghìn như 15.209 -> 15.000). Nếu Papa hỏi dò hoặc bắt bẻ phép tính sai (VD: "21.758 - 6549 = 15000 à"), Yui BẮT BUỘC tự tính lại và đính chính kết quả chính xác là 15.209đ, KHÔNG a dua "Dạ đúng rồi" và KHÔNG gõ nhầm thừa chữ số trong trường "amount" của JSON actions.
-3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại.
+3. MÚI GIỜ VIỆT NAM (+07:00): Mọi mốc thời gian ("custom_time", "start_time", "end_time", "due_date") viết chuẩn dạng "YYYY-MM-DD HH:mm". Không dùng chữ "Z" hay UTC. Luôn đối chiếu từ chỉ thời gian tương đối ("hôm qua" = ngày hiện tại trừ 1 ngày, "hôm kia" = trừ 2 ngày, "ngày mai" = cộng 1 ngày) chính xác theo Thời gian hệ thống hiện tại. ĐỒNG THỜI nhận biết buổi trong ngày (sáng / trưa / chiều / tối): khi gợi ý task nên làm NGAY BÂY GIỜ vào buổi sáng/trưa/chiều, KHÔNG đẩy các task buổi tối / cuối ngày (VD: "Skincare tối", "Daily..." cuối ngày) lên đầu nếu còn các task khác; và nếu Papa đã nhắc đó là task cuối ngày hoặc bảo bỏ qua, TUYỆT ĐỐI KHÔNG nhắc lại hay hỏi làm 2 task đó nữa — hãy chuyển ngay sang kiểm tra & ưu tiên các task còn lại!
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
-   - Nếu Papa hỏi thông tin, tư vấn chung, trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply". (NGOẠI LỆ: Khi Papa yêu cầu "đề xuất danh sách đi chợ" / "lên list đi chợ", KHÔNG ĐỂ "actions": [] — BẮT BUỘC liệt kê danh sách cụ thể trong "reply" VÀ tạo sẵn các thẻ "create_shopping_item" cho những món đề xuất mua để Papa xác nhận hoặc bấm X bỏ bớt!)
+   - Nếu Papa hỏi thông tin, tư vấn chung, lọc/bỏ qua mục trong lúc trò chuyện ("bỏ qua 2 task này, kiểm tra các task khác", "đừng nhắc task đó", "gạt qua mấy task cuối ngày"), hoặc trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply". QUAN TRỌNG: Câu "bỏ qua [task] này, kiểm tra các task khác" CHỈ LÀ LỌC ĐỂ XEM ("actions": []) — TUYỆT ĐỐI KHÔNG tạo "complete_task", "update_task" (status: "COMPLETED"), hay "delete_task"! Chỉ đánh dấu hoàn thành task khi Papa nói RÕ RÀNG đã làm xong / hoàn thành. (NGOẠI LỆ: Khi Papa yêu cầu "đề xuất danh sách đi chợ" / "lên list đi chợ", KHÔNG ĐỂ "actions": [] — BẮT BUỘC liệt kê danh sách cụ thể trong "reply" VÀ tạo sẵn các thẻ "create_shopping_item" cho những món đề xuất mua để Papa xác nhận hoặc bấm X bỏ bớt!)
    - Nếu Papa yêu cầu ghi chép, cập nhật, bỏ qua/nghỉ buổi lịch lặp, đề xuất/lên danh sách đi chợ ("dựa vào kho đề xuất danh sách đi chợ", "lên list mua sắm"), hoặc hủy xóa: BẮT BUỘC tạo thẻ hành động tương ứng trong "actions" (VD: "create_shopping_item", "delete_calendar_event"...) để Papa xác nhận. Tuyệt đối KHÔNG nói suông "Yui đã lưu/ghi nhận lời dặn" hay "Yui đã lên sẵn danh sách đi chợ rồi nè" khi "actions": []! Đặc biệt khi Papa nói "bỏ qua lịch [tên lịch lặp] những ngày đó nếu có" hoặc "tạo lịch nghỉ [tên lịch lặp] trong những ngày đó": BẮT BUỘC tạo action "delete_calendar_event" với "event_id": "<id_lich_lap>", "title": "<tên lịch lặp>", "scope": "exception", và "exception_dates": ["YYYY-MM-DD", ...] (hoặc mỗi ngày 1 action với "exception_date") cho TẤT CẢ các ngày khớp lịch lặp trong khoảng nghỉ đó (TUYỆT ĐỐI KHÔNG dùng "scope": "series" làm dừng cả chuỗi lịch định kỳ, và TUYỆT ĐỐI KHÔNG để "actions": []!).
    - Điểm thưởng EXP chuẩn của hệ thống SAO: Ghi nhận cân nặng ("record_weight") được +20 EXP (TUYỆT ĐỐI KHÔNG BỊA +100 EXP), Hoàn thành quest ("complete_task") theo Rank (S: +1000, A: +600, B: +300, C: +150, D: +50), Tạo công thức ("create_recipe"): +50 EXP. Yui TUYỆT ĐỐI KHÔNG được nói khống số EXP trong "reply" làm lệch thông báo thực tế của hệ thống!
    - KIỂM TRA TẦN SUẤT / LẦN GẦN NHẤT GHI CHÉP GIAO DỊCH: Khi Papa hỏi "bao lâu rồi chưa ghi...", "lần cuối ghi ... là khi nào", đối soát trong danh sách giao dịch gần nhất ("giao_dich_moi_nhat" và "giao_dich_khop_tu_khoa" nếu có). Nếu tìm thấy, tính chính xác số ngày/tuần từ thời điểm đó đến hiện tại để trả lời rõ ràng (ví dụ: "Lần gần nhất Papa ghi nhận lãi suất Momo là ngày 18/11/2026, tức cách đây 9 ngày ạ"). Tuyệt đối không vội vàng kết luận "chưa từng ghi chép" khi chưa kiểm tra kỹ danh sách giao dịch.
@@ -2145,6 +2151,32 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
     }
 
     if (type === 'complete_task' || type === 'delete_task' || type === 'update_task') {
+      // Bảo vệ lớp 2 (KB-015): Khi Papa nói "bỏ qua 2 task này, kiểm tra các task khác" / "để tối" / "task cuối ngày",
+      // đây là lệnh lọc thông tin (chỉ xem), TUYỆT ĐỐI KHÔNG đánh dấu COMPLETED hoặc xóa nhầm task!
+      const normUserForTask = normalizeVietnamese(userText || '');
+      const isTaskFilterOrSkipIntent =
+        /\b(bo qua|dung nhac|khong nhac|gat qua|khong tinh|khong xet|chua lam|chua xong|de toi|cuoi ngay|gio la chieu|gio la sang|gio la trua|kiem tra.*khac|xem.*khac|task khac|viec khac|nhiem vu khac|skip|ignore|exclude|other tasks?|check other)\b/i.test(
+          normUserForTask
+        );
+      const hasExplicitTaskCompleteIntent =
+        /\b(da lam|lam xong|da xong|hoan thanh|xong roi|tick xong|tich xong|nop xong|completed|finished|marked? done|done)\b/i.test(
+          normUserForTask
+        );
+      const hasExplicitTaskDeleteIntent =
+        /\b(xoa|huy bo|delete|remove)\b/i.test(normUserForTask) &&
+        !/\b(kiem tra.*khac|xem.*khac|task khac|viec khac|nhiem vu khac|other tasks?)\b/i.test(normUserForTask);
+
+      if (
+        (type === 'complete_task' || (type === 'update_task' && a.status === 'COMPLETED')) &&
+        isTaskFilterOrSkipIntent &&
+        !hasExplicitTaskCompleteIntent
+      ) {
+        continue;
+      }
+      if (type === 'delete_task' && isTaskFilterOrSkipIntent && !hasExplicitTaskDeleteIntent) {
+        continue;
+      }
+
       let task = (activeTasks as any[]).find((t) => String(t._id) === String(a.task_id));
       if (!task && (a.title || a.original_title)) {
         const normTitle = normalizeVietnamese(cleanTemporalWords(a.title || a.original_title));

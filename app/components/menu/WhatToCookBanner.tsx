@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo } from 'react';
-import { Sparkles, ChefHat, AlertTriangle } from 'lucide-react';
+import { useMemo, useState, useEffect } from 'react';
+import { Sparkles, ChefHat, AlertTriangle, ChevronDown, ChevronUp } from 'lucide-react';
 import SaoButton from '@/app/components/SaoButton';
 import { useI18n } from '@/lib/i18n';
 import type { InventoryItem, Recipe } from '@/lib/types';
@@ -20,6 +20,13 @@ export default function WhatToCookBanner({
   onCookExpiringItems,
 }: WhatToCookBannerProps) {
   const { language } = useI18n();
+  // Trên Mobile mặc định thu gọn thành 1 dòng gọn gàng để nhường diện tích cho danh sách kho đồ
+  const [expanded, setExpanded] = useState(true);
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      setExpanded(false);
+    }
+  }, []);
 
   const { expiringItems, matchedRecipes } = useMemo(() => {
     const now = Date.now();
@@ -46,7 +53,9 @@ export default function WhatToCookBanner({
         for (const item of candidates) {
           const name = (item.name || '').trim().toLowerCase();
           if (name && (ingText.includes(name) || recipe.name.toLowerCase().includes(name))) {
-            rescued.push(item.name);
+            if (!rescued.includes(item.name)) {
+              rescued.push(item.name);
+            }
           }
         }
         return { recipe, rescued };
@@ -63,32 +72,53 @@ export default function WhatToCookBanner({
   return (
     <div
       style={{
-        marginBottom: 16,
-        padding: '12px 14px',
+        marginBottom: 12,
+        padding: expanded ? '12px 14px' : '8px 12px',
         background: 'linear-gradient(135deg, rgba(255, 170, 0, 0.12), rgba(0, 240, 255, 0.08))',
         border: '1px solid rgba(255, 170, 0, 0.42)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#ffcc66', fontWeight: 700, fontSize: '0.84rem' }}>
-          <Sparkles size={15} />
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            color: '#ffcc66',
+            fontWeight: 700,
+            fontSize: '0.8rem',
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+        >
+          <Sparkles size={14} />
           <span>
             {language === 'en'
-              ? `What to cook today? (${expiringItems.length} items expiring soon)`
-              : `Hôm nay ăn gì? (${expiringItems.length} nguyên liệu sắp hết hạn)`}
+              ? `What to cook? (${expiringItems.length} expiring)`
+              : `Hôm nay ăn gì? (${expiringItems.length} món sắp hết hạn)`}
           </span>
-        </div>
-        <SaoButton
-          type="button"
-          variant="primary"
-          onClick={() => onCookExpiringItems(expiringItems.slice(0, 4))}
-          style={{ fontSize: '0.75rem', padding: '5px 10px' }}
-        >
-          <ChefHat size={13} />
-          <span>{language === 'en' ? 'Quick Cook Expiring' : 'Nấu ngay đồ sắp hết hạn'}</span>
-        </SaoButton>
+          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        {expanded && (
+          <SaoButton
+            type="button"
+            variant="primary"
+            onClick={() => onCookExpiringItems(expiringItems.slice(0, 4))}
+            style={{ fontSize: '0.75rem', padding: '5px 10px' }}
+          >
+            <ChefHat size={13} />
+            <span>{language === 'en' ? 'Quick Cook Expiring' : 'Nấu ngay đồ sắp hết hạn'}</span>
+          </SaoButton>
+        )}
       </div>
 
+      {expanded && (
+        <>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
         {expiringItems.slice(0, 6).map((item) => (
           <span
@@ -136,6 +166,8 @@ export default function WhatToCookBanner({
             </button>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

@@ -17,6 +17,7 @@ import SaoConfirmModal from '@/app/components/SaoConfirmModal';
 import LanguageCard from '@/app/components/settings/LanguageCard';
 import ThemeCard, { ThemeConfig } from '@/app/components/settings/ThemeCard';
 import WallpaperPicker from '@/app/components/settings/WallpaperPicker';
+import MobileSegmentBar from '@/app/components/MobileSegmentBar';
 import styles from './settings.module.css';
 
 const THEME_IDS = [
@@ -37,6 +38,7 @@ export default function SettingsPage() {
   const [yuiNickname, setYuiNickname] = useState('Papa');
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [mobileSection, setMobileSection] = useState<'appearance' | 'wallpaper' | 'account'>('appearance');
 
   useEffect(() => {
     const saved = localStorage.getItem('sao-theme');
@@ -98,8 +100,18 @@ export default function SettingsPage() {
 
   return (
     <div className={styles.settingsContainer}>
+      <MobileSegmentBar
+        activeId={mobileSection}
+        onChange={(id) => setMobileSection(id as 'appearance' | 'wallpaper' | 'account')}
+        items={[
+          { id: 'appearance', label: 'Giao diện', icon: <Palette size={14} /> },
+          { id: 'wallpaper', label: 'Hình nền', icon: <ImageIcon size={14} /> },
+          { id: 'account', label: 'Tài khoản', icon: <Shield size={14} /> },
+        ]}
+      />
       <div className={styles.scrollArea}>
         {/* SECTION 1: LANGUAGE */}
+        <div className={`${styles.sectionGroup} ${mobileSection !== 'appearance' ? styles.mobileHidden : ''}`}>
         <SaoPanel
           variant="cyan"
           title={t('settings.language')}
@@ -109,17 +121,17 @@ export default function SettingsPage() {
           <div className={styles.languageGrid}>
             <LanguageCard
               code="vi"
-              flag="🇻🇳"
+              flag="VN"
               title="Tiếng Việt"
-              sub={t('settings.viSub')}
+              sub="Giao diện tiếng Việt"
               isActive={language === 'vi'}
               onSelect={() => setLanguage('vi')}
             />
             <LanguageCard
               code="en"
-              flag="🇺🇸"
+              flag="EN"
               title="English"
-              sub={t('settings.enSub')}
+              sub="English interface"
               isActive={language === 'en'}
               onSelect={() => setLanguage('en')}
             />
@@ -154,7 +166,7 @@ export default function SettingsPage() {
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
             {[
-              { id: 'normal' as const, label: language === 'en' ? 'Default (100%)' : 'Mặc định (100%)', desc: language === 'en' ? 'Standard SAO HUD density' : 'Gọn gàng chuẩn SAO HUD', sample: '16px' },
+              { id: 'normal' as const, label: language === 'en' ? 'Default (100%)' : 'Mặc định (100%)', desc: language === 'en' ? 'Balanced standard density' : 'Gọn gàng, cân đối tiêu chuẩn', sample: '16px' },
               { id: 'large' as const, label: language === 'en' ? 'Large (112%)' : 'Chữ lớn (112%)', desc: language === 'en' ? 'Comfortable reading on phone' : 'Thoải mái hơn trên điện thoại', sample: '18px' },
               { id: 'xlarge' as const, label: language === 'en' ? 'Extra Large (122%)' : 'Siêu to rõ (122%)', desc: language === 'en' ? 'High visibility outdoors' : 'Dễ đọc ngoài trời / khi chạy xe', sample: '19.5px' }
             ].map((opt) => {
@@ -218,6 +230,8 @@ export default function SettingsPage() {
         </SaoPanel>
 
         {/* SECTION 3: WALLPAPER & AMBIENT HUD */}
+        </div>
+        <div className={mobileSection !== 'wallpaper' ? styles.mobileHidden : ''}>
         <SaoPanel
           variant="primary"
           title={t('settings.wallpaper')}
@@ -226,8 +240,10 @@ export default function SettingsPage() {
         >
           <WallpaperPicker />
         </SaoPanel>
+        </div>
 
         {/* SECTION 4: ACCOUNT MANAGEMENT */}
+        <div className={mobileSection !== 'account' ? styles.mobileHidden : ''}>
         <SaoPanel
           variant="danger"
           title={t('settings.account')}
@@ -255,6 +271,7 @@ export default function SettingsPage() {
             </div>
           </div>
         </SaoPanel>
+        </div>
       </div>
 
       {/* CONFIRM LOGOUT MODAL */}

@@ -553,14 +553,28 @@ export default function TasksPage() {
           </div>
 
           <div className={styles.formGroup}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', color: '#ffcc66', fontSize: '0.84rem', fontWeight: 600 }}>
+            <label
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                cursor: 'pointer',
+                color: '#ffcc66',
+                fontSize: '0.84rem',
+                fontWeight: 600,
+                padding: '10px 12px',
+                background: formData.is_daily ? 'rgba(255, 170, 0, 0.12)' : 'rgba(6, 18, 35, 0.65)',
+                border: formData.is_daily ? '1px solid rgba(255, 170, 0, 0.5)' : '1px solid rgba(255, 255, 255, 0.14)',
+                borderRadius: 4,
+              }}
+            >
               <input
                 type="checkbox"
                 checked={formData.is_daily}
                 onChange={(e) => setFormData({ ...formData, is_daily: e.target.checked })}
-                style={{ width: 16, height: 16 }}
+                style={{ width: 16, height: 16, accentColor: '#ffaa00', colorScheme: 'dark', cursor: 'pointer', flexShrink: 0 }}
               />
-              <span>Thói quen hàng ngày (Daily Quest — tự làm mới mỗi ngày & tính chuỗi Streak)</span>
+              <span>Thói quen hàng ngày (tự lặp mỗi ngày & tính chuỗi)</span>
             </label>
           </div>
 

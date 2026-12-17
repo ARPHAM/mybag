@@ -12,6 +12,7 @@ import SaoDatePicker from '@/app/components/SaoDatePicker';
 import SaoLoading from '@/app/components/SaoLoading';
 import SaoPanel from '@/app/components/SaoPanel';
 import SaoSummaryCard, { SummaryCardVariant } from '@/app/components/SaoSummaryCard';
+import MobileSegmentBar from '@/app/components/MobileSegmentBar';
 import { useSaoAlert } from '../../contexts/AlertContext';
 import { getHealthData, getHealthMacros, getAiAnalysis, saveHealthData, requestAiAnalysis } from './api';
 
@@ -33,6 +34,7 @@ export default function HealthPage() {
   const [isSavingWeight, setIsSavingWeight] = useState(false);
   const weightLockRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [mobileSection, setMobileSection] = useState<'weight' | 'nutrition' | 'ai'>('weight');
 
   useEffect(() => {
     fetchHealthData();
@@ -174,6 +176,15 @@ export default function HealthPage() {
 
   return (
     <div className={styles.healthContainer}>
+      <MobileSegmentBar
+        activeId={mobileSection}
+        onChange={(id) => setMobileSection(id as 'weight' | 'nutrition' | 'ai')}
+        items={[
+          { id: 'weight', label: 'Cân nặng', icon: <Scale size={14} /> },
+          { id: 'nutrition', label: 'Dinh dưỡng', icon: <Activity size={14} /> },
+          { id: 'ai', label: 'Phân tích AI', icon: <Sparkles size={14} /> },
+        ]}
+      />
       <div className={styles.scrollArea}>
         {/* 3 THẺ CHỈ SỐ CƠ THỂ (VITALS METRIC CARDS) */}
         <div className={styles.gridStats}>
@@ -209,9 +220,10 @@ export default function HealthPage() {
         </div>
 
         {/* PANEL 1 & 2: BIỂU ĐỒ CÂN NẶNG & DINH DƯỠNG (LAZY-LOADED) */}
-        <HealthCharts weightHistory={weightHistory} macros={macros} />
+        <HealthCharts weightHistory={weightHistory} macros={macros} mobileActiveSection={mobileSection} />
 
         {/* PANEL 3: BÁC SĨ AI (TRỢ LÝ YUI PHÂN TÍCH THỂ TRẠNG) */}
+        <div className={mobileSection !== 'ai' ? styles.mobileHidden : ''}>
         <SaoPanel
           title={t('health.aiAnalysisTitle')}
           icon={<Sparkles size={18} />}
@@ -245,6 +257,7 @@ export default function HealthPage() {
             </div>
           )}
         </SaoPanel>
+        </div>
       </div>
 
       {/* MODAL: WEIGHT & HEIGHT */}
@@ -268,7 +281,7 @@ export default function HealthPage() {
             <SaoInput 
               type="number" 
               step="0.1"
-              placeholder="Vd: 65.5" 
+              placeholder="VD: 65.5" 
               value={weightForm.weight}
               onChange={e => setWeightForm({...weightForm, weight: e.target.value})}
               required

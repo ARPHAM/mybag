@@ -110,6 +110,10 @@
   box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
 }
 
+.mobileSearchBtn {
+  display: none;
+}
+
 /* =========================================
    3. GROCERY LIST & EMPTY STATE
 ========================================= */
@@ -386,12 +390,29 @@
 
   .statusFilters {
     width: 100%;
-    justify-content: space-between;
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 4px;
   }
 
   .statusPill {
-    flex: 1;
+    flex: 0 0 auto;
+    white-space: nowrap;
     text-align: center;
+    padding: 5px 7px;
+    font-size: 0.72rem;
+  }
+
+  .mobileHidden {
+    display: none !important;
+  }
+
+  .mobileSearchBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 7px;
   }
 
   .groceryList {

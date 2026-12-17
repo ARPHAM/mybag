@@ -116,20 +116,20 @@ export default function MealCard({
         {/* Chỉ số Macros dinh dưỡng */}
         {meal.ai_status === 'completed' && (
           <div className={styles.macrosRow}>
-            <span className={`${styles.macroItem} ${styles.macroCalo}`} title="Calories">
-              <Flame size={12} /> {meal.calo} Kcal
+            <span className={`${styles.macroItem} ${styles.macroCalo}`} title="Calo">
+              <Flame size={12} /> {meal.calo} kcal
             </span>
-            <span className={`${styles.macroItem} ${styles.macroProtein}`} title="Protein">
-              <Beef size={12} /> {meal.protein}g
+            <span className={`${styles.macroItem} ${styles.macroProtein}`} title={t('health.protein')}>
+              <Beef size={12} /> {t('health.protein')} {meal.protein}g
             </span>
-            <span className={`${styles.macroItem} ${styles.macroFat}`} title="Fat">
-              <Droplet size={12} /> {meal.fat}g
+            <span className={`${styles.macroItem} ${styles.macroFat}`} title={t('health.fat')}>
+              <Droplet size={12} /> {t('health.fat')} {meal.fat}g
             </span>
-            <span className={`${styles.macroItem} ${styles.macroCarbs}`} title="Carbs">
-              <Wheat size={12} /> {meal.carbs}g
+            <span className={`${styles.macroItem} ${styles.macroCarbs}`} title={t('health.carbs')}>
+              <Wheat size={12} /> {t('health.carbs')} {meal.carbs}g
             </span>
-            <span className={`${styles.macroItem} ${styles.macroSugar}`} title="Sugar">
-              <Candy size={12} /> {meal.sugar}g
+            <span className={`${styles.macroItem} ${styles.macroSugar}`} title={t('health.sugar')}>
+              <Candy size={12} /> {t('health.sugar')} {meal.sugar}g
             </span>
           </div>
         )}

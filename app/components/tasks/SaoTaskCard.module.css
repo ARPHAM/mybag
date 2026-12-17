@@ -5,12 +5,7 @@
 
 .card {
   position: relative;
-  background: linear-gradient(
-    135deg,
-    rgba(8, 22, 42, 0.92) 0%,
-    rgba(5, 14, 28, 0.96) 50%,
-    rgba(9, 24, 46, 0.88) 100%
-  );
+  background-color: rgba(6, 18, 36, 0.86);
   /* Lưới ma trận HUD Hologram */
   background-image:
     radial-gradient(circle at 100% 0%, rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08) 0%, transparent 50%),
@@ -169,14 +164,15 @@
 
 .bracketDiamond {
   position: absolute;
-  top: 14px;
-  left: 14px;
-  width: 5px;
-  height: 5px;
+  top: 7px;
+  left: 7px;
+  width: 4px;
+  height: 4px;
   background: var(--task-color, var(--sao-primary-hex, #00f0ff));
   box-shadow: 0 0 6px var(--task-color, var(--sao-primary-hex, #00f0ff));
   transform: rotate(45deg);
   border-radius: 1px;
+  opacity: 0.75;
 }
 
 /* ========================================================

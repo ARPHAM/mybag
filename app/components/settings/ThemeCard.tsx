@@ -54,18 +54,20 @@ export default function ThemeCard({ theme, isActive, onSelect }: ThemeCardProps)
         <div className={styles.themeDesc}>{theme.desc}</div>
       </div>
 
-      {isActive && (
-        <div
-          className={styles.activeTag}
-          style={{
-            color: theme.color,
-            borderColor: theme.color,
-            background: `${theme.color}15`
-          }}
-        >
-          ONLINE
-        </div>
-      )}
+      <div
+        className={styles.activeTag}
+        style={
+          isActive
+            ? {
+                color: theme.color,
+                borderColor: theme.color,
+                background: `${theme.color}15`
+              }
+            : { visibility: 'hidden' }
+        }
+      >
+        Đang dùng
+      </div>
     </div>
   );
 }

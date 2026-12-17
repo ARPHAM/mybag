@@ -9,6 +9,7 @@ import SaoImageUpload from '@/app/components/SaoImageUpload';
 import SaoPanel from '@/app/components/SaoPanel';
 import SaoLoading from '@/app/components/SaoLoading';
 import DailyCommandCenter from '@/app/components/profile/DailyCommandCenter';
+import MobileSegmentBar from '@/app/components/MobileSegmentBar';
 import { useSaoAlert } from '../../contexts/AlertContext';
 import { useUser } from '../../contexts/UserContext';
 import { updateUserProfile } from '../api';
@@ -28,6 +29,7 @@ export default function ProfileDashboard() {
     confirm_password: '',
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [mobileSection, setMobileSection] = useState<'overview' | 'account'>('overview');
   const { showAlert } = useSaoAlert();
 
   useEffect(() => {
@@ -101,9 +103,19 @@ export default function ProfileDashboard() {
 
   return (
     <div className={styles.profileContainer}>
+      <MobileSegmentBar
+        activeId={mobileSection}
+        onChange={(id) => setMobileSection(id as 'overview' | 'account')}
+        items={[
+          { id: 'overview', label: 'Tổng quan', icon: <Zap size={14} /> },
+          { id: 'account', label: 'Hồ sơ & Bảo mật', icon: <User size={14} /> },
+        ]}
+      />
       <div className={styles.scrollContent}>
-        <DailyCommandCenter />
-        <form onSubmit={handleSave} className={styles.profileForm}>
+        <div className={mobileSection !== 'overview' ? styles.mobileHidden : ''}>
+          <DailyCommandCenter />
+        </div>
+        <form onSubmit={handleSave} className={`${styles.profileForm} ${mobileSection !== 'account' ? styles.mobileHidden : ''}`}>
           <div className={styles.profileGrid}>
             {/* CỘT TRÁI: THẺ NHÂN VẬT (PLAYER CARD) */}
             <div className={styles.playerColumn}>
@@ -138,7 +150,7 @@ export default function ProfileDashboard() {
                     <div className={styles.rankCrest}>
                       <span className={styles.crestWingLeft}>«</span>
                       <span className={styles.crestDiamond}>❖</span>
-                      <span className={styles.crestText}>{isMaxLevel ? 'LV.MAX' : `LV.${level}`}</span>
+                      <span className={styles.crestText}>{isMaxLevel ? 'CẤP MAX' : `CẤP ${level}`}</span>
                       <span className={styles.crestDiamond}>❖</span>
                       <span className={styles.crestWingRight}>»</span>
                     </div>
@@ -227,7 +239,7 @@ export default function ProfileDashboard() {
                       value={formData.username} 
                       onChange={handleChange} 
                       required 
-                      placeholder="Nhập tên nhân vật..."
+                      placeholder="Nhập tên hiển thị..."
                     />
                   </div>
 
@@ -245,7 +257,7 @@ export default function ProfileDashboard() {
                       />
                       <div className={styles.lockedBadge}>
                         <Lock size={12} />
-                        <span>KHÓA HỆ THỐNG</span>
+                        <span>Không thể thay đổi</span>
                       </div>
                     </div>
                   </div>

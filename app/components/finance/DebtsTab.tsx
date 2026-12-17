@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
 import { Plus } from 'lucide-react';
 import SaoButton from '../SaoButton';
 import SaoFab from '../SaoFab';
@@ -26,6 +27,7 @@ export default function DebtsTab({ debts, formatMoney, onAdd, onEdit, onDebtActi
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState<DebtFilter>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const sortedDebts = [...debts].sort((a, b) => {
     if (a.status === 'paid' && b.status !== 'paid') return 1;
@@ -49,13 +51,13 @@ export default function DebtsTab({ debts, formatMoney, onAdd, onEdit, onDebtActi
   });
 
   const typeFilterOptions = [
-    { value: 'all', label: t('common.all') },
+    { value: 'all', label: `${t('finance.debtType')}: ${t('common.all')}` },
     { value: 'lent', label: t('finance.lent') },
     { value: 'borrowed', label: t('finance.borrowed') }
   ];
 
   const statusFilterOptions = [
-    { value: 'all', label: t('common.all') },
+    { value: 'all', label: `${t('finance.debtStatus')}: ${t('common.all')}` },
     { value: 'unpaid', label: t('finance.statusUnpaid') },
     { value: 'partial', label: t('finance.statusPartial') },
     { value: 'paid', label: t('finance.statusPaid') }
@@ -66,22 +68,34 @@ export default function DebtsTab({ debts, formatMoney, onAdd, onEdit, onDebtActi
       <div className={styles.debtsContainer}>
         {/* Thanh công cụ Tìm kiếm + Bộ lọc phân loại & trạng thái chuẩn HUD */}
         <div className={styles.historyToolbar}>
-          <div className={styles.historySearchWrapper}>
-            <SaoSearchInput
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onClear={() => setSearchTerm('')}
-              placeholder={t('finance.searchDebtsPlaceholder')}
-            />
+          <div className={styles.mobileSearchRow}>
+            <div className={styles.historySearchWrapper}>
+              <SaoSearchInput
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onClear={() => setSearchTerm('')}
+                placeholder={t('finance.searchDebtsPlaceholder')}
+              />
+            </div>
+            <button
+              type="button"
+              className={`${styles.mobileFilterToggle} ${(filter !== 'all' || statusFilter !== 'all' || mobileFiltersOpen) ? styles.mobileFilterToggleActive : ''}`}
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              aria-expanded={mobileFiltersOpen}
+            >
+              <SlidersHorizontal size={14} />
+              <span>{t('common.filter')}</span>
+              {(filter !== 'all' || statusFilter !== 'all') && <span className={styles.mobileFilterDot} />}
+            </button>
           </div>
-          <div className={styles.historyFilterWrapper}>
+          <div className={`${styles.historyFilterWrapper} ${!mobileFiltersOpen ? styles.mobileHidden : ''}`}>
             <SaoSelect
               value={filter}
               onChange={(val) => setFilter(val as DebtFilter)}
               options={typeFilterOptions}
             />
           </div>
-          <div className={styles.historyFilterWrapper}>
+          <div className={`${styles.historyFilterWrapper} ${!mobileFiltersOpen ? styles.mobileHidden : ''}`}>
             <SaoSelect
               value={statusFilter}
               onChange={setStatusFilter}

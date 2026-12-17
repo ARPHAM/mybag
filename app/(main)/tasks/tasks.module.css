@@ -60,19 +60,18 @@
   gap: 12px;
   flex-wrap: nowrap;
   width: 100%;
-  max-width: 680px;
 }
 
 .searchInput {
   flex: 1;
-  min-width: 320px;
+  min-width: 0;
 }
 
 .filterSelect {
-  width: 175px !important;
-  min-width: 175px !important;
-  max-width: 175px !important;
-  flex: 0 0 175px !important;
+  width: 190px !important;
+  min-width: 190px !important;
+  max-width: 190px !important;
+  flex: 0 0 190px !important;
 }
 
 /* =========================================
@@ -793,8 +792,8 @@
 
   .filterSelect {
     width: auto !important;
-    min-width: 125px !important;
-    max-width: 145px !important;
+    min-width: 142px !important;
+    max-width: 170px !important;
     flex: 0 0 auto !important;
   }
 
@@ -804,7 +803,7 @@
     overflow-y: visible;
     flex: none;
     padding-right: 4px;
-    padding-bottom: 95px; /* Space above FAB and bottom dock */
+    padding-bottom: 120px; /* Space above FAB and bottom dock */
     gap: 10px;
     width: 100%;
   }

@@ -2,9 +2,10 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { Wallet, CheckSquare, Calendar, Package, Sparkles } from 'lucide-react';
+import { Wallet, CheckSquare, Calendar, Package, Sparkles, LayoutDashboard } from 'lucide-react';
 import SaoSummaryCard from '@/app/components/SaoSummaryCard';
 import SaoButton from '@/app/components/SaoButton';
+import SaoPanel from '@/app/components/SaoPanel';
 import WeeklyDigestModal from './WeeklyDigestModal';
 import { getWallets, getTransactions, getInventory } from '@/app/(main)/finance/api';
 import { getTasks } from '@/app/(main)/tasks/api';
@@ -50,7 +51,6 @@ export default function DailyCommandCenter() {
   const router = useRouter();
   const { language } = useI18n();
   const [summary, setSummary] = useState<CommandSummary>(INITIAL_SUMMARY);
-  const [loaded, setLoaded] = useState(false);
   const [digestOpen, setDigestOpen] = useState(false);
 
   const loadSummary = useCallback(async (force = false) => {
@@ -112,7 +112,6 @@ export default function DailyCommandCenter() {
       expiringSoonCount,
       pendingShoppingCount,
     });
-    setLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -132,22 +131,12 @@ export default function DailyCommandCenter() {
   };
 
   return (
-    <section className={styles.hubSection} aria-label="Daily Command Center">
-      <div className={styles.hubHeader}>
-        <div>
-          <span className={styles.hubTitle}>
-            {language === 'en' ? 'TODAY COMMAND CENTER' : 'TRUNG TÂM ĐIỀU HÀNH HÔM NAY'}
-          </span>
-          <span className={styles.hubSub} style={{ marginLeft: 10 }}>
-            {loaded
-              ? language === 'en'
-                ? 'Tap any module to jump in'
-                : 'Chạm vào thẻ để mở nhanh'
-              : language === 'en'
-                ? 'Syncing telemetry...'
-                : 'Đang đồng bộ dữ liệu...'}
-          </span>
-        </div>
+    <SaoPanel
+      title={language === 'en' ? 'Today Overview' : 'Tổng quan hôm nay'}
+      icon={<LayoutDashboard size={16} />}
+      variant="primary"
+      className={styles.hubSection}
+      headerActions={
         <SaoButton
           type="button"
           variant="primary"
@@ -157,8 +146,8 @@ export default function DailyCommandCenter() {
           <Sparkles size={13} />
           <span>{language === 'en' ? 'Weekly Digest' : 'Tổng kết tuần / tháng'}</span>
         </SaoButton>
-      </div>
-
+      }
+    >
       <div className={styles.hubGrid}>
         <SaoSummaryCard
           title={language === 'en' ? 'Total Balance' : 'Tổng số dư'}
@@ -167,15 +156,15 @@ export default function DailyCommandCenter() {
           icon={<Wallet size={18} />}
           subText={
             language === 'en'
-              ? `Month spend: ${fmtShortMoney(summary.monthlyExpense)}đ`
-              : `Chi tháng này: ${fmtShortMoney(summary.monthlyExpense)}đ`
+              ? `Month spend: ${fmtShortMoney(summary.monthlyExpense)} đ`
+              : `Chi tháng này: ${fmtShortMoney(summary.monthlyExpense)} đ`
           }
           variant="balance"
           onClick={() => router.push('/finance')}
         />
 
         <SaoSummaryCard
-          title={language === 'en' ? 'Active Quests' : 'Nhiệm vụ chờ'}
+          title={language === 'en' ? 'Active Tasks' : 'Việc cần làm'}
           amount={summary.pendingTasks}
           currency={language === 'en' ? 'tasks' : 'việc'}
           icon={<CheckSquare size={18} />}
@@ -227,6 +216,6 @@ export default function DailyCommandCenter() {
         />
       </div>
       <WeeklyDigestModal isOpen={digestOpen} onClose={() => setDigestOpen(false)} />
-    </section>
+    </SaoPanel>
   );
 }

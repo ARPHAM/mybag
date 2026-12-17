@@ -50,57 +50,80 @@ export default function LoginPage() {
   return (
     <div className={styles.loginContainer}>
       <div className={styles.loginCard}>
-        <h1 className={styles.title}>SAO SYSTEM</h1>
-        <div className={styles.subtitle}>{isLogin ? 'Authenticating' : 'Character Creation'}</div>
+        <h1 className={styles.title}>MYBAG</h1>
+        <div className={styles.subtitle}>{isLogin ? 'Đăng nhập tài khoản' : 'Tạo tài khoản mới'}</div>
         
-        {error && <div className={styles.errorMessage}>[{error}]</div>}
+        {error && <div className={styles.errorMessage}>{error}</div>}
 
         <form onSubmit={handleSubmit}>
           {!isLogin && (
             <div className={styles.formGroup}>
-              <label className={styles.inputLabel}>Tên Nhân Vật (Username)</label>
+              <label className={styles.inputLabel}>Tên hiển thị</label>
               <input 
                 type="text" 
                 className={styles.inputField} 
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
+                placeholder="VD: Minh Anh"
                 required={!isLogin}
               />
             </div>
           )}
 
           <div className={styles.formGroup}>
-            <label className={styles.inputLabel}>Email Truy Cập</label>
+            <label className={styles.inputLabel}>Email</label>
             <input 
               type="email" 
               className={styles.inputField}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
               required 
             />
           </div>
 
           <div className={styles.formGroup}>
-            <label className={styles.inputLabel}>Mật Khẩu Mạng (Password)</label>
+            <label className={styles.inputLabel}>Mật khẩu</label>
             <input 
               type="password" 
               className={styles.inputField}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              placeholder="Nhập mật khẩu..."
               required 
             />
           </div>
 
           <button type="submit" className={styles.linkStartBtn} disabled={isLoading}>
-            {isLoading ? 'Processing...' : (isLogin ? 'Link Start' : 'Tạo Nhân Vật')}
+            {isLoading ? 'Đang xử lý...' : (isLogin ? 'Đăng nhập' : 'Tạo tài khoản')}
           </button>
         </form>
 
         <div className={styles.toggleMode}>
           {isLogin ? (
-            <span>Chưa có tài khoản? <span className={styles.toggleLink} onClick={() => setIsLogin(false)}>Đăng ký ngay</span></span>
+            <span>
+              Chưa có tài khoản?{' '}
+              <button
+                type="button"
+                className={styles.toggleLink}
+                onClick={() => setIsLogin(false)}
+                style={{ background: 'none', border: 'none', padding: 0, font: 'inherit' }}
+              >
+                Đăng ký ngay
+              </button>
+            </span>
           ) : (
-            <span>Đã có tài khoản? <span className={styles.toggleLink} onClick={() => setIsLogin(true)}>Đăng nhập</span></span>
+            <span>
+              Đã có tài khoản?{' '}
+              <button
+                type="button"
+                className={styles.toggleLink}
+                onClick={() => setIsLogin(true)}
+                style={{ background: 'none', border: 'none', padding: 0, font: 'inherit' }}
+              >
+                Đăng nhập
+              </button>
+            </span>
           )}
         </div>
       </div>

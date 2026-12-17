@@ -39,7 +39,6 @@ export default function LanguageCard({
       <div className={styles.info}>
         <div className={styles.titleRow}>
           <span className={styles.title}>{title}</span>
-          <span className={styles.codeBadge}>{code.toUpperCase()}</span>
         </div>
         <div className={styles.sub}>{sub}</div>
       </div>
@@ -49,7 +48,7 @@ export default function LanguageCard({
             <div className={styles.checkIconWrap}>
               <Check size={14} strokeWidth={3.5} />
             </div>
-            <span className={styles.activeText}>ACTIVE</span>
+            <span className={styles.activeText}>Đang dùng</span>
           </div>
         ) : (
           <div className={styles.inactiveSlot}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from 'react';
-import { Sun, Clock, Brain, Utensils } from 'lucide-react';
+import { Sun, Clock, Brain, Utensils, User } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
 import SaoHeaderBridge from './SaoHeaderBridge';
 import styles from './SaoHeaderStatus.module.css';
@@ -81,8 +81,14 @@ export default function SaoHeaderStatus({ user }: Props) {
         <div className={styles.headerLeftTilted}>
           <div
             className={styles.avatarHex}
-            style={user?.avatar_url ? { backgroundImage: `url(${user.avatar_url})` } : {}}
-          />
+            style={
+              user?.avatar_url
+                ? { backgroundImage: `url(${user.avatar_url})` }
+                : { display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sao-primary-hex, #00f0ff)' }
+            }
+          >
+            {!user?.avatar_url && <User size={24} />}
+          </div>
           <div className={styles.userDetails}>
             <div className={styles.userName}>{user ? user.username : t('common.guest')}</div>
             <div className={styles.userLevel}>{t('common.level')} {user ? user.level : 1}</div>

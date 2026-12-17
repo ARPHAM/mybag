@@ -86,14 +86,6 @@ export default function SaoWalletCard({ wallet, formatMoney, onEdit }: SaoWallet
       className={styles.card}
       style={{ '--wallet-color': wallet.color || 'var(--sao-primary-hex)' } as React.CSSProperties}
       onClick={() => onEdit(wallet)}
-      tabIndex={0}
-      role="button"
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onEdit(wallet);
-        }
-      }}
     >
       {/* Cột năng lượng quang học mép trái */}
       <div className={styles.leftAccentBar} />

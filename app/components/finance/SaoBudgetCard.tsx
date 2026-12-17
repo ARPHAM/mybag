@@ -50,14 +50,6 @@ export default function SaoBudgetCard({ pocket, formatMoney, onEdit }: SaoBudget
     <div
       className={`${styles.card} ${styles[status]}`}
       onClick={() => onEdit(pocket)}
-      tabIndex={0}
-      role="button"
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onEdit(pocket);
-        }
-      }}
     >
       {/* Trục quang học mép trái phản ánh cấp độ HP */}
       <div className={styles.leftAccentBar} />
@@ -78,8 +70,8 @@ export default function SaoBudgetCard({ pocket, formatMoney, onEdit }: SaoBudget
           <span className={styles.pocketName} title={pocket.name}>
             {pocket.name}
             {pocket.month && (
-              <span style={{ fontSize: '0.72rem', opacity: 0.7, marginLeft: '6px', fontWeight: 500 }}>
-                ({pocket.month})
+              <span style={{ fontSize: '0.72rem', opacity: 0.72, marginLeft: '6px', fontWeight: 500 }}>
+                {' '}({(() => { const [y, m] = pocket.month.split('-'); return y && m ? `T${Number(m)}/${y}` : pocket.month; })()})
               </span>
             )}
           </span>

@@ -31,6 +31,7 @@ export default function ShoppingPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<CategoryType>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilterType>('all');
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
@@ -191,10 +192,10 @@ export default function ShoppingPage() {
   };
 
   const tabOptions = [
-    { id: 'all', label: `${t('common.all')} (${totalCount})` },
-    { id: 'food', label: `${t('shopping.foodTab')} (${activeItems.filter(i => i.category === 'food').length})` },
-    { id: 'household', label: `${t('shopping.householdTab')} (${activeItems.filter(i => i.category === 'household').length})` },
-    { id: 'other', label: `${t('shopping.otherTab')} (${activeItems.filter(i => i.category === 'other').length})` }
+    { id: 'all', label: `${t('common.all')} (${totalCount})`, icon: <ShoppingCart size={16} /> },
+    { id: 'food', label: `${t('shopping.foodTab')} (${activeItems.filter(i => i.category === 'food').length})`, icon: <Clock size={16} /> },
+    { id: 'household', label: `${t('shopping.householdTab')} (${activeItems.filter(i => i.category === 'household').length})`, icon: <Package size={16} /> },
+    { id: 'other', label: `${t('shopping.otherTab')} (${activeItems.filter(i => i.category === 'other').length})`, icon: <Award size={16} /> }
   ];
 
   return (
@@ -324,7 +325,7 @@ export default function ShoppingPage() {
         />
 
         <div className={styles.filtersRow}>
-          <div className={styles.searchBox}>
+          <div className={`${styles.searchBox} ${!mobileSearchOpen && !searchQuery ? styles.mobileHidden : ''}`}>
             <SaoSearchInput
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -334,6 +335,15 @@ export default function ShoppingPage() {
           </div>
 
           <div className={styles.statusFilters}>
+            <button
+              type="button"
+              className={`${styles.statusPill} ${styles.mobileSearchBtn} ${(mobileSearchOpen || searchQuery) ? styles.statusPillActive : ''}`}
+              onClick={() => setMobileSearchOpen((v) => !v)}
+              aria-label="Tìm kiếm"
+              title="Tìm kiếm"
+            >
+              🔍
+            </button>
             <button
               type="button"
               className={`${styles.statusPill} ${statusFilter === 'all' ? styles.statusPillActive : ''}`}

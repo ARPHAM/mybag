@@ -157,7 +157,15 @@ export default function InventoryCard({
         {/* Hạn sử dụng */}
         {item.expiryDate && (
           <div className={styles.warningBadge}>
-            <ShieldAlert size={12} /> HSD: {item.expiryDate}
+            <ShieldAlert size={12} /> HSD:{' '}
+            {(() => {
+              const raw = String(item.expiryDate);
+              const iso = raw.includes('T') ? raw.split('T')[0] : raw;
+              const parts = iso.split('-');
+              if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+              const parsed = new Date(raw);
+              return !isNaN(parsed.getTime()) ? parsed.toLocaleDateString('vi-VN') : raw;
+            })()}
           </div>
         )}
 
@@ -185,7 +193,7 @@ export default function InventoryCard({
             }}
           >
             <ShoppingCart size={12} />
-            <span>{language === 'en' ? 'Add to Shopping' : '+ Thêm vào Đi chợ'}</span>
+            <span>{language === 'en' ? 'Add to Shopping' : 'Thêm vào Đi chợ'}</span>
           </button>
         )}
       </div>

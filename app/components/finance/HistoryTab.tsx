@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import {
-  Plus, ArrowDown, ArrowUp, ArrowRightLeft, CalendarDays, RotateCcw, Loader2
+  Plus, ArrowDown, ArrowUp, ArrowRightLeft, CalendarDays, RotateCcw, Loader2, SlidersHorizontal
 } from 'lucide-react';
 import SaoButton from '../SaoButton';
 import SaoFab from '../SaoFab';
@@ -55,6 +55,7 @@ export default function HistoryTab({
 
   const [items, setItems] = useState<Transaction[]>(initialTransactions || []);
   const [loading, setLoading] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const hasMounted = useRef(false);
 
   // Debounce tìm kiếm 350ms để tối ưu tải server
@@ -138,22 +139,34 @@ export default function HistoryTab({
       <div className={styles.historyContainer}>
         {/* Thanh công cụ tìm kiếm, phân loại và khoảng ngày (Server-side Filter) */}
         <div className={styles.historyToolbar}>
-          <div className={styles.historySearchWrapper}>
-            <SaoSearchInput
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              onClear={() => setSearchTerm('')}
-              placeholder={t('common.searchPlaceholder')}
-            />
+          <div className={styles.mobileSearchRow}>
+            <div className={styles.historySearchWrapper}>
+              <SaoSearchInput
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                onClear={() => setSearchTerm('')}
+                placeholder={t('common.searchPlaceholder')}
+              />
+            </div>
+            <button
+              type="button"
+              className={`${styles.mobileFilterToggle} ${(filter !== 'all' || !isDefault14Days || mobileFiltersOpen) ? styles.mobileFilterToggleActive : ''}`}
+              onClick={() => setMobileFiltersOpen((v) => !v)}
+              aria-expanded={mobileFiltersOpen}
+            >
+              <SlidersHorizontal size={14} />
+              <span>{t('common.filter')}</span>
+              {(filter !== 'all' || !isDefault14Days) && <span className={styles.mobileFilterDot} />}
+            </button>
           </div>
-          <div className={styles.historyFilterWrapper}>
+          <div className={`${styles.historyFilterWrapper} ${!mobileFiltersOpen ? styles.mobileHidden : ''}`}>
             <SaoSelect
               value={filter}
               onChange={(val) => setFilter(val as Filter)}
               options={filterOptions}
             />
           </div>
-          <div className={styles.historyDateWrapper}>
+          <div className={`${styles.historyDateWrapper} ${!mobileFiltersOpen ? styles.mobileHidden : ''}`}>
             <div className={styles.historyDatePickerItem}>
               <SaoDatePicker
                 value={startDate}
@@ -199,7 +212,7 @@ export default function HistoryTab({
               <div key={date}>
                 <div className={styles.historyDateGroup}>
                   <CalendarDays size={14} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} />
-                  {t('common.date')} {date}
+                  {t('common.date')} {(() => { const [y, m, d] = date.split('-'); return y && m && d ? `${d}/${m}/${y}` : date; })()}
                 </div>
                 <div className={styles.historyGroupList}>
                   {grouped[date].map(tx => {
