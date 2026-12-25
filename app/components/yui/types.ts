@@ -42,9 +42,12 @@ export interface SpeechRecognitionInstanceLike {
   stop: () => void;
 }
 
-export const getWelcomeMsg = (t: (key: any) => string): Msg => ({
+export const formatYuiText = (text: string, nickname: string = 'Papa'): string =>
+  text.replace(/\{nick\}/g, (nickname || 'Papa').trim() || 'Papa');
+
+export const getWelcomeMsg = (t: (key: any) => string, nickname: string = 'Papa'): Msg => ({
   role: 'yui',
-  text: t('yui.greeting')
+  text: formatYuiText(t('yui.greeting'), nickname)
 });
 
 export const fmt = (n: number, lang: string = 'vi') => (Number(n) || 0).toLocaleString(lang === 'en' ? 'en-US' : 'vi-VN');
@@ -75,8 +78,8 @@ export const getWeekdayShort = (t: (key: any) => string): Record<number, string>
   6: t('yui.satShort')
 });
 
-export const getYuiSuggestions = (t: (key: any) => string): string[] => [
-  t('yui.suggestion1'),
+export const getYuiSuggestions = (t: (key: any) => string, nickname: string = 'Papa'): string[] => [
+  formatYuiText(t('yui.suggestion1'), nickname),
   t('yui.suggestion2'),
   t('yui.suggestion3'),
   t('yui.suggestion4'),

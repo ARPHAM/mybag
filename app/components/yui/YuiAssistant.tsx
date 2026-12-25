@@ -56,6 +56,7 @@ import {
   ProactiveAlert,
   SpeechRecognitionEventLike,
   SpeechRecognitionInstanceLike,
+  formatYuiText,
   getWelcomeMsg,
   fmt,
   getCategoryLabels,
@@ -73,17 +74,38 @@ export default function YuiAssistant() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [msgs, setMsgs] = useState<Msg[]>(() => [getWelcomeMsg(t)]);
+  const [yuiNickname, setYuiNickname] = useState<string>('Papa');
+  const [msgs, setMsgs] = useState<Msg[]>(() => [getWelcomeMsg(t, 'Papa')]);
   const [userId, setUserId] = useState<string | null>(null);
+
+  const ty = (key: any) => formatYuiText(t(key), yuiNickname);
+
+  useEffect(() => {
+    const syncSavedNick = () => {
+      try {
+        const saved = localStorage.getItem('sao-yui-nickname')?.trim();
+        if (saved) setYuiNickname(saved);
+      } catch {
+        // ignore storage errors
+      }
+    };
+    syncSavedNick();
+    const handleNickChanged = (ev: Event) => {
+      const next = (ev as CustomEvent<string>).detail?.trim();
+      if (next) setYuiNickname(next);
+    };
+    window.addEventListener('sao-yui-nickname-changed', handleNickChanged);
+    return () => window.removeEventListener('sao-yui-nickname-changed', handleNickChanged);
+  }, []);
 
   useEffect(() => {
     setMsgs((prev) => {
       if (prev.length === 1 && prev[0].role === 'yui' && (!prev[0].plan)) {
-        return [getWelcomeMsg(t)];
+        return [getWelcomeMsg(t, yuiNickname)];
       }
       return prev;
     });
-  }, [t]);
+  }, [t, yuiNickname]);
   const [wallets, setWallets] = useState<WalletOption[]>([]);
   const [alerts, setAlerts] = useState<ProactiveAlert[]>([]);
   const [alertsExpanded, setAlertsExpanded] = useState(false);
@@ -134,6 +156,15 @@ export default function YuiAssistant() {
       const data = res?.data;
       if (!data) return;
       if (data.userId) setUserId(data.userId);
+      if (typeof data.yuiNickname === 'string' && data.yuiNickname.trim()) {
+        const nextNick = data.yuiNickname.trim();
+        setYuiNickname(nextNick);
+        try {
+          localStorage.setItem('sao-yui-nickname', nextNick);
+        } catch {
+          // ignore
+        }
+      }
       if (Array.isArray(data.wallets)) setWallets(data.wallets);
       if (Array.isArray(data.alerts)) setAlerts(data.alerts);
 
@@ -162,6 +193,15 @@ export default function YuiAssistant() {
       void loadBriefing();
     }
   }, [language, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleNickSynced = () => {
+      void loadBriefing();
+    };
+    window.addEventListener('sao-yui-nickname-synced', handleNickSynced);
+    return () => window.removeEventListener('sao-yui-nickname-synced', handleNickSynced);
+  }, [open, language]);
 
   useEffect(() => {
     if (!userId) return;
@@ -236,14 +276,14 @@ export default function YuiAssistant() {
   const attachImageFile = async (file: File) => {
     if (!file.type.startsWith('image/')) return;
     if (file.size > 25 * 1024 * 1024) {
-      setMsgs((m) => [...m, { role: 'yui', text: t('yui.imageTooLarge') }]);
+      setMsgs((m) => [...m, { role: 'yui', text: ty('yui.imageTooLarge') }]);
       return;
     }
     try {
       const prepared = await compressImageFile(file);
       setPendingImage({ dataUrl: prepared.base64, name: prepared.filename });
     } catch {
-      setMsgs((m) => [...m, { role: 'yui', text: t('yui.imageReadError') }]);
+      setMsgs((m) => [...m, { role: 'yui', text: ty('yui.imageReadError') }]);
     }
   };
 
@@ -280,7 +320,7 @@ export default function YuiAssistant() {
         ...m,
         {
           role: 'yui',
-          text: t('yui.voiceNotSupported')
+          text: ty('yui.voiceNotSupported')
         }
       ]);
       return;
@@ -314,7 +354,7 @@ export default function YuiAssistant() {
   };
 
   const doClearChat = () => {
-    setMsgs([getWelcomeMsg(t)]);
+    setMsgs([getWelcomeMsg(t, yuiNickname)]);
     setEditingRow(null);
     if (userId) {
       try {
@@ -359,7 +399,7 @@ export default function YuiAssistant() {
       ...m,
       {
         role: 'user',
-        text: text || t('yui.inspectImagePrompt'),
+        text: text || ty('yui.inspectImagePrompt'),
         ...(attached ? { imagePreview: attached.dataUrl } : {})
       }
     ]);
@@ -382,10 +422,10 @@ export default function YuiAssistant() {
       } else if (!plan?.actions?.length) {
         setMsgs(m => [
           ...m,
-          { role: 'yui', text: t('yui.notUnderstood') }
+          { role: 'yui', text: ty('yui.notUnderstood') }
         ]);
       } else {
-        const replyText = plan.reply || plan.summary || t('yui.planReady');
+        const replyText = plan.reply || plan.summary || ty('yui.planReady');
         const shouldReplacePrev = Boolean(plan.replaces_previous_plan);
         const supersededNotice = language === 'en'
           ? '*(Replaced by the revised plan below)*'
@@ -415,7 +455,7 @@ export default function YuiAssistant() {
       }
     } catch (err: any) {
       const errMsg = typeof err === 'string' ? err : err?.response?.data?.error || err?.message || 'Error';
-      setMsgs(m => [...m, { role: 'yui', text: `${t('yui.errorOccurred')} ${errMsg}` }]);
+      setMsgs(m => [...m, { role: 'yui', text: `${ty('yui.errorOccurred')} ${errMsg}` }]);
     } finally {
       confirmLockRef.current = false;
       setExecutingMsgIdx(null);
@@ -449,7 +489,7 @@ export default function YuiAssistant() {
       if (!target || target.role !== 'yui' || !target.plan || target.done) return prev;
       const nextActions = target.plan.actions.filter((_: unknown, idx: number) => idx !== actionIdx);
       if (nextActions.length === 0) {
-        copy[msgIdx] = { ...target, plan: undefined, text: target.text + '\n\n' + t('yui.userCancelledActions') };
+        copy[msgIdx] = { ...target, plan: undefined, text: target.text + '\n\n' + ty('yui.userCancelledActions') };
       } else {
         copy[msgIdx] = { ...target, plan: { ...target.plan, actions: nextActions } };
       }
@@ -531,7 +571,7 @@ export default function YuiAssistant() {
       const copy = [...m];
       const msg = copy[idx];
       if (msg.role === 'yui') {
-        copy[idx] = { ...msg, plan: undefined, text: msg.text + '\n\n' + t('yui.userCancelledThisAction') };
+        copy[idx] = { ...msg, plan: undefined, text: msg.text + '\n\n' + ty('yui.userCancelledThisAction') };
       }
       return copy;
     });
@@ -832,7 +872,7 @@ export default function YuiAssistant() {
                 </span>
               </div>
               <div className={styles.sub}>
-                {busy ? t('yui.thinking') : t('yui.readyToHelp')}
+                {busy ? t('yui.thinking') : ty('yui.readyToHelp')}
               </div>
             </div>
             <div className={styles.headActions}>
@@ -862,7 +902,7 @@ export default function YuiAssistant() {
 
           {/* QUICK SUGGESTIONS */}
           <div className={styles.suggestions}>
-            {getYuiSuggestions(t).map((s, idx) => (
+            {getYuiSuggestions(t, yuiNickname).map((s, idx) => (
               <button
                 key={idx}
                 className={styles.chip}
@@ -1167,7 +1207,7 @@ export default function YuiAssistant() {
               value={input}
               onChange={e => setInput(e.target.value)}
               onPaste={handlePaste}
-              placeholder={listening ? t('yui.listening') : pendingImage ? t('yui.pendingImagePlaceholder') : t('yui.inputPlaceholder')}
+              placeholder={listening ? ty('yui.listening') : pendingImage ? t('yui.pendingImagePlaceholder') : t('yui.inputPlaceholder')}
               disabled={busy}
             />
             <button
@@ -1206,6 +1246,7 @@ export default function YuiAssistant() {
         mounted={mounted}
         reportingMsgIdx={reportingMsgIdx}
         msgs={msgs}
+        yuiNickname={yuiNickname}
         expectedText={reportExpectedText}
         submitting={reportSubmitting}
         successNotice={reportSuccessNotice}

@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     const rateLimited = enforceRateLimit(RATE_LIMIT_PRESETS.aiYui, auth.userId);
     if (rateLimited) return rateLimited;
 
-    const slotOrRes = acquireConcurrencySlot('ai:yui', auth.userId, 2, 'Yui đang xử lý câu hỏi trước của Papa ạ! Đợi Yui một chút nhé.');
+    const slotOrRes = acquireConcurrencySlot('ai:yui', auth.userId, 2, 'Yui đang xử lý câu hỏi trước ạ! Đợi Yui một chút nhé.');
     if (slotOrRes instanceof NextResponse) return slotOrRes;
     slot = slotOrRes;
 

@@ -87,6 +87,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         }
         if (data.user.yui_nickname && data.user.yui_nickname !== localStorage.getItem('sao-yui-nickname')) {
           localStorage.setItem('sao-yui-nickname', data.user.yui_nickname);
+          window.dispatchEvent(new CustomEvent('sao-yui-nickname-changed', { detail: data.user.yui_nickname }));
         }
       }
     } catch (err) {

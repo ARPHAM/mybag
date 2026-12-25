@@ -38,7 +38,17 @@ export default function SettingsPage() {
 
   useEffect(() => {
     return () => {
-      if (prefSyncTimerRef.current) clearTimeout(prefSyncTimerRef.current);
+      if (prefSyncTimerRef.current) {
+        clearTimeout(prefSyncTimerRef.current);
+        prefSyncTimerRef.current = null;
+      }
+      const payload = pendingPrefsRef.current;
+      if (Object.keys(payload).length > 0) {
+        pendingPrefsRef.current = {};
+        updateUserPreferences(payload).catch((err) => {
+          console.warn('[Settings] Đồng bộ tuỳ chọn khi rời trang thất bại:', err?.message || err);
+        });
+      }
     };
   }, []);
 
@@ -92,7 +102,14 @@ export default function SettingsPage() {
   const handleYuiNicknameSelect = (nick: string) => {
     setYuiNickname(nick);
     localStorage.setItem('sao-yui-nickname', nick);
-    schedulePrefSync({ yui_nickname: nick });
+    window.dispatchEvent(new CustomEvent('sao-yui-nickname-changed', { detail: nick }));
+    updateUserPreferences({ yui_nickname: nick })
+      .then(() => {
+        window.dispatchEvent(new CustomEvent('sao-yui-nickname-synced', { detail: nick }));
+      })
+      .catch((err) => {
+        console.warn('[Settings] Đồng bộ danh xưng Yui thất bại:', err?.message || err);
+      });
   };
 
   const handleLogout = async () => {

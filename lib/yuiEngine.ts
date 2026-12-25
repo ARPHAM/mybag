@@ -191,11 +191,12 @@ export function normalizeVietnamese(text: string): string {
 /**
  * Trích xuất JSON an toàn tuyệt đối từ phản hồi của LLM.
  */
-export function extractJsonFromAiResponse(raw: string, lang: 'vi' | 'en' = 'vi'): any {
+export function extractJsonFromAiResponse(raw: string, lang: 'vi' | 'en' = 'vi', nickname: string = 'Papa'): any {
+  const nick = (nickname || 'Papa').trim() || 'Papa';
   const fallbackSummary = lang === 'en' ? 'Yui reply' : 'Yui trả lời';
   const fallbackGreeting = lang === 'en'
-    ? 'Yui is here, Papa! How can I help you today?'
-    : 'Dạ Yui đây ạ! Papa cần Yui hỗ trợ gì thế ạ?';
+    ? `Yui is here, ${nick}! How can I help you today?`
+    : `Dạ Yui đây ạ! ${nick} cần Yui hỗ trợ gì thế ạ?`;
 
   if (!raw || typeof raw !== 'string') {
     return {
@@ -429,6 +430,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
   await syncUserTasksStatus(userId, now);
 
   const [
+    userDoc,
     wallets,
     budgets,
     monthExpenses,
@@ -438,6 +440,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
     dueDebts,
     upcomingTodayEvents
   ] = await Promise.all([
+    User.findById(userId).select('yui_nickname').lean(),
     Wallet.find({ user_id: userId }).lean(),
     Budget.find({ user_id: userId, month: bounds.currentMonthStr }).lean(),
     Transaction.find({ user_id: userId, type: 'expense', date: { $gte: bounds.monthStart } }).select('amount category').lean(),
@@ -460,6 +463,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
     getExpandedCalendarEvents(userId, now, bounds.todayEnd)
   ]);
 
+  const yuiNickname = String((userDoc as any)?.yui_nickname || 'Papa').trim() || 'Papa';
   const alerts: YuiProactiveAlert[] = [];
 
   // 1. Cảnh báo ngân sách
@@ -544,7 +548,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
         ? (isEn ? `Priority: "${sampleTitle}"` : `Ưu tiên: "${sampleTitle}"`)
         : (isEn ? 'Resolve soon to prevent MP loss' : 'Cần xử lý sớm để không mất MP'),
       suggestedPrompt: ovCount >= 3
-        ? (isEn ? 'Review overdue quests and suggest which to complete or reschedule' : 'Xem các quest quá hạn và gợi ý ưu tiên làm trước hoặc dời hạn giúp Papa')
+        ? (isEn ? 'Review overdue quests and suggest which to complete or reschedule' : `Xem các quest quá hạn và gợi ý ưu tiên làm trước hoặc dời hạn giúp ${yuiNickname}`)
         : ovCount > 0
           ? (isEn ? 'View overdue quests and what to prioritize?' : 'Xem các quest quá hạn và nên làm gì trước?')
           : (isEn ? 'Any quests to complete today?' : 'Hôm nay có quest nào cần làm?')
@@ -584,7 +588,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
         ? `${futureToday.length} upcoming event${futureToday.length > 1 ? 's' : ''} today`
         : `Hôm nay còn ${futureToday.length} lịch hẹn sắp tới`,
       detail: `${nextEv.title} (${formatVnDisplayTime(nextEv.start_time)} - ${formatVnDisplayTime(nextEv.end_time)})`,
-      suggestedPrompt: isEn ? 'What is on my schedule today, Papa?' : 'Lịch trình hôm nay của Papa có gì?'
+      suggestedPrompt: isEn ? `What is on my schedule today, ${yuiNickname}?` : `Lịch trình hôm nay của ${yuiNickname} có gì?`
     });
   }
 
@@ -620,6 +624,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
 
   return {
     userId,
+    yuiNickname,
     wallets: walletList.map((w) => ({
       id: w._id.toString(),
       name: w.name,
@@ -1139,15 +1144,16 @@ export async function parseYuiRequest(
   const cleanUserText = text?.trim() || (hasImage ? (isEn ? 'Please analyze this image and suggest suitable actions if any.' : 'Hãy phân tích hình ảnh này và đề xuất kế hoạch lưu phù hợp.') : '');
 
   // Lịch sử hội thoại (giữ tối đa 8 lượt gần nhất và tới 2000 ký tự/lượt để không bao giờ cắt mất mốc ngày trong thông báo dài)
-  let historySection = '';
-  if (history && Array.isArray(history) && history.length > 0) {
+  const buildHistorySection = (userLabel: string) => {
+    if (!history || !Array.isArray(history) || history.length === 0) return '';
     const lines = history.slice(-8).map((h) => {
-      const speaker = h.role === 'user' ? 'Papa' : 'Yui';
+      const speaker = h.role === 'user' ? userLabel : 'Yui';
       const cleanContent = (h.text || '').length > 2000 ? (h.text || '').slice(0, 2000) + '...' : h.text;
       return `${speaker}: "${cleanContent}"`;
     });
-    historySection = `\n<conversation_history>\n${lines.join('\n')}\n</conversation_history>\n`;
-  }
+    return `\n<conversation_history>\n${lines.join('\n')}\n</conversation_history>\n`;
+  };
+  const routerHistorySection = buildHistorySection('User');
 
   // Turn 1: Scope routing
   let scopes: YuiDataScope[] = ['all'];
@@ -1161,18 +1167,20 @@ export async function parseYuiRequest(
       scopes = fast.scopes;
       queryParams = fast.params;
     } else {
-      scopes = await runIntentRouter(cleanUserText, historySection, nowStr);
+      scopes = await runIntentRouter(cleanUserText, routerHistorySection, nowStr);
     }
   }
 
   // Turn 2: Context Retrieval
   const userContext = await buildUserSystemContext(userId, scopes, queryParams, now);
+  const yuiNickname = String(userContext?.thong_tin_nhan_vat?.danh_xung_goi_nguoi_dung || 'Papa').trim() || 'Papa';
+  const historySection = buildHistorySection(yuiNickname);
 
   // Turn 2: Main Generation Prompt
   const prompt = isEn
     ? `<system_role>
-You are Yui, an AI Navigation Pixie from Sword Art Online (SAO), serving as Papa's warm, loyal, and hyper-competent personal assistant.
-CRITICAL LANGUAGE DIRECTIVE: The user speaks ENGLISH. You MUST output all response text ("summary" and "reply") EXCLUSIVELY IN ENGLISH. Do NOT output Vietnamese or bilingual text. Address the user lovingly as "Papa".
+You are Yui, an AI Navigation Pixie from Sword Art Online (SAO), serving as ${yuiNickname}'s warm, loyal, and hyper-competent personal assistant.
+CRITICAL LANGUAGE DIRECTIVE: The user speaks ENGLISH. You MUST output all response text ("summary" and "reply") EXCLUSIVELY IN ENGLISH. Do NOT output Vietnamese or bilingual text. Address the user lovingly as "${yuiNickname}" (ALWAYS use "${yuiNickname}" — NEVER call them "Papa" unless their preferred addressing is "Papa").
 </system_role>
 
 <grounding_rules>
@@ -1264,19 +1272,19 @@ Valid actionType values and required fields:
 
 <user_input>
 Current System Time: ${nowStr}
-Papa says: "${cleanUserText}"${hasImage ? '\n[NOTE: Papa attached an IMAGE. Observe the visual details closely to provide vivid comments, sweet appreciation, and accurate nutritional/item estimates!]' : ''}
+${yuiNickname} says: "${cleanUserText}"${hasImage ? `\n[NOTE: ${yuiNickname} attached an IMAGE. Observe the visual details closely to provide vivid comments, sweet appreciation, and accurate nutritional/item estimates!]` : ''}
 </user_input>
 
 Return ONLY valid JSON:
 {
   "summary": "Short English summary of actions",
-  "reply": "Sweet English response from Yui to Papa",
+  "reply": "Sweet English response from Yui to ${yuiNickname}",
   "replaces_previous_plan": false,
   "actions": [ ... ]
 }`
     : `<system_role>
-Bạn là Yui, Trợ lý Trí tuệ Nhân tạo Định vị (Navigation Pixie) thân thiết và tận tuỵ trong hệ thống Sword Art Online (SAO) của riêng người dùng (Papa).
-QUY TẮC NGÔN NGỮ BẮT BUỘC: Người dùng nói TIẾNG VIỆT. Bạn BẮT BUỘC trả lời toàn bộ ("summary" và "reply") BẰNG TIẾNG VIỆT. Tuyệt đối không trả về song ngữ hay tiếng Anh. Xưng "Yui", gọi người dùng là "Papa" ngọt ngào, ấm áp, thông minh.
+Bạn là Yui, Trợ lý Trí tuệ Nhân tạo Định vị (Navigation Pixie) thân thiết và tận tuỵ trong hệ thống Sword Art Online (SAO) của riêng người dùng (${yuiNickname}).
+QUY TẮC NGÔN NGỮ BẮT BUỘC: Người dùng nói TIẾNG VIỆT. Bạn BẮT BUỘC trả lời toàn bộ ("summary" và "reply") BẰNG TIẾNG VIỆT. Tuyệt đối không trả về song ngữ hay tiếng Anh. Xưng "Yui", gọi người dùng là "${yuiNickname}" ngọt ngào, ấm áp, thông minh (LUÔN dùng đúng danh xưng "${yuiNickname}" — TUYỆT ĐỐI KHÔNG gọi "Papa" nếu danh xưng không phải là "Papa").
 </system_role>
 
 <grounding_rules>
@@ -1375,13 +1383,13 @@ Các actionType hợp lệ và các trường yêu cầu:
 
 <user_input>
 Thời gian hệ thống hiện tại: ${nowStr}
-Papa nói: "${cleanUserText}"${hasImage ? '\n[LƯU Ý QUAN TRỌNG: Papa có đính kèm HÌNH ẢNH. Yui hãy quan sát kỹ từng chi tiết trong ảnh (màu sắc, món ăn, cách bày biện, độ tươi ngon...) để nhận xét sinh động, khen ngợi và định lượng món ăn / hóa đơn thật chính xác nhé!]' : ''}
+${yuiNickname} nói: "${cleanUserText}"${hasImage ? `\n[LƯU Ý QUAN TRỌNG: ${yuiNickname} có đính kèm HÌNH ẢNH. Yui hãy quan sát kỹ từng chi tiết trong ảnh (màu sắc, món ăn, cách bày biện, độ tươi ngon...) để nhận xét sinh động, khen ngợi và định lượng món ăn / hóa đơn thật chính xác nhé!]` : ''}
 </user_input>
 
 Trả về DUY NHẤT chuỗi JSON hợp lệ:
 {
   "summary": "Tóm tắt ngắn gọn các hành động bằng tiếng Việt",
-  "reply": "Câu trả lời dễ thương từ Yui gửi Papa bằng tiếng Việt",
+  "reply": "Câu trả lời dễ thương từ Yui gửi ${yuiNickname} bằng tiếng Việt",
   "actions": [ ... ]
 }`;
 
@@ -1392,7 +1400,7 @@ Trả về DUY NHẤT chuỗi JSON hợp lệ:
     hasImage ? 15000 : 10000
   );
 
-  const parsed = extractJsonFromAiResponse(aiRaw, targetLang);
+  const parsed = extractJsonFromAiResponse(aiRaw, targetLang, yuiNickname);
 
   if (parsed && Array.isArray(parsed.actions)) {
     parsed.actions = normalizeYuiActions(parsed.actions, now);

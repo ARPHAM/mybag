@@ -3,13 +3,14 @@
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, GraduationCap, Send, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n';
-import type { Msg } from './types';
+import { formatYuiText, type Msg } from './types';
 import styles from './YuiAssistant.module.css';
 
 interface YuiReportModalProps {
   mounted: boolean;
   reportingMsgIdx: number | null;
   msgs: Msg[];
+  yuiNickname?: string;
   expectedText: string;
   submitting: boolean;
   successNotice: boolean;
@@ -23,6 +24,7 @@ export default function YuiReportModal({
   mounted,
   reportingMsgIdx,
   msgs,
+  yuiNickname = 'Papa',
   expectedText,
   submitting,
   successNotice,
@@ -32,6 +34,7 @@ export default function YuiReportModal({
   onSubmit,
 }: YuiReportModalProps) {
   const { t } = useI18n();
+  const ty = (key: any) => formatYuiText(t(key), yuiNickname);
 
   if (!mounted || reportingMsgIdx === null) return null;
 
@@ -79,7 +82,7 @@ export default function YuiReportModal({
 
         <div className={styles.reportContent}>
           <div className={styles.reportSnippetBox}>
-            <span className={styles.reportSnippetLabel}>{t('yui.reportPromptLabel')}</span>
+            <span className={styles.reportSnippetLabel}>{ty('yui.reportPromptLabel')}</span>
             <div className={styles.reportSnippetText}>{prevPrompt}</div>
           </div>
 
@@ -91,7 +94,7 @@ export default function YuiReportModal({
           </div>
 
           <div className={styles.reportField}>
-            <label>{t('yui.reportExpectedLabel')}</label>
+            <label>{ty('yui.reportExpectedLabel')}</label>
             <textarea
               className={styles.reportTextarea}
               value={expectedText}
@@ -106,7 +109,7 @@ export default function YuiReportModal({
           {successNotice && (
             <div className={styles.reportSuccessNotice}>
               <Check size={14} />
-              <span>{t('yui.reportSuccess')}</span>
+              <span>{ty('yui.reportSuccess')}</span>
             </div>
           )}
 
