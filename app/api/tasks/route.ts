@@ -4,7 +4,7 @@ import dbConnect from '@/lib/db';
 import Task from '@/models/Task';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
-import { getVnDateStr } from '@/lib/vnTime';
+import { syncUserTasksStatus } from '@/lib/taskHelper';
 import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
 export async function GET(req: Request) {
@@ -22,60 +22,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Invalid Token' }, { status: 401 });
     }
 
-    // Tối ưu read-path: tự động reset Daily Quests khi sang ngày VN mới + đánh dấu task quá hạn
+    // Đồng bộ Daily Quests + đánh dấu task thường quá hạn qua helper dùng chung
     const now = getRequestNow(req);
-    const todayKey = getVnDateStr(now);
-    const yesterdayKey = getVnDateStr(new Date(now.getTime() - 24 * 60 * 60 * 1000));
-    const endOfTodayVn = new Date(`${todayKey}T23:59:59+07:00`);
-
+    await syncUserTasksStatus(decoded.userId, now);
     const tasks = await Task.find({ user_id: decoded.userId }).sort({ createdAt: -1 }).limit(500).lean();
-    const newlyOverdueIds: any[] = [];
-    const dailyResetOps: any[] = [];
-
-    for (const task of tasks) {
-      if (task.is_daily) {
-        const lastDone = task.last_completed_date || '';
-        const isPastDue = task.due_date && new Date(task.due_date) < now;
-        if (task.status === 'COMPLETED' && lastDone !== todayKey) {
-          const nextStreak = lastDone === yesterdayKey ? (task.streak || 0) : 0;
-          task.status = 'PENDING';
-          task.due_date = endOfTodayVn;
-          task.streak = nextStreak;
-          dailyResetOps.push({
-            updateOne: {
-              filter: { _id: task._id, user_id: decoded.userId },
-              update: { $set: { status: 'PENDING', due_date: endOfTodayVn, streak: nextStreak } },
-            },
-          });
-        } else if (task.status !== 'COMPLETED' && isPastDue) {
-          const nextStreak = lastDone === yesterdayKey ? (task.streak || 0) : 0;
-          task.status = 'PENDING';
-          task.due_date = endOfTodayVn;
-          task.streak = nextStreak;
-          dailyResetOps.push({
-            updateOne: {
-              filter: { _id: task._id, user_id: decoded.userId },
-              update: { $set: { status: 'PENDING', due_date: endOfTodayVn, streak: nextStreak } },
-            },
-          });
-        }
-        continue;
-      }
-
-      if ((task.status === 'PENDING' || task.status === 'IN_PROGRESS') && task.due_date && new Date(task.due_date) < now) {
-        task.status = 'OVERDUE';
-        newlyOverdueIds.push(task._id);
-      }
-    }
-    if (dailyResetOps.length > 0) {
-      await Task.bulkWrite(dailyResetOps);
-    }
-    if (newlyOverdueIds.length > 0) {
-      await Task.updateMany(
-        { _id: { $in: newlyOverdueIds }, user_id: decoded.userId },
-        { $set: { status: 'OVERDUE' } }
-      );
-    }
 
     return NextResponse.json(tasks, {
       headers: {

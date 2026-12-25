@@ -5,6 +5,7 @@ import dbConnect from '@/lib/db';
 import User from '@/models/User';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { syncUserTasksStatus } from '@/lib/taskHelper';
 import { copyS3Object, deleteS3Object, BUCKET_NAME, extractOwnedS3Key, isAppS3Url, isSafeImageUrl } from '@/lib/s3';
 import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
@@ -25,29 +26,9 @@ export async function GET(req: Request) {
 
     const now = getRequestNow(req);
     
-    // 1. Tối ưu read-path: đọc gọn 1 lần các task chưa hoàn thành, chỉ updateMany khi thực sự có task mới quá hạn
-    const Task = (await import('@/models/Task')).default;
-    const openTasks = await Task.find({
-      user_id: user._id,
-      status: { $in: ['PENDING', 'IN_PROGRESS', 'OVERDUE'] }
-    }).select('_id status due_date').lean();
-
-    const newlyOverdueIds: any[] = [];
-    let overdueCount = 0;
-    for (const t of openTasks as any[]) {
-      if (t.status === 'OVERDUE') {
-        overdueCount += 1;
-      } else if (t.due_date && new Date(t.due_date) < now) {
-        newlyOverdueIds.push(t._id);
-        overdueCount += 1;
-      }
-    }
-    if (newlyOverdueIds.length > 0) {
-      await Task.updateMany(
-        { _id: { $in: newlyOverdueIds }, user_id: user._id },
-        { $set: { status: 'OVERDUE' } }
-      );
-    }
+    // 1. Đồng bộ Daily Quests (tự reset khi sang ngày VN mới) + đánh dấu task thường quá hạn
+    // Tránh tuyệt đối việc Daily Quest hôm trước chưa reset bị đếm thành OVERDUE làm tụt MP oan!
+    const { overdueCount } = await syncUserTasksStatus(user._id, now);
 
     // 2. Tính toán HP/MP theo thời gian (cân bằng v1.1: dịu nhịp tụt HP/MP và giới hạn mức phạt mỗi phiên check-in)
     const lastUpdate = user.last_hp_mp_update || user.last_active_at || now;

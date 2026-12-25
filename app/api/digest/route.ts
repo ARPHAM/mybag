@@ -8,6 +8,7 @@ import Task from '@/models/Task';
 import Inventory from '@/models/Inventory';
 import { verifyToken } from '@/lib/auth';
 import { getRequestNow } from '@/lib/simClock';
+import { syncUserTasksStatus } from '@/lib/taskHelper';
 
 export async function GET(req: Request) {
   try {
@@ -24,6 +25,7 @@ export async function GET(req: Request) {
 
     const now = getRequestNow(req);
     const startDate = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    await syncUserTasksStatus(decoded.userId, now);
 
     const [txs, meals, weights, tasks, inventory] = await Promise.all([
       Transaction.find({ user_id: decoded.userId, date: { $gte: startDate } }).lean(),

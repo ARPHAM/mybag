@@ -16,6 +16,7 @@ import HealthAnalysis from '@/models/HealthAnalysis';
 import { generateContentWithFallback } from '@/lib/ai';
 import { getExpandedCalendarEvents, formatVnDateTime, formatVnDateOnly, getVnDayOfWeek } from '@/lib/calendarHelper';
 import { convertQtyToInventoryUnit, getCanonicalUnit } from '@/lib/unitHelper';
+import { syncUserTasksStatus } from '@/lib/taskHelper';
 import {
   formatVnClockString,
   formatVnDisplayTime,
@@ -424,10 +425,7 @@ export async function getYuiProactiveBriefing(userId: string, lang: 'vi' | 'en' 
   const bounds = computeVnPeriodBounds(now);
   const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
-  await Task.updateMany(
-    { user_id: userId, status: { $in: ['PENDING', 'IN_PROGRESS'] }, due_date: { $lt: now } },
-    { $set: { status: 'OVERDUE' } }
-  );
+  await syncUserTasksStatus(userId, now);
 
   const [
     wallets,
@@ -653,10 +651,7 @@ export async function buildUserSystemContext(
   const bounds = computeVnPeriodBounds(now);
 
   if (needTasks) {
-    await Task.updateMany(
-      { user_id: userId, status: { $in: ['PENDING', 'IN_PROGRESS'] }, due_date: { $lt: now } },
-      { $set: { status: 'OVERDUE' } }
-    );
+    await syncUserTasksStatus(userId, now);
   }
 
   const hasSpecificCalendar = needCalendar && !!params?.calendar?.date_start && !!params?.calendar?.date_end;
@@ -1224,7 +1219,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
        - Generate ALL 3 action layers in strict order: (1) "meal" FIRST with ONLY Papa's consumed share in "ingredients_used"; (2) "update_inventory" SECOND ("operation": "deduct" with exact "delta_quantity" of the other person's share, or "discard" if giving all remaining) for EVERY ingredient in the other person's share, with "refund_to_wallet": true ONLY for PAID items ("mien_phi": false & "wallet_id" != null) and "refund_to_wallet": false for FREE/gift items ("la_do_tang": true or "mien_phi": true, e.g. free rice); AND (3) "expense" THIRD summing ONLY the exact cost of PAID items given (FREE/gift items MUST contribute 0 VND — NEVER charge for gifted items!).
      * WHEN PAPA RECEIVES FREE / GIFTED ITEMS TO STORE IN PANTRY (e.g. "Mẹ cho 2kg thịt cất tủ lạnh"): Use "create_inventory" with "isGift": true and "amount": 0 (omit "wallet_id") so wallet balance stays untouched (0 VND).
      * CHANGING INVENTORY QUANTITY & UNIT (e.g. "Change eggs from 1 box to 10 eggs"): Use "update_inventory" with "operation": "set", the NEW "quantity" (10), AND the NEW "unit" ("eggs"/"quả") — NEVER keep the old unit ("box"/"hộp")!
-   - DETAILED INGREDIENTS & MANDATORY 4 MACROS: Always estimate specific ingredients in "ai_description" and realistic values for "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). NEVER leave protein, fat, or carbs as 0!
+   - DETAILED QUANTIFIED INGREDIENTS & MANDATORY 4 MACROS: In "ai_description", you MUST explicitly list the CONCRETE QUANTITY & UNIT of EVERY ingredient/component right at the beginning (e.g. "40g dry oats (half small bowl), 2 chicken eggs, 1 cup unsweetened yogurt (100g), 60g peanut butter — rich in protein, healthy fats, and complex carbs"), using Papa's exact stated amounts or realistic estimates from the photo/dish name. NEVER write vague prose without numeric quantities, because future health analysis relies on quantified "ai_description"! Always estimate realistic values for "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). NEVER leave protein, fat, or carbs as 0!
    - NUTRITIONAL ANALYSIS IN "reply" & VISUAL OBSERVATION: Provide thoughtful nutritional feedback in "reply" (calories, protein/carb/fat balance, health tips). When Papa attaches a photo, actively observe and comment on the real visual details seen in the photo.
 6. PAYING ON BEHALF & IMMEDIATE REPAYMENT (TRANSFER AS CASHFLOW):
    - If Papa pays on behalf of someone using wallet A, and that person immediately repays into wallet B (e.g. "trả hộ anh Tiệp 40k bằng MB, mà anh ấy trả lại vào momo"): The net cashflow is a direct transfer between wallets! Generate a SINGLE action "transfer" with "wallet_id": <wallet_A>, "to_wallet_id": <wallet_B>, "amount": <amount>, and "description": "Trả hộ [person] [details]". Do NOT create artificial "expense" + "income"!
@@ -1331,7 +1326,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
          (3) "expense" ĐỨNG THỨ BA với "amount" CHỈ cộng đúng giá trị các món CÓ TRẢ TIỀN trong phần cho người khác — TUYỆT ĐỐI KHÔNG tính tiền món miễn phí / được tặng (giá trị = 0đ)!
      * KHI PAPA ĐƯỢC CHO / TẶNG ĐỒ CẤT VÀO KHO (VD: "Mẹ cho 2kg thịt bò cất tủ lạnh", "Được tặng 1 thùng mì"): Dùng "create_inventory" với "isGift": true, "amount": 0 (không gắn "wallet_id") để không trừ ví (biến động ví = 0đ).
      * KHI PAPA SỬA SỐ LƯỢNG KÈM ĐỔI ĐƠN VỊ ĐỒ TRONG KHO (VD: "Sửa trứng trong kho từ 1 hộp thành 10 quả"): Dùng "update_inventory" với "operation": "set", "quantity" MỚI (10) VÀ "unit" MỚI ("quả") — TUYỆT ĐỐI KHÔNG giữ lại đơn vị cũ ("hộp")!
-   - ĐỊNH LƯỢNG NGUYÊN LIỆU & BẮT BUỘC 4 CHỈ SỐ DINH DƯỠNG: Ước tính cụ thể các thành phần trong "ai_description". Luôn ước tính đủ 4 chỉ số "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). TUYỆT ĐỐI KHÔNG ĐỂ 0 cho protein, fat, carbs!
+   - ĐỊNH LƯỢNG NGUYÊN LIỆU CỤ THỂ & BẮT BUỘC 4 CHỈ SỐ DINH DƯỠNG: Trường "ai_description" BẮT BUỘC phải ghi RÕ CON SỐ ĐỊNH LƯỢNG + ĐƠN VỊ (gram/ml/quả/hũ/bát/miếng...) của TỪNG thành phần/nguyên liệu ngay ở đầu mô tả theo đúng số lượng Papa cung cấp hoặc ước tính cụ thể từ ảnh/tên món (VD: "40g yến mạch khô (nửa bát con), 2 quả trứng gà, 1 hũ sữa chua không đường (100g), 60g bơ đậu phộng — giàu đạm, chất béo tốt và tinh bột chậm"). TUYỆT ĐỐI KHÔNG viết mô tả chung chung thiếu con số định lượng vì sẽ gây mơ hồ cho phần phân tích sức khỏe AI về sau! Luôn ước tính đủ 4 chỉ số "calo" (kcal), "protein" (g), "fat" (g), "carbs" (g). TUYỆT ĐỐI KHÔNG ĐỂ 0 cho protein, fat, carbs!
    - PHÂN TÍCH DINH DƯỠNG CÓ TÂM & QUAN SÁT ẢNH TRỰC QUAN: Trong "reply", Yui phân tích các chỉ số dinh dưỡng của bữa ăn cho Papa (calo, tỉ lệ đạm/béo/tinh bột, ưu điểm và lưu ý sức khỏe). Khi Papa đính kèm ảnh, quan sát kỹ và miêu tả trực quan các chi tiết nhìn thấy từ ảnh trong "reply" và "ai_description".
 6. THANH TOÁN HỘ VÀ ĐƯỢC HOÀN TRẢ NGAY QUA VÍ KHÁC (BẢN CHẤT DÒNG TIỀN TRANSFER):
    - Khi Papa trả hộ ai đó bằng ví A, và người đó chuyển trả lại ngay bằng ví B (ví dụ: "trả hộ anh Tiệp 40k bún cá qua MB, mà anh ấy lại trả 40k vào momo"): Bản chất dòng tiền thực tế là một giao dịch chuyển đổi giữa 2 ví! Hãy tạo DUY NHẤT một hành động "transfer" với "wallet_id": <id_vi_A>, "to_wallet_id": <id_vi_B>, "amount": <so_tien>, và "description": "Trả hộ [tên người] [món/việc]" (VD: "Trả hộ anh Tiệp bún cá"). TUYỆT ĐỐI KHÔNG tách thành 1 "expense" + 1 "income" vì Papa không hề tiêu cho bản thân và đây cũng không phải thu nhập!
@@ -2053,6 +2048,49 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
           });
         }
       }
+
+      // Bảo vệ lớp 2 (KB-016): Đảm bảo ai_description của bữa ăn LUÔN có con số định lượng cụ thể
+      // để không gây mơ hồ cho báo cáo phân tích sức khỏe AI về sau!
+      const rawDesc = typeof a.ai_description === 'string' ? a.ai_description.trim() : '';
+      const normDescForQty = normalizeVietnamese(rawDesc);
+      const hasQuantifiedUnit = /\b\d+(?:[.,/]\d+)?\s*(g|gr|gram|kg|ml|l|lit|qua|trai|hu|hop|bat|chen|dia|goi|mieng|lat|muong|thia|ly|coc|to|cai|vien|thanh|phan|cup|oz|egg|eggs|tbsp|tsp)\b/i.test(
+        normDescForQty
+      );
+      if (!hasQuantifiedUnit) {
+        const qtyParts: string[] = [];
+        if (Array.isArray(a.ingredients_used) && a.ingredients_used.length > 0) {
+          for (const ing of a.ingredients_used) {
+            if (ing?.name && ing?.qty) {
+              qtyParts.push(`${ing.qty} ${ing.unit || 'phần'} ${ing.name}`.trim());
+            }
+          }
+        }
+        // Trích thêm các cụm có số lượng từ câu nói gốc của Papa nếu chưa có trong ingredients_used (VD: "60g bơ đậu phộng", "nửa bát con yến mạch")
+        if (userText) {
+          const cleanPrompt = cleanTemporalWords(userText);
+          const segments = cleanPrompt
+            .split(/\+|,|(?:\bvà\b|\bva\b|\bvới\b|\bvoi\b)/i)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          for (const seg of segments) {
+            const normSeg = normalizeVietnamese(seg);
+            const hasQtyInSeg = /(\d+(?:[.,/]\d+)?|\bnua\b|\b1\/2\b|\b1\/3\b|\b1\/4\b)/i.test(normSeg);
+            if (!hasQtyInSeg || seg.length > 60) continue;
+            const alreadyMentioned = qtyParts.some((p) => {
+              const np = normalizeVietnamese(p);
+              return normSeg.split(/\s+/).filter((w) => w.length >= 3).some((w) => np.includes(w));
+            });
+            if (!alreadyMentioned) {
+              qtyParts.push(seg.replace(/^(ăn|uống|an|uong)\s+/i, '').trim());
+            }
+          }
+        }
+        if (qtyParts.length > 0) {
+          const prefix = `Định lượng: ${qtyParts.join(', ')}`;
+          a.ai_description = rawDesc ? `${prefix}. ${rawDesc}` : prefix;
+        }
+      }
+
       sanitized.push(a);
       continue;
     }
