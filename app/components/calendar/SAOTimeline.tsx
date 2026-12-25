@@ -132,10 +132,16 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
     const endDate = new Date(end);
 
     const startMinutes = startDate.getHours() * 60 + startDate.getMinutes();
-    const endMinutes = endDate.getHours() * 60 + endDate.getMinutes();
+    let endMinutes = endDate.getHours() * 60 + endDate.getMinutes();
 
-    const top = (startMinutes / 60) * 60; // 60px/hour = 1px/min
-    const height = Math.max(26, ((endMinutes - startMinutes) / 60) * 60);
+    // Handle events ending at midnight (00:00 next day) or spanning past 23:59
+    if (endDate.getTime() > startDate.getTime() && endMinutes <= startMinutes) {
+      endMinutes = 24 * 60;
+    }
+
+    const durationMinutes = Math.max(0, endMinutes - startMinutes);
+    const top = startMinutes; // 60px/hour = 1px/min
+    const height = Math.max(28, durationMinutes);
 
     return { top, height, startStr: formatTime(startDate), endStr: formatTime(endDate) };
   };
@@ -156,89 +162,185 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
 
       {/* 24-hour Scroll Area */}
       <div ref={scrollContainerRef} className={styles.scrollArea}>
-        {/* Hour Grid Lines */}
-        {hours.map((hour) => (
-          <div key={hour} className={styles.hourRow}>
-            <div className={styles.hourLabel}>
-              {hour.toString().padStart(2, '0')}:00
+        <div className={styles.timelineCanvas}>
+          {/* Hour Grid Lines */}
+          {hours.map((hour) => (
+            <div key={hour} className={styles.hourRow}>
+              <div className={styles.hourLabel}>
+                {hour.toString().padStart(2, '0')}:00
+              </div>
+              <div className={styles.hourGridLine} />
             </div>
-            <div className={styles.hourGridLine} />
-          </div>
-        ))}
+          ))}
 
-        {/* Live Current Time Beam (if viewing today) */}
-        {isToday && (
-          <div
-            className={styles.currentTimeBeam}
-            style={{ top: `${currentMinutes}px` }}
-          >
-            <div className={styles.currentTimeDot} />
-          </div>
-        )}
+          {/* Live Current Time Beam (if viewing today) */}
+          {isToday && (
+            <div
+              className={styles.currentTimeBeam}
+              style={{ top: `${currentMinutes}px` }}
+            >
+              <div className={styles.currentTimeDot} />
+            </div>
+          )}
 
-        {/* Hologram Event Cards Layer */}
-        <div className={styles.eventsLayer}>
-          {processedEvents.map((ev, idx) => {
-            const { top, height, startStr, endStr } = getEventPosition(ev.start_time, ev.end_time);
-            const widthPct = 100 / ev._numCols;
-            const leftPct = ev._colIdx * widthPct;
+          {/* Hologram Event Cards Layer */}
+          <div className={styles.eventsLayer}>
+            {processedEvents.map((ev, idx) => {
+              const { top, height, startStr, endStr } = getEventPosition(ev.start_time, ev.end_time);
+              const widthPct = 100 / ev._numCols;
+              const leftPct = ev._colIdx * widthPct;
+              const colGap = ev._numCols > 1 ? 6 : 12;
+              const leftOffset = ev._numCols > 1 ? 3 : 8;
 
-            // Resolve color: coi các màu mặc định cũ (#00f0ff, #00e5ff, #f97316) như theo chủ đề để đồng bộ màu
-            const rawCode = typeof ev.color_code === 'string' ? ev.color_code.trim() : '';
-            const isLegacyDefault = !rawCode || ['#00f0ff', '#00e5ff', '#f97316'].includes(rawCode.toLowerCase());
-            const baseColor = isLegacyDefault ? 'var(--sao-primary-hex, #00e5ff)' : rawCode;
-            const isHex = baseColor.startsWith('#');
-            const bgGlow = isHex ? `${baseColor}26` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)';
-            const borderGlow = isHex ? `${baseColor}66` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.45)';
-            const shadowGlow = isHex ? `${baseColor}40` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22)';
+              // Resolve color: coi các màu mặc định cũ (#00f0ff, #00e5ff, #f97316) như theo chủ đề để đồng bộ màu
+              const rawCode = typeof ev.color_code === 'string' ? ev.color_code.trim() : '';
+              const isLegacyDefault = !rawCode || ['#00f0ff', '#00e5ff', '#f97316'].includes(rawCode.toLowerCase());
+              const baseColor = isLegacyDefault ? 'var(--sao-primary-hex, #00e5ff)' : rawCode;
+              const isHex = baseColor.startsWith('#');
+              const bgGlow = isHex ? `${baseColor}26` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)';
+              const borderGlow = isHex ? `${baseColor}66` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.45)';
+              const shadowGlow = isHex ? `${baseColor}40` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22)';
 
-            return (
-              <div
-                key={ev._id || idx}
-                onClick={() => onEventClick && onEventClick(ev)}
-                className={styles.eventCard}
-                style={{
-                  top: `${top}px`,
-                  height: `${height}px`,
-                  left: `calc(${leftPct}% + 8px)`,
-                  width: `calc(${widthPct}% - 12px)`,
-                  background: `linear-gradient(135deg, ${bgGlow} 0%, rgba(var(--sao-surface-rgb, 6, 18, 36), 0.9) 55%, ${bgGlow} 100%)`,
-                  border: `1px solid ${borderGlow}`,
-                  borderLeft: `3.5px solid ${baseColor}`,
-                  boxShadow: `inset 0 0 16px ${bgGlow}, 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 8px ${shadowGlow}`,
-                }}
-              >
-                {/* Scanline hover reflection */}
-                <div className={styles.scanline} aria-hidden="true" />
+              const hasDesc = Boolean(ev.description && String(ev.description).trim());
+              const isRecurring = Boolean(ev.is_recurring || ev.is_virtual);
 
-                <div className={styles.eventHeader}>
-                  <span
-                    className={styles.timeChip}
-                    style={{
-                      background: bgGlow,
-                      color: baseColor,
-                      borderColor: borderGlow,
-                    }}
-                  >
-                    {startStr} - {endStr}
-                  </span>
+              // Adaptive vertical layout tiers:
+              // - compact (< 52px): single horizontal row [time] [title] [inline desc on wide] [repeat]
+              // - mediumWithDesc (52px - 77px with description): inline [time + title] on row 1, description on row 2+
+              // - spacious (>= 78px, or 52px - 77px without description): classic stacked [time] -> [title] -> [multi-line desc]
+              const isCompact = height < 52;
+              const isMediumWithDesc = !isCompact && height < 78 && hasDesc;
+              const isSpacious = height >= 78;
 
-                  {ev.is_recurring && (
-                    <span className={styles.repeatBadge}>
-                      <RotateCcw size={10} />
-                      <span>Lặp</span>
-                    </span>
+              // Dynamic description line-clamp based on actual available pixel height
+              let descMaxLines = 1;
+              if (isMediumWithDesc) {
+                descMaxLines = Math.max(1, Math.floor((height - 32) / 16.5));
+              } else if (isSpacious) {
+                const likelyWrappedTitle = ev._numCols >= 2 && String(ev.title || '').length > 26;
+                const chromeHeight = likelyWrappedTitle ? 78 : 58;
+                descMaxLines = Math.max(1, Math.floor((height - chromeHeight) / 16.5));
+              }
+
+              const cardTierClass = isCompact
+                ? styles.eventCardCompact
+                : isMediumWithDesc
+                  ? styles.eventCardMedium
+                  : styles.eventCardSpacious;
+
+              const tooltipText = `${startStr} - ${endStr} • ${ev.title}${hasDesc ? `\n${ev.description}` : ''}`;
+
+              return (
+                <div
+                  key={ev._id || idx}
+                  onClick={() => onEventClick && onEventClick(ev)}
+                  title={tooltipText}
+                  className={`${styles.eventCard} ${cardTierClass}`}
+                  style={{
+                    top: `${top}px`,
+                    height: `${height}px`,
+                    left: `calc(${leftPct}% + ${leftOffset}px)`,
+                    width: `calc(${widthPct}% - ${colGap}px)`,
+                    background: `linear-gradient(135deg, ${bgGlow} 0%, rgba(var(--sao-surface-rgb, 6, 18, 36), 0.9) 55%, ${bgGlow} 100%)`,
+                    border: `1px solid ${borderGlow}`,
+                    borderLeft: `3.5px solid ${baseColor}`,
+                    boxShadow: `inset 0 0 16px ${bgGlow}, 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 8px ${shadowGlow}`,
+                    ['--desc-lines' as string]: descMaxLines,
+                  }}
+                >
+                  {/* Scanline hover reflection */}
+                  <div className={styles.scanline} aria-hidden="true" />
+
+                  {isCompact ? (
+                    <div className={styles.compactRow}>
+                      <span
+                        className={styles.timeChip}
+                        style={{
+                          background: bgGlow,
+                          color: baseColor,
+                          borderColor: borderGlow,
+                        }}
+                      >
+                        {startStr}
+                        <span className={styles.timeEnd}> - {endStr}</span>
+                      </span>
+
+                      <span className={styles.eventTitle}>{ev.title}</span>
+
+                      {hasDesc && (
+                        <span className={styles.inlineDesc}>— {ev.description}</span>
+                      )}
+
+                      {isRecurring && (
+                        <span className={styles.repeatBadge}>
+                          <RotateCcw size={10} />
+                          <span className={styles.repeatText}>Lặp</span>
+                        </span>
+                      )}
+                    </div>
+                  ) : isMediumWithDesc ? (
+                    <>
+                      <div className={styles.mediumHeader}>
+                        <span
+                          className={styles.timeChip}
+                          style={{
+                            background: bgGlow,
+                            color: baseColor,
+                            borderColor: borderGlow,
+                          }}
+                        >
+                          {startStr}
+                          <span className={styles.timeEnd}> - {endStr}</span>
+                        </span>
+
+                        <div className={styles.eventTitle}>{ev.title}</div>
+
+                        {isRecurring && (
+                          <span className={styles.repeatBadge}>
+                            <RotateCcw size={10} />
+                            <span className={styles.repeatText}>Lặp</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={styles.eventDesc}>{ev.description}</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.eventHeader}>
+                        <span
+                          className={styles.timeChip}
+                          style={{
+                            background: bgGlow,
+                            color: baseColor,
+                            borderColor: borderGlow,
+                          }}
+                        >
+                          {startStr}
+                          <span className={styles.timeEnd}> - {endStr}</span>
+                        </span>
+
+                        {isRecurring && (
+                          <span className={styles.repeatBadge}>
+                            <RotateCcw size={10} />
+                            <span className={styles.repeatText}>Lặp</span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className={`${styles.eventTitle} ${isSpacious ? styles.eventTitleWrap : ''}`}>
+                        {ev.title}
+                      </div>
+
+                      {hasDesc && isSpacious && (
+                        <div className={styles.eventDesc}>{ev.description}</div>
+                      )}
+                    </>
                   )}
                 </div>
-
-                <div className={styles.eventTitle}>{ev.title}</div>
-
-                {ev.description && height >= 58 && (
-                  <div className={styles.eventDesc}>{ev.description}</div>
-                )}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>
