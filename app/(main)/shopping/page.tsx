@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { ShoppingCart, CheckSquare, Clock, Award, CheckCircle2, Package } from 'lucide-react';
 import SaoLoading from '@/app/components/SaoLoading';
@@ -37,6 +37,7 @@ export default function ShoppingPage() {
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
   const [itemToPurchase, setItemToPurchase] = useState<GroceryItem | null>(null);
   const [wallets, setWallets] = useState<WalletOption[]>([]);
+  const togglingIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     fetchItems();
@@ -125,12 +126,43 @@ export default function ShoppingPage() {
   }, [activeItems, activeCategory, statusFilter, searchQuery]);
 
   const toggleCheck = async (item: GroceryItem) => {
+    if (togglingIdsRef.current.has(item._id)) return;
+    togglingIdsRef.current.add(item._id);
+
+    const prevChecked = item.checked;
+    const prevCheckedAt = item.checkedAt;
+    const nextChecked = !prevChecked;
+    const optimisticCheckedAt = nextChecked ? new Date().toISOString() : undefined;
+
+    // Optimistic UI: cập nhật tức thì 0ms không cần chờ vòng mạng
+    setItems((prev) =>
+      prev.map((it) =>
+        it._id === item._id
+          ? { ...it, checked: nextChecked, checkedAt: optimisticCheckedAt }
+          : it
+      )
+    );
+
     try {
-      await updateShoppingItem(item._id, { checked: !item.checked });
-      fetchItems(true);
+      const updated: any = await updateShoppingItem(item._id, { checked: nextChecked });
+      if (updated && updated._id) {
+        setItems((prev) =>
+          prev.map((it) => (it._id === item._id ? { ...it, ...updated } : it))
+        );
+      }
     } catch (err) {
       console.error(err);
+      // Rollback lại trạng thái cũ nếu server/mạng lỗi
+      setItems((prev) =>
+        prev.map((it) =>
+          it._id === item._id
+            ? { ...it, checked: prevChecked, checkedAt: prevCheckedAt }
+            : it
+        )
+      );
       showAlert(t('common.error', 'Có lỗi xảy ra'));
+    } finally {
+      togglingIdsRef.current.delete(item._id);
     }
   };
 
@@ -179,15 +211,20 @@ export default function ShoppingPage() {
 
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
+    const targetId = itemToDelete;
+    const snapshot = items;
+    setItemToDelete(null);
+
+    // Optimistic UI: xóa khỏi danh sách ngay lập tức, hoàn tác nếu API lỗi
+    setItems((prev) => prev.filter((it) => it._id !== targetId));
+
     try {
-      await deleteShoppingItem(itemToDelete);
-      fetchItems(true);
+      await deleteShoppingItem(targetId);
       showAlert(t('common.deleteSuccess', 'Đã xóa khỏi danh sách'));
     } catch (err) {
       console.error(err);
+      setItems(snapshot);
       showAlert(t('common.error', 'Lỗi khi xóa'));
-    } finally {
-      setItemToDelete(null);
     }
   };
 

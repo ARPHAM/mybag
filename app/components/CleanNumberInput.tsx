@@ -96,26 +96,10 @@ export default function CleanNumberInput({
     const cleaned = normalizeNumericString(rawInput, allowDecimal, allowNegative);
     setDisplayValue(cleaned);
 
-    if (onChange) {
-      // Tạo synthetic event giữ nguyên chuẩn target.value đã làm sạch cho mọi caller hiện có
-      const syntheticEvent = Object.create(e, {
-        target: {
-          writable: false,
-          value: Object.assign(Object.create(Object.getPrototypeOf(e.target)), e.target, {
-            value: cleaned,
-            name: e.target.name,
-          }),
-        },
-        currentTarget: {
-          writable: false,
-          value: Object.assign(Object.create(Object.getPrototypeOf(e.currentTarget)), e.currentTarget, {
-            value: cleaned,
-            name: e.currentTarget.name,
-          }),
-        },
-      });
-      onChange(syntheticEvent);
+    if (e.target.value !== cleaned) {
+      e.target.value = cleaned;
     }
+    onChange?.(e);
   };
 
   return (
@@ -136,6 +120,10 @@ export default function CleanNumberInput({
         // Xử lý dứt điểm bộ gõ tiếng Việt (Telex/VNI) sau khi kết thúc tổ hợp phím
         const cleaned = normalizeNumericString(e.currentTarget.value, allowDecimal, allowNegative);
         setDisplayValue(cleaned);
+        if (e.currentTarget.value !== cleaned) {
+          e.currentTarget.value = cleaned;
+        }
+        onChange?.(e as unknown as React.ChangeEvent<HTMLInputElement>);
         onCompositionEnd?.(e);
       }}
       onBlur={(e) => {
