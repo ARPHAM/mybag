@@ -75,9 +75,15 @@ export default function FinancePage() {
   const fetchData = useCallback(async (force = false) => {
     setIsLoading(true);
     try {
+      // Chỉ tải giao dịch trong 6 tháng gần nhất (khớp tối đa biểu đồ 6 Tháng), tránh tải hàng nghìn bản ghi cũ vào RAM;
+      // tab Lịch sử vẫn tự truy vấn server theo bất kỳ khoảng ngày tùy chọn nào.
+      const sixMonthsAgo = new Date();
+      sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+      const startDate6m = getVnDateStr(sixMonthsAgo);
+
       const [wData, tData, bData, dData]: any = await Promise.all([
         getWallets(force),
-        getTransactions(force),
+        getTransactions({ startDate: startDate6m, force }),
         getBudgets(force),
         getDebts(force),
       ]);

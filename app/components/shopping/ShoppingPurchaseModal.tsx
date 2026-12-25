@@ -178,7 +178,7 @@ export default function ShoppingPurchaseModal({
             type="checkbox"
             checked={addToInventory}
             onChange={(e) => setAddToInventory(e.target.checked)}
-            style={{ width: 16, height: 16, accentColor: '#00f0ff', cursor: 'pointer' }}
+            style={{ width: 16, height: 16, accentColor: 'var(--sao-primary-hex, #00f0ff)', cursor: 'pointer' }}
           />
           <label htmlFor="purchase-add-to-inv" className={styles.formLabel} style={{ margin: 0, cursor: 'pointer' }}>
             {language === 'en' ? 'Store directly into Kitchen Inventory' : 'Cất thẳng vào Kho đồ (Tủ lạnh / Gia dụng)'}
@@ -220,9 +220,9 @@ export default function ShoppingPurchaseModal({
                       padding: '3px 10px',
                       fontSize: '0.75rem',
                       fontFamily: 'Tauri, sans-serif',
-                      background: 'rgba(0, 240, 255, 0.1)',
-                      border: '1px solid rgba(0, 240, 255, 0.35)',
-                      color: '#00f0ff',
+                      background: 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.1)',
+                      border: '1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.35)',
+                      color: 'var(--sao-primary-hex, #00f0ff)',
                       cursor: 'pointer'
                     }}
                   >

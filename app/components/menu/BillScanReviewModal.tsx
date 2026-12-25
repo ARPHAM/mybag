@@ -55,15 +55,15 @@ export default function BillScanReviewModal({
         display: 'flex',
         alignItems: 'center',
         gap: '8px',
-        color: '#a0c4ff',
+        color: 'var(--sao-text-secondary, #a0c4ff)',
         fontSize: '0.86rem',
         marginBottom: '14px',
         padding: '8px 12px',
-        background: 'rgba(0, 240, 255, 0.06)',
-        border: '1px solid rgba(0, 240, 255, 0.2)',
+        background: 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.06)',
+        border: '1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.2)',
         borderRadius: '6px'
       }}>
-        <Sparkles size={16} style={{ color: '#00f0ff', flexShrink: 0 }} />
+        <Sparkles size={16} style={{ color: 'var(--sao-primary-hex, #00f0ff)', flexShrink: 0 }} />
         <span>{t('menu.aiRecognizedBill')}</span>
       </div>
 

@@ -31,8 +31,8 @@
   padding: 24px 26px;
   position: relative;
   background: linear-gradient(135deg,
-      rgba(8, 22, 40, 0.96) 0%,
-      rgba(4, 12, 24, 0.98) 100%);
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.96) 0%,
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.98) 100%);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.35);
   box-shadow:
     0 15px 40px rgba(0, 0, 0, 0.8),
@@ -236,7 +236,7 @@
   height: 32px;
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   cursor: pointer;
   clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -245,10 +245,10 @@
 }
 
 .closeButton:hover {
-  background: rgba(255, 68, 68, 0.2);
-  border-color: #ff4444;
-  color: #ff4444;
-  box-shadow: 0 0 12px rgba(255, 68, 68, 0.45);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.2);
+  border-color: var(--sao-danger-hex, #ff5c72);
+  color: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 12px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.45);
 }
 
 .closeButton:active {

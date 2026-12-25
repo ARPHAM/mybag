@@ -77,7 +77,7 @@
   gap: 4px;
   background: rgba(0, 0, 0, 0.4);
   padding: 3px;
-  border: 1px solid rgba(0, 240, 255, 0.2);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.2);
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
   flex-shrink: 0;
 }
@@ -99,15 +99,15 @@
 
 .statusPill:hover {
   color: #ffffff;
-  background: rgba(0, 240, 255, 0.12);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.12);
 }
 
 .statusPillActive {
-  background: rgba(0, 240, 255, 0.22);
-  border-color: #00f0ff;
-  color: #00f0ff;
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22);
+  border-color: var(--sao-primary-hex, #00e5ff);
+  color: var(--sao-primary-hex, #00e5ff);
   font-weight: 700;
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+  box-shadow: 0 0 10px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.3);
 }
 
 .mobileSearchBtn {
@@ -143,7 +143,7 @@
   justify-content: center;
   padding: 60px 20px;
   gap: 14px;
-  background: rgba(8, 22, 42, 0.35);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.35);
   border: 1px dashed rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3);
   clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
   backdrop-filter: blur(8px);
@@ -153,12 +153,12 @@
 .emptyIconBox {
   color: var(--sao-primary-hex, #00f0ff);
   opacity: 0.6;
-  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.4));
+  filter: drop-shadow(0 0 8px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4));
 }
 
 .emptyTitle {
   font-size: 0.95rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-align: center;
   font-family: 'Tauri', sans-serif;
   margin: 0;
@@ -254,7 +254,7 @@
     justify-content: space-between;
     width: 100%;
     padding: 10px 8px;
-    background: rgba(8, 20, 38, 0.55);
+    background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.55);
     border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3);
     box-shadow: inset 0 0 15px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.06);
     clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
@@ -283,11 +283,11 @@
   }
 
   .colActivePending {
-    background: rgba(0, 240, 255, 0.08);
+    background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.08);
   }
 
   .colActiveCompleted {
-    background: rgba(0, 255, 170, 0.08);
+    background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.08);
   }
 
   .colActivePrimary {
@@ -307,11 +307,11 @@
   }
 
   .headerPending {
-    color: #a0c4ff;
+    color: var(--sao-text-secondary, #9ec5fe);
   }
 
   .headerCompleted {
-    color: #00ffaa;
+    color: var(--sao-success-hex, #2ee59d);
   }
 
   .headerPrimary {
@@ -335,8 +335,8 @@
   }
 
   .valCompleted {
-    color: #00ffaa;
-    text-shadow: 0 0 8px rgba(0, 255, 170, 0.4);
+    color: var(--sao-success-hex, #2ee59d);
+    text-shadow: 0 0 8px rgba(var(--sao-success-rgb, 46, 229, 157), 0.4);
   }
 
   .mobileStatUnit {
@@ -348,7 +348,7 @@
 
   .mobileStatSubPending {
     font-size: 0.65rem;
-    color: #ffaa00;
+    color: var(--sao-warning-hex, #ffb84d);
     font-weight: 700;
     font-family: 'Tauri', sans-serif;
     white-space: nowrap;
@@ -356,7 +356,7 @@
 
   .mobileStatSubCompleted {
     font-size: 0.65rem;
-    color: #00ffaa;
+    color: var(--sao-success-hex, #2ee59d);
     font-weight: 700;
     font-family: 'Tauri', sans-serif;
     white-space: nowrap;
@@ -364,7 +364,7 @@
 
   .mobileStatSubPrimary {
     font-size: 0.65rem;
-    color: #a0c4ff;
+    color: var(--sao-text-secondary, #9ec5fe);
     font-weight: 500;
     font-family: 'Tauri', sans-serif;
     white-space: nowrap;

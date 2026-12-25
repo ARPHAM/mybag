@@ -22,8 +22,6 @@
     0 100%,
     0 10px
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -41,7 +39,7 @@
   background: linear-gradient(
     135deg,
     rgba(12, 30, 56, 0.85) 0%,
-    rgba(7, 18, 36, 0.90) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.90) 100%
   );
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5),
               0 0 14px var(--quest-color, rgba(var(--sao-primary-rgb), 0.3)),
@@ -56,20 +54,20 @@
 /* VARIANTS */
 .card.completed {
   opacity: 0.72;
-  border-color: rgba(0, 255, 170, 0.3);
+  border-color: rgba(var(--sao-success-rgb, 46, 229, 157), 0.3);
 }
 
 .card.completed:hover {
   opacity: 0.95;
-  border-color: #00ffaa;
+  border-color: var(--sao-success-hex, #2ee59d);
 }
 
 .card.overdue {
-  border-color: rgba(255, 68, 68, 0.35);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.35);
 }
 
 .card.overdue:hover {
-  border-color: #ff4444;
+  border-color: var(--sao-danger-hex, #ff5c72);
 }
 
 /* TRỤC QUANG HỌC */
@@ -123,33 +121,33 @@
 }
 
 .rank_S {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid #f59e0b;
-  color: #f59e0b;
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.15);
+  border: 1px solid var(--sao-warning-hex, #ffb84d);
+  color: var(--sao-warning-hex, #ffb84d);
 }
 
 .rank_A {
-  background: rgba(168, 85, 247, 0.15);
-  border: 1px solid #a855f7;
-  color: #a855f7;
+  background: rgba(var(--sao-secondary-rgb, 245, 158, 11), 0.15);
+  border: 1px solid var(--sao-secondary-hex, #f59e0b);
+  color: var(--sao-secondary-hex, #f59e0b);
 }
 
 .rank_B {
-  background: rgba(0, 240, 255, 0.15);
-  border: 1px solid #00f0ff;
-  color: #00f0ff;
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.15);
+  border: 1px solid var(--sao-primary-hex, #00e5ff);
+  color: var(--sao-primary-hex, #00e5ff);
 }
 
 .rank_C {
-  background: rgba(0, 255, 170, 0.15);
-  border: 1px solid #00ffaa;
-  color: #00ffaa;
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.15);
+  border: 1px solid var(--sao-success-hex, #2ee59d);
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .rank_D {
-  background: rgba(148, 163, 184, 0.15);
-  border: 1px solid #94a3b8;
-  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid var(--sao-text-muted, #94a3b8);
+  color: var(--sao-text-muted, #94a3b8);
 }
 
 .statusBadge {
@@ -163,21 +161,21 @@
 }
 
 .statusPending {
-  background: rgba(0, 240, 255, 0.1);
-  color: #00f0ff;
-  border: 1px solid rgba(0, 240, 255, 0.3);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.1);
+  color: var(--sao-primary-hex, #00e5ff);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.3);
 }
 
 .statusCompleted {
-  background: rgba(0, 255, 170, 0.1);
-  color: #00ffaa;
-  border: 1px solid rgba(0, 255, 170, 0.3);
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.1);
+  color: var(--sao-success-hex, #2ee59d);
+  border: 1px solid rgba(var(--sao-success-rgb, 46, 229, 157), 0.3);
 }
 
 .statusOverdue {
-  background: rgba(255, 68, 68, 0.12);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.12);
   color: #ff7777;
-  border: 1px solid rgba(255, 68, 68, 0.35);
+  border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.35);
 }
 
 .title {
@@ -213,7 +211,7 @@
   gap: 4px;
   font-size: 0.72rem;
   font-family: var(--font-tauri, sans-serif);
-  color: #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
   opacity: 0.9;
   margin-top: 2px;
   letter-spacing: 0.3px;

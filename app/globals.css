@@ -3,6 +3,28 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  /* Hệ thống biến màu chủ đề mặc định (Cyan) — tự động cập nhật khi đổi chủ đề ở /settings */
+  --sao-primary-hex: #00e5ff;
+  --sao-primary-rgb: 0, 229, 255;
+  --sao-on-primary: #031320;
+  --sao-secondary-hex: #a78bfa;
+  --sao-secondary-rgb: 167, 139, 250;
+  --sao-surface-rgb: 6, 18, 36;
+  --sao-surface-elevated-rgb: 10, 28, 52;
+  --sao-surface-card: rgba(6, 18, 36, 0.86);
+  --sao-surface-panel: rgba(6, 18, 36, 0.78);
+  --sao-surface-modal: rgba(6, 18, 36, 0.96);
+  --sao-text-primary: #f1f7ff;
+  --sao-text-secondary: #9ec5fe;
+  --sao-text-muted: #7a98be;
+  --sao-success-hex: #2ee59d;
+  --sao-success-rgb: 46, 229, 157;
+  --sao-danger-hex: #ff5c72;
+  --sao-danger-rgb: 255, 92, 114;
+  --sao-warning-hex: #ffb84d;
+  --sao-warning-rgb: 255, 184, 77;
+  --sao-info-hex: #60a5fa;
+  --sao-info-rgb: 96, 165, 250;
 }
 
 @theme inline {

@@ -14,9 +14,9 @@
   min-width: 0;
   height: 40px;
   box-sizing: border-box;
-  background: rgba(6, 18, 35, 0.85);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   padding: 0 12px;
   border-radius: 0;
   font-family: 'Tauri', sans-serif;

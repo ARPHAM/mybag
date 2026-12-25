@@ -121,7 +121,7 @@
   background: linear-gradient(
     135deg,
     var(--sao-primary-hex, #00f0ff) 0%,
-    rgba(255, 170, 0, 0.9) 50%,
+    rgba(var(--sao-warning-rgb, 255, 184, 77), 0.9) 50%,
     var(--sao-primary-hex, #00f0ff) 100%
   );
   clip-path: polygon(
@@ -142,7 +142,7 @@
 .avatarPhoto {
   width: 100%;
   height: 100%;
-  background-color: rgba(6, 18, 36, 0.95);
+  background-color: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.95);
   background-size: cover;
   background-position: center;
   clip-path: polygon(
@@ -189,8 +189,8 @@
 .holoGridOverlay {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(rgba(0, 240, 255, 0.06) 1px, transparent 1px),
-                    linear-gradient(90deg, rgba(0, 240, 255, 0.06) 1px, transparent 1px);
+  background-image: linear-gradient(rgba(var(--sao-primary-rgb, 0, 229, 255), 0.06) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(var(--sao-primary-rgb, 0, 229, 255), 0.06) 1px, transparent 1px);
   background-size: 8px 8px;
   pointer-events: none;
 }
@@ -209,7 +209,7 @@
   background: linear-gradient(
     180deg,
     rgba(10, 26, 48, 0.98) 0%,
-    rgba(4, 12, 24, 0.99) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.99) 100%
   );
   border: 1.5px solid var(--sao-primary-hex, #00f0ff);
   box-shadow: 0 0 14px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.7),
@@ -236,8 +236,8 @@
 
 .crestDiamond {
   font-size: 0.58rem;
-  color: #ffaa00;
-  text-shadow: 0 0 6px #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
+  text-shadow: 0 0 6px var(--sao-warning-hex, #ffb84d);
 }
 
 .crestText {
@@ -256,7 +256,7 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px 14px;
-  background: rgba(6, 18, 36, 0.5);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.5);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.18);
   clip-path: polygon(
     8px 0,
@@ -290,51 +290,123 @@
   color: #fff;
 }
 
+.hpSafe {
+  --hp-start: #16a34a;
+  --hp-mid: #4ade80;
+  --hp-end: #a3e635;
+  --hp-hex: #84cc16;
+}
+
+.hpWarn {
+  --hp-start: #d97706;
+  --hp-mid: #f59e0b;
+  --hp-end: #fde047;
+  --hp-hex: #fbbf24;
+}
+
+.hpCrit {
+  --hp-start: #b91c1c;
+  --hp-mid: #ef4444;
+  --hp-end: #fb7185;
+  --hp-hex: #f43f5e;
+}
+
 .hpIcon {
-  color: #00ffaa;
+  color: var(--hp-hex, #84cc16);
 }
 
 .mpIcon {
-  color: #00b4ff;
+  color: #38bdf8;
 }
 
 .expIcon {
-  color: #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
 }
 
 .statValue {
   font-family: 'Tauri', monospace;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.75);
+  font-variant-numeric: tabular-nums;
+  color: var(--sao-text-secondary, rgba(255, 255, 255, 0.78));
+}
+
+.gaugeBezel {
+  width: 100%;
+  padding: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--sao-primary-rgb, 0, 229, 255), 0.5) 0%,
+    rgba(255, 255, 255, 0.22) 65%,
+    rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4) 100%
+  );
+}
+
+.gaugeBezelHp {
+  height: 11px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 7.5px, 64% 7.5px, 61% 100%, 0 100%);
+}
+
+.gaugeBezelSub {
+  height: 8px;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 
 .gaugeTrack {
   width: 100%;
-  height: 6px;
-  background: rgba(0, 0, 0, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  height: 100%;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(20% - 1px),
+      rgba(255, 255, 255, 0.06) calc(20% - 1px),
+      rgba(255, 255, 255, 0.06) 20%
+    ),
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85);
   overflow: hidden;
   position: relative;
 }
 
+.gaugeTrackHp {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 6px, 63.5% 6px, 60.5% 100%, 0 100%);
+}
+
+.gaugeTrackSub {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+
 .gaugeFill {
+  position: relative;
   height: 100%;
-  transition: width 0.4s ease;
+  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: inset -1.5px 0 3px rgba(255, 255, 255, 0.55);
 }
 
 .gaugeHp {
-  background: linear-gradient(90deg, #00ffaa, #00f0ff);
-  box-shadow: 0 0 6px #00ffaa;
+  background: linear-gradient(
+    90deg,
+    var(--hp-start, #16a34a) 0%,
+    var(--hp-mid, #4ade80) 58%,
+    var(--hp-end, #a3e635) 100%
+  );
 }
 
 .gaugeMp {
-  background: linear-gradient(90deg, #00b4ff, #a855f7);
-  box-shadow: 0 0 6px #00b4ff;
+  background: linear-gradient(
+    90deg,
+    #1d4ed8 0%,
+    #0ea5e9 58%,
+    #38bdf8 100%
+  );
 }
 
 .gaugeExp {
-  background: linear-gradient(90deg, #ffaa00, #ffdd00);
-  box-shadow: 0 0 6px #ffaa00;
+  background: linear-gradient(
+    90deg,
+    #d97706 0%,
+    #f59e0b 58%,
+    #fde047 100%
+  );
 }
 
 .joinDateRow {
@@ -342,7 +414,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.76rem;
-  color: #8ab4f8;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-family: 'Tauri', sans-serif;
   letter-spacing: 0.3px;
 }
@@ -403,13 +475,13 @@
 .lockedEmailInput {
   background: repeating-linear-gradient(
     45deg,
-    rgba(8, 20, 38, 0.85),
-    rgba(8, 20, 38, 0.85) 8px,
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85),
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85) 8px,
     rgba(var(--sao-primary-rgb), 0.04) 8px,
     rgba(var(--sao-primary-rgb), 0.04) 16px
   ) !important;
   border: 1px dashed rgba(var(--sao-primary-rgb), 0.35) !important;
-  color: #8ab4f8 !important;
+  color: var(--sao-text-secondary, #9ec5fe) !important;
   cursor: not-allowed !important;
   padding-right: 130px !important;
   opacity: 0.85;
@@ -428,7 +500,7 @@
   font-weight: 700;
   letter-spacing: 0.5px;
   color: rgba(var(--sao-primary-rgb), 0.85);
-  background: rgba(4, 12, 24, 0.8);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.8);
   padding: 3px 8px;
   border: 1px solid rgba(var(--sao-primary-rgb), 0.3);
   border-radius: 2px;

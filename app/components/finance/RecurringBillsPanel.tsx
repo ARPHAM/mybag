@@ -133,7 +133,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
       <SaoPanel
         title={language === 'en' ? 'Monthly Recurring Bills & Income' : 'Hóa đơn & Thu/Chi định kỳ hàng tháng'}
         icon={<CalendarClock size={18} />}
-        variant="cyan"
+        variant="primary"
         headerActions={
           <SaoButton
             type="button"
@@ -150,7 +150,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
         }
       >
         {bills.length === 0 ? (
-          <div style={{ color: 'rgba(160, 196, 255, 0.72)', fontSize: '0.82rem', padding: '8px 2px' }}>
+          <div style={{ color: 'var(--sao-text-secondary, rgba(160, 196, 255, 0.72))', fontSize: '0.82rem', padding: '8px 2px' }}>
             {language === 'en'
               ? 'Add fixed monthly items (rent, electricity, internet, salary) to pay in 1 click and sync to Calendar.'
               : 'Thêm các khoản cố định hàng tháng (tiền nhà, điện nước, mạng, lương...) để thanh toán 1 chạm và tự hiện lên Lịch.'}
@@ -164,8 +164,8 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                   key={bill._id}
                   style={{
                     padding: '10px 12px',
-                    background: isPaid ? 'rgba(0, 255, 170, 0.06)' : 'rgba(6, 18, 35, 0.65)',
-                    border: `1px solid ${isPaid ? 'rgba(0, 255, 170, 0.35)' : 'rgba(0, 240, 255, 0.25)'}`,
+                    background: isPaid ? 'rgba(var(--sao-success-rgb, 0, 255, 170), 0.06)' : 'rgba(var(--sao-surface-rgb, 6, 18, 35), 0.65)',
+                    border: `1px solid ${isPaid ? 'rgba(var(--sao-success-rgb, 0, 255, 170), 0.35)' : 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25)'}`,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: 8,
@@ -174,7 +174,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                     <div>
                       <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.86rem' }}>{bill.name}</div>
-                      <div style={{ color: '#94a3b8', fontSize: '0.74rem', marginTop: 2 }}>
+                      <div style={{ color: 'var(--sao-text-muted, #94a3b8)', fontSize: '0.74rem', marginTop: 2 }}>
                         {language === 'en' ? `Day ${bill.day_of_month} monthly` : `Ngày ${bill.day_of_month} hàng tháng`}
                       </div>
                     </div>
@@ -182,7 +182,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                       style={{
                         fontWeight: 800,
                         fontSize: '0.86rem',
-                        color: bill.type === 'income' ? '#00ffaa' : '#ff6b6b',
+                        color: bill.type === 'income' ? 'var(--sao-success-hex, #00ffaa)' : 'var(--sao-danger-hex, #ff6b6b)',
                         whiteSpace: 'nowrap',
                       }}
                     >
@@ -193,7 +193,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     {isPaid ? (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem', color: '#00ffaa', fontWeight: 700 }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem', color: 'var(--sao-success-hex, #00ffaa)', fontWeight: 700 }}>
                         <CheckCircle2 size={13} />
                         {language === 'en' ? 'Paid this month' : 'Đã ghi nhận tháng này'}
                       </span>
@@ -216,7 +216,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                       style={{
                         background: 'transparent',
                         border: 'none',
-                        color: 'rgba(255, 100, 100, 0.75)',
+                        color: 'rgba(var(--sao-danger-rgb, 255, 100, 100), 0.75)',
                         cursor: 'pointer',
                         padding: 4,
                       }}
@@ -239,7 +239,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
       >
         <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
               {language === 'en' ? 'Name' : 'Tên khoản định kỳ'}
             </label>
             <SaoInput
@@ -253,7 +253,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
                 {t('finance.txType')}
               </label>
               <SaoSelect
@@ -266,7 +266,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
               />
             </div>
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
                 {language === 'en' ? 'Day of month (1-31)' : 'Ngày hàng tháng (1-31)'}
               </label>
               <SaoInput
@@ -282,7 +282,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
                 {t('finance.amountVnd')}
               </label>
               <SaoInput
@@ -295,7 +295,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
             </div>
             {form.type === 'expense' && (
               <div>
-                <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+                <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
                   {t('finance.category')}
                 </label>
                 <SaoSelect
@@ -308,7 +308,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
           </div>
 
           <div>
-            <label style={{ display: 'block', fontSize: '0.78rem', color: '#a0c4ff', marginBottom: 4 }}>
+            <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
               {t('finance.walletsTab')}
             </label>
             <SaoSelect

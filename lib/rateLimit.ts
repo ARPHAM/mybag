@@ -193,7 +193,7 @@ export const RATE_LIMIT_PRESETS = {
   },
   profileUpdate: {
     name: 'user:profile',
-    rules: [{ maxRequests: 20, windowMs: 5 * 60_000 }],
+    rules: [{ maxRequests: 60, windowMs: 5 * 60_000 }],
     message: 'Bạn cập nhật hồ sơ quá nhanh. Vui lòng thử lại sau {retry} giây.'
   },
 

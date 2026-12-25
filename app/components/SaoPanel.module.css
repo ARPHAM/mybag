@@ -5,9 +5,9 @@
   grid-column: 1 / -1;
   background: linear-gradient(
     135deg,
-    rgba(8, 22, 42, 0.88) 0%,
-    rgba(5, 14, 28, 0.94) 50%,
-    rgba(9, 24, 46, 0.86) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.88) 0%,
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.94) 50%,
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.86) 100%
   );
   /* Hoa văn nền: Lưới ma trận HUD Hologram (28px) kết hợp quầng sáng quang học góc trên */
   background-image:
@@ -377,7 +377,7 @@
 }
 
 .danger {
-  --sao-primary-hex: #ff4444;
+  --sao-primary-hex: var(--sao-danger-hex, #ff5c72);
   --sao-primary-rgb: 255, 68, 68;
 }
 

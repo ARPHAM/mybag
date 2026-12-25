@@ -246,7 +246,7 @@
 }
 
 .sidebarMenu {
-  background: rgba(4, 15, 30, 0.65);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.65);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-right: 1px solid rgba(var(--sao-primary-rgb), 0.2);
@@ -276,7 +276,7 @@
   align-items: center;
   gap: 15px;
   padding: 16px 5px;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   transition: all 0.2s ease;
   z-index: 2;
   position: relative;
@@ -286,7 +286,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .menuText {
@@ -491,11 +491,11 @@
 @keyframes saoCorePulse {
   0%, 100% {
     transform: rotate(45deg) scale(1);
-    box-shadow: 0 0 8px #ffffff, 0 0 14px var(--sao-primary-hex);
+    opacity: 0.85;
   }
   50% {
-    transform: rotate(45deg) scale(1.35);
-    box-shadow: 0 0 14px #ffffff, 0 0 24px var(--sao-primary-hex);
+    transform: rotate(45deg) scale(1.25);
+    opacity: 1;
   }
 }
 
@@ -532,7 +532,7 @@
   left: 0;
   right: 2px;
   bottom: 2px;
-  background: rgba(4, 15, 30, 0.85);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85);
   backdrop-filter: blur(12px);
   clip-path: polygon(
     0 0,
@@ -642,7 +642,7 @@
 .headerLeftTilted {
   display: flex;
   align-items: center;
-  background: rgba(10, 25, 45, 0.85);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85);
   backdrop-filter: blur(15px);
   padding: 0 10px 0 25px;
   /* Giảm padding để vừa avatar 70px trong 90px */
@@ -668,7 +668,7 @@
 .headerLeftFlat {
   display: flex;
   align-items: center;
-  background: rgba(10, 25, 45, 0.75);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.75);
   backdrop-filter: blur(15px);
   padding: 0 50px 0 20px;
   height: 100%;
@@ -710,7 +710,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  background: rgba(10, 25, 45, 0.75);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.75);
   backdrop-filter: blur(15px);
   padding: 15px 35px 15px 50px;
   margin-right: 0;
@@ -838,7 +838,7 @@
 }
 
 .barLabel.hp {
-  color: #00ffaa;
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .barLabel.mp {
@@ -862,8 +862,8 @@
 }
 
 .barFill.hp {
-  background: linear-gradient(90deg, #008855, #00ffaa);
-  color: #00ffaa;
+  background: linear-gradient(90deg, #008855, var(--sao-success-hex, #2ee59d));
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .barFill.mp {
@@ -883,7 +883,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  color: #8ab4f8;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-size: 0.9rem;
   gap: 5px;
 }
@@ -964,7 +964,7 @@
     height: auto;
     flex-direction: row;
     margin: 0;
-    background: rgba(10, 25, 45, 0.85);
+    background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.85);
     border: 2px solid var(--sao-primary-hex);
     box-shadow: 0 0 10px rgba(var(--sao-primary-rgb), 0.3);
     /* Vát góc dưới bên phải giống SAO */
@@ -1110,7 +1110,7 @@
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     align-items: center;
-    background: linear-gradient(180deg, rgba(8, 20, 38, 0.96) 0%, rgba(4, 12, 24, 0.98) 100%);
+    background: linear-gradient(180deg, rgba(var(--sao-surface-rgb, 6, 18, 36), 0.96) 0%, rgba(var(--sao-surface-rgb, 6, 18, 36), 0.98) 100%);
     border-top: 1px solid rgba(var(--sao-primary-rgb), 0.45);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -1142,7 +1142,7 @@
     gap: 3px;
     height: 100%;
     padding: 4px 2px;
-    color: #8ab4f8;
+    color: var(--sao-text-secondary, #9ec5fe);
     background: transparent;
     border: none;
     text-decoration: none;
@@ -1222,8 +1222,8 @@
     z-index: 1050;
     background: linear-gradient(
       145deg,
-      rgba(8, 24, 46, 0.98) 0%,
-      rgba(4, 12, 24, 0.99) 100%
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.98) 0%,
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.99) 100%
     );
     border: 1px solid rgba(var(--sao-primary-rgb), 0.45);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85),
@@ -1339,7 +1339,7 @@
     height: 30px;
     background: rgba(var(--sao-primary-rgb), 0.08);
     border: 1px solid rgba(var(--sao-primary-rgb), 0.35);
-    color: #a0c4ff;
+    color: var(--sao-text-secondary, #9ec5fe);
     cursor: pointer;
     clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -1348,10 +1348,10 @@
 
   .mobileMoreClose:hover,
   .mobileMoreClose:active {
-    color: #ff4444;
-    border-color: #ff4444;
-    background: rgba(255, 68, 68, 0.25);
-    box-shadow: 0 0 12px rgba(255, 68, 68, 0.5);
+    color: var(--sao-danger-hex, #ff5c72);
+    border-color: var(--sao-danger-hex, #ff5c72);
+    background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.25);
+    box-shadow: 0 0 12px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.5);
   }
 
   .mobileMoreGrid {
@@ -1370,8 +1370,8 @@
     padding: 12px 14px;
     background: linear-gradient(
       135deg,
-      rgba(8, 22, 42, 0.8) 0%,
-      rgba(4, 14, 28, 0.9) 100%
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.8) 0%,
+      rgba(var(--sao-surface-rgb, 6, 18, 36), 0.9) 100%
     );
     border: 1px solid rgba(var(--sao-primary-rgb), 0.25);
     border-left: 3px solid rgba(var(--sao-primary-rgb), 0.6);

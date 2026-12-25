@@ -14,8 +14,6 @@
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35),
               inset 0 0 15px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.03);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   padding: 14px 16px 14px 18px;
   clip-path: polygon(
     12px 0,
@@ -141,11 +139,11 @@
 }
 
 .deleteBtn {
-  color: #ff4444;
+  color: var(--sao-danger-hex, #ff5c72);
 }
 
 .deleteBtn:hover {
-  background: rgba(255, 68, 68, 0.2);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.2);
   transform: scale(1.1);
 }
 
@@ -168,15 +166,15 @@
 }
 
 .sourceHome {
-  background: rgba(0, 255, 170, 0.12);
-  color: #00ffaa;
-  border: 1px solid rgba(0, 255, 170, 0.3);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.12);
+  color: var(--sao-primary-hex, #00e5ff);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.32);
 }
 
 .sourceEatOut {
-  background: rgba(245, 166, 35, 0.12);
-  color: #f5a623;
-  border: 1px solid rgba(245, 166, 35, 0.3);
+  background: rgba(var(--sao-secondary-rgb, 245, 158, 11), 0.12);
+  color: var(--sao-secondary-hex, #f59e0b);
+  border: 1px solid rgba(var(--sao-secondary-rgb, 245, 158, 11), 0.34);
 }
 
 .costText {
@@ -195,7 +193,7 @@
   font-size: 0.75rem;
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.06);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.2);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   padding: 2px 8px;
   border-radius: 3px;
   display: inline-flex;
@@ -203,9 +201,9 @@
 }
 
 .ingChipDepleted {
-  background: rgba(255, 68, 68, 0.1);
-  border-color: rgba(255, 68, 68, 0.3);
-  color: #ff8888;
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.1);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
+  color: var(--sao-danger-hex, #ff5c72);
 }
 
 .noteRow {
@@ -237,41 +235,44 @@
   font-weight: 600;
 }
 
+/* Editorial Tonal Hierarchy: Calo nổi bật theo màu chủ đề, 4 chỉ số phụ dùng nền trung tính dịu mắt
+   chỉ điểm sắc nhẹ ở icon thay vì 5 khối màu cầu vồng gây rối mắt. */
 .macroCalo {
-  background: rgba(255, 170, 0, 0.1);
-  color: #ffaa00;
-  border: 1px solid rgba(255, 170, 0, 0.25);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.1);
+  color: var(--sao-primary-hex, #00e5ff);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.28);
 }
 
-.macroProtein {
-  background: rgba(255, 68, 68, 0.1);
-  color: #ff6666;
-  border: 1px solid rgba(255, 68, 68, 0.25);
-}
-
-.macroFat {
-  background: rgba(255, 215, 0, 0.1);
-  color: #ffd700;
-  border: 1px solid rgba(255, 215, 0, 0.25);
-}
-
-.macroCarbs {
-  background: rgba(0, 255, 170, 0.1);
-  color: #00ffaa;
-  border: 1px solid rgba(0, 255, 170, 0.25);
-}
-
+.macroProtein,
+.macroFat,
+.macroCarbs,
 .macroSugar {
-  background: rgba(200, 100, 255, 0.1);
-  color: #c864ff;
-  border: 1px solid rgba(200, 100, 255, 0.25);
+  background: rgba(var(--sao-surface-elevated-rgb, 10, 28, 52), 0.72);
+  color: var(--sao-text-primary, #f1f7ff);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16);
+}
+
+.macroProtein svg {
+  color: var(--sao-info-hex, #60a5fa);
+}
+
+.macroFat svg {
+  color: var(--sao-warning-hex, #ffb84d);
+}
+
+.macroCarbs svg {
+  color: var(--sao-success-hex, #2ee59d);
+}
+
+.macroSugar svg {
+  color: var(--sao-secondary-hex, #f59e0b);
 }
 
 .aiDesc {
   margin-top: 8px;
   font-size: 0.8rem;
   color: rgba(255, 255, 255, 0.8);
-  background: rgba(0, 240, 255, 0.04);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.04);
   border-left: 2px solid var(--sao-primary-hex, #00f0ff);
   padding: 6px 10px;
   border-radius: 0 4px 4px 0;
@@ -284,9 +285,9 @@
   gap: 6px;
   margin-top: 8px;
   font-size: 0.78rem;
-  color: #ffaa00;
-  background: rgba(255, 170, 0, 0.08);
-  border: 1px solid rgba(255, 170, 0, 0.25);
+  color: var(--sao-warning-hex, #ffb84d);
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.08);
+  border: 1px solid rgba(var(--sao-warning-rgb, 255, 184, 77), 0.25);
   padding: 3px 8px;
   border-radius: 3px;
 }
@@ -297,17 +298,17 @@
   gap: 6px;
   margin-top: 8px;
   font-size: 0.78rem;
-  color: #ff4444;
-  background: rgba(255, 68, 68, 0.08);
-  border: 1px solid rgba(255, 68, 68, 0.25);
+  color: var(--sao-danger-hex, #ff5c72);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.08);
+  border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.25);
   padding: 3px 8px;
   border-radius: 3px;
 }
 
 .retryBtn {
   background: transparent;
-  border: 1px solid #ff4444;
-  color: #ff4444;
+  border: 1px solid var(--sao-danger-hex, #ff5c72);
+  color: var(--sao-danger-hex, #ff5c72);
   padding: 2px 6px;
   border-radius: 3px;
   cursor: pointer;
@@ -320,7 +321,7 @@
 }
 
 .retryBtn:hover {
-  background: rgba(255, 68, 68, 0.2);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.2);
 }
 
 .editNoteBadge {
@@ -329,6 +330,6 @@
   gap: 4px;
   margin-top: 6px;
   font-size: 0.72rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   opacity: 0.8;
 }

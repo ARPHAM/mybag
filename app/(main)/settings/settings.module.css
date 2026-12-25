@@ -37,7 +37,7 @@
 
 .sectionDesc {
   font-size: 0.82rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-bottom: 14px;
   line-height: 1.4;
 }
@@ -82,7 +82,7 @@
 }
 
 .shieldIcon {
-  color: #ff4444;
+  color: var(--sao-danger-hex, #ff5c72);
 }
 
 .accountTitle {

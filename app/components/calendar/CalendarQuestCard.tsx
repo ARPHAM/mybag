@@ -23,14 +23,14 @@ export default function CalendarQuestCard({
   const isOverdue = task.status === 'OVERDUE' || (!isCompleted && new Date(task.due_date).getTime() < Date.now());
 
   const getTaskColor = () => {
-    if (isCompleted) return '#00ffaa';
-    if (isOverdue) return '#ff4444';
+    if (isCompleted) return 'var(--sao-success-hex, #2ee59d)';
+    if (isOverdue) return 'var(--sao-danger-hex, #ff5c72)';
     switch (rank) {
-      case 'S': return '#f59e0b';
-      case 'A': return '#a855f7';
-      case 'B': return '#00f0ff';
-      case 'C': return '#00ffaa';
-      case 'D': return '#94a3b8';
+      case 'S': return 'var(--sao-warning-hex, #ffb84d)';
+      case 'A': return 'var(--sao-secondary-hex, #a855f7)';
+      case 'B': return 'var(--sao-primary-hex, #00f0ff)';
+      case 'C': return 'var(--sao-success-hex, #2ee59d)';
+      case 'D': return 'var(--sao-text-muted, #94a3b8)';
       default: return 'var(--sao-primary-hex, #00f0ff)';
     }
   };

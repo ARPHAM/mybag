@@ -11,8 +11,8 @@
   background: linear-gradient(
     180deg,
     rgba(var(--sao-primary-rgb, 0, 240, 255), 0.04) 0%,
-    rgba(6, 18, 35, 0.55) 50%,
-    rgba(4, 12, 24, 0.7) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.55) 50%,
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.7) 100%
   );
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.22);
   box-shadow: inset 0 0 25px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.04),
@@ -161,8 +161,8 @@
   left: 58px;
   right: 0;
   height: 2px;
-  background: #ff4444;
-  box-shadow: 0 0 8px #ff4444, 0 0 16px rgba(255, 68, 68, 0.6);
+  background: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 8px var(--sao-danger-hex, #ff5c72), 0 0 16px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.6);
   z-index: 20;
   pointer-events: none;
 }
@@ -174,8 +174,8 @@
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ff4444;
-  box-shadow: 0 0 8px #ff4444, 0 0 14px rgba(255, 68, 68, 0.8);
+  background: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 8px var(--sao-danger-hex, #ff5c72), 0 0 14px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.8);
 }
 
 /* ========================================================
@@ -293,7 +293,7 @@
 
 .eventDesc {
   font-size: 0.72rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   opacity: 0.85;
   line-height: 1.2;
   white-space: pre-wrap;

@@ -29,8 +29,6 @@
     0 100%,
     0 14px
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   font-family: var(--font-tauri, monospace);
 }
 
@@ -116,7 +114,7 @@
 .editBtn {
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3);
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   border-radius: 4px;
   width: 28px;
   height: 28px;
@@ -129,14 +127,14 @@
 
 .editBtn:hover {
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
-  border-color: #00f0ff;
+  border-color: var(--sao-primary-hex, #00e5ff);
   box-shadow: 0 0 8px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.4);
   transform: scale(1.08);
 }
 
 .deleteBtn {
-  background: rgba(255, 68, 68, 0.1);
-  border: 1px solid rgba(255, 68, 68, 0.4);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.1);
+  border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.4);
   color: #ff6666;
   border-radius: 4px;
   width: 28px;
@@ -149,9 +147,9 @@
 }
 
 .deleteBtn:hover {
-  background: rgba(255, 68, 68, 0.25);
-  border-color: #ff4444;
-  box-shadow: 0 0 8px rgba(255, 68, 68, 0.4);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.25);
+  border-color: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 8px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.4);
   transform: scale(1.08);
 }
 
@@ -182,7 +180,7 @@
   font-size: 0.75rem;
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.22);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   padding: 2px 8px;
   border-radius: 3px;
   display: inline-flex;

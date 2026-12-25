@@ -27,8 +27,6 @@
     0 100%,
     0 12px
   );
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
               border-color 0.2s ease,
               box-shadow 0.2s ease,
@@ -85,7 +83,7 @@
   right: 10px;
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.06);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   border-radius: 4px;
   width: 26px;
   height: 26px;
@@ -99,8 +97,8 @@
 
 .editBtn:hover {
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.22);
-  color: #00f0ff;
-  border-color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
+  border-color: var(--sao-primary-hex, #00e5ff);
   transform: scale(1.08);
 }
 
@@ -149,7 +147,7 @@
 }
 
 .walletInfo {
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   font-size: 0.76rem;
   display: inline-flex;
   align-items: center;
@@ -171,7 +169,7 @@
 }
 
 .unitValue {
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-size: 0.76rem;
 }
 
@@ -180,9 +178,9 @@
   align-items: center;
   gap: 4px;
   font-size: 0.74rem;
-  color: #ffaa00;
-  background: rgba(255, 170, 0, 0.08);
-  border: 1px solid rgba(255, 170, 0, 0.25);
+  color: var(--sao-warning-hex, #ffb84d);
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.08);
+  border: 1px solid rgba(var(--sao-warning-rgb, 255, 184, 77), 0.25);
   padding: 2px 6px;
   border-radius: 3px;
   margin-top: 4px;
@@ -194,7 +192,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
-  background: rgba(10, 25, 45, 0.4);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.4);
   padding: 3px;
   border-radius: 4px;
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.15);
@@ -221,24 +219,24 @@
 }
 
 .spiceStatusBtnStableActive {
-  background: rgba(0, 255, 170, 0.18);
-  border-color: #00ffaa;
-  color: #00ffaa;
-  box-shadow: 0 0 8px rgba(0, 255, 170, 0.3);
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.18);
+  border-color: var(--sao-success-hex, #2ee59d);
+  color: var(--sao-success-hex, #2ee59d);
+  box-shadow: 0 0 8px rgba(var(--sao-success-rgb, 46, 229, 157), 0.3);
 }
 
 .spiceStatusBtnLowActive {
-  background: rgba(255, 170, 0, 0.18);
-  border-color: #ffaa00;
-  color: #ffaa00;
-  box-shadow: 0 0 8px rgba(255, 170, 0, 0.3);
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.18);
+  border-color: var(--sao-warning-hex, #ffb84d);
+  color: var(--sao-warning-hex, #ffb84d);
+  box-shadow: 0 0 8px rgba(var(--sao-warning-rgb, 255, 184, 77), 0.3);
 }
 
 .spiceStatusBtnOutActive {
-  background: rgba(255, 68, 68, 0.18);
-  border-color: #ff4444;
-  color: #ff4444;
-  box-shadow: 0 0 8px rgba(255, 68, 68, 0.3);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.18);
+  border-color: var(--sao-danger-hex, #ff5c72);
+  color: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 8px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 /* Thao tác +/- số lượng cho đồ chính */
@@ -262,12 +260,12 @@
   font-size: 1.25rem;
   font-weight: 700;
   color: #fff;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+  text-shadow: 0 0 8px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.3);
 }
 
 .qtyUnit {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .stepperGroup {
@@ -282,7 +280,7 @@
   border-radius: 4px;
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.28);
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -292,7 +290,7 @@
 
 .stepperBtn:hover:not(:disabled) {
   background: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25);
-  border-color: #00f0ff;
+  border-color: var(--sao-primary-hex, #00e5ff);
   box-shadow: 0 0 8px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.4);
   transform: scale(1.06);
 }

@@ -41,7 +41,7 @@
 }
 
 .toastSuccess {
-  --toast-accent: #00ffaa;
+  --toast-accent: var(--sao-success-hex, #2ee59d);
   --toast-accent-rgb: 0, 255, 170;
 }
 
@@ -273,7 +273,7 @@
 }
 
 .iconContainer.error {
-  color: #ff4444;
+  color: var(--sao-danger-hex, #ff5c72);
 }
 
 .message {

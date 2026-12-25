@@ -17,7 +17,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(10, 25, 45, 0.7);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.7);
   backdrop-filter: blur(15px);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.3);
   border-radius: 8px;
@@ -86,7 +86,7 @@
 
 .balanceLabel {
   font-size: 1.2rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-transform: uppercase;
   letter-spacing: 2px;
   display: flex;
@@ -111,7 +111,7 @@
 }
 
 .summaryCard {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px dashed rgba(160, 196, 255, 0.3);
   padding: 20px;
   clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
@@ -130,7 +130,7 @@
 }
 
 .summaryCard.expense {
-  border-color: rgba(255, 68, 68, 0.3);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 .summaryHeader {
@@ -138,7 +138,7 @@
   align-items: center;
   gap: 10px;
   font-size: 1rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-transform: uppercase;
 }
 
@@ -148,7 +148,7 @@
 }
 
 .summaryAmount.income { color: var(--sao-primary-hex); text-shadow: 0 0 10px rgba(var(--sao-primary-rgb), 0.3); }
-.summaryAmount.expense { color: #ff4444; text-shadow: 0 0 10px rgba(255, 68, 68, 0.3); }
+.summaryAmount.expense { color: var(--sao-danger-hex, #ff5c72); text-shadow: 0 0 10px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3); }
 
 /* FLOATING ADD BUTTON */
 .floatingActionBtn {
@@ -184,10 +184,10 @@
   align-items: center;
   justify-content: center;
   padding: 40px;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   gap: 15px;
   text-align: center;
-  background: rgba(10, 25, 45, 0.4);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.4);
   border: 1px dashed rgba(160, 196, 255, 0.2);
   border-radius: 8px;
 }
@@ -260,7 +260,7 @@
   background: linear-gradient(
     180deg,
     rgba(var(--sao-primary-rgb, 0, 240, 255), 0.05) 0%,
-    rgba(6, 18, 35, 0.3) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.3) 100%
   );
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.22);
   box-shadow: inset 0 0 15px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.03);
@@ -344,11 +344,11 @@
 }
 
 .categoryTotalExpenseValue {
-  color: #ff4444;
+  color: var(--sao-danger-hex, #ff5c72);
   font-weight: 800;
   font-family: 'Tauri', sans-serif;
   font-size: 0.95rem;
-  text-shadow: 0 0 8px rgba(255, 68, 68, 0.4);
+  text-shadow: 0 0 8px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.4);
 }
 
 /* Dòng từng danh mục trong danh sách */
@@ -399,7 +399,7 @@
 }
 
 .categoryItemAmount {
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-family: 'Tauri', sans-serif;
   font-size: 0.85rem;
 }
@@ -413,7 +413,7 @@
 }
 
 .categoryChevron {
-  color: #8ab4f8;
+  color: var(--sao-text-secondary, #9ec5fe);
   opacity: 0.6;
   transition: all 0.2s ease;
 }
@@ -433,7 +433,7 @@
   bottom: 30px;
   right: 30px;
   z-index: 100;
-  box-shadow: 0 0 15px rgba(0, 240, 255, 0.4);
+  box-shadow: 0 0 15px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4);
 }
 
 .inventoryFabGroup {
@@ -448,7 +448,7 @@
 }
 
 .walletCard {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.2);
   padding: 20px;
   display: flex;
@@ -496,7 +496,7 @@
 
 .walletType {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-transform: uppercase;
   background: rgba(160, 196, 255, 0.1);
   padding: 2px 8px;
@@ -514,7 +514,7 @@
 
 .walletCurrency {
   font-size: 1rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-weight: normal;
 }
 
@@ -533,7 +533,7 @@
 }
 
 .budgetCard {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.2);
   padding: 15px 25px;
   display: flex;
@@ -566,7 +566,7 @@
 
 .budgetAmounts {
   font-size: 0.95rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .budgetAmounts span {
@@ -602,18 +602,18 @@
 }
 
 .hpDanger {
-  background: linear-gradient(90deg, #aa0000, #ff4444);
-  box-shadow: 0 0 10px rgba(255, 68, 68, 0.6);
+  background: linear-gradient(90deg, #aa0000, var(--sao-danger-hex, #ff5c72));
+  box-shadow: 0 0 10px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.6);
 }
 
 /* Over-budget indicator text */
 .overBudgetText {
-  color: #ff4444;
+  color: var(--sao-danger-hex, #ff5c72);
   font-size: 0.8rem;
   text-transform: uppercase;
   font-weight: bold;
   letter-spacing: 1px;
-  text-shadow: 0 0 5px rgba(255, 68, 68, 0.5);
+  text-shadow: 0 0 5px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.5);
 }
 
 /* HISTORY TAB STYLES */
@@ -630,9 +630,9 @@
 }
 
 .filterBtn {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.3);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   padding: 8px 15px;
   border-radius: 20px;
   font-size: 0.9rem;
@@ -671,7 +671,7 @@
 }
 
 .historyItem:hover {
-  background: rgba(10, 25, 45, 0.8);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.8);
   border-color: rgba(var(--sao-primary-rgb), 0.4);
 }
 
@@ -694,7 +694,7 @@
 }
 
 .historyIcon.income { background: rgba(var(--sao-primary-rgb), 0.1); color: var(--sao-primary-hex); border: 1px solid rgba(var(--sao-primary-rgb), 0.3); }
-.historyIcon.expense { background: rgba(255, 68, 68, 0.1); color: #ff4444; border: 1px solid rgba(255, 68, 68, 0.3); }
+.historyIcon.expense { background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.1); color: var(--sao-danger-hex, #ff5c72); border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3); }
 .historyIcon.transfer { background: rgba(var(--sao-primary-rgb), 0.1); color: var(--sao-primary-hex); border: 1px solid rgba(var(--sao-primary-rgb), 0.3); }
 
 .historyDetails {
@@ -726,7 +726,7 @@
 }
 
 .historyMeta {
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-size: 0.8rem;
   display: flex;
   align-items: center;
@@ -746,7 +746,7 @@
 }
 
 .historyAmount.income { color: var(--sao-primary-hex); text-shadow: 0 0 5px rgba(var(--sao-primary-rgb), 0.3); }
-.historyAmount.expense { color: #ff4444; text-shadow: 0 0 5px rgba(255, 68, 68, 0.3); }
+.historyAmount.expense { color: var(--sao-danger-hex, #ff5c72); text-shadow: 0 0 5px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3); }
 .historyAmount.transfer { color: var(--sao-primary-hex); text-shadow: 0 0 5px rgba(var(--sao-primary-rgb), 0.3); }
 
 .historyContainer {
@@ -799,8 +799,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ffaa00;
-  box-shadow: 0 0 6px #ffaa00;
+  background: var(--sao-warning-hex, #ffb84d);
+  box-shadow: 0 0 6px var(--sao-warning-hex, #ffb84d);
 }
 
 @media (max-width: 768px) {
@@ -826,9 +826,9 @@
     gap: 5px;
     height: 40px;
     padding: 0 12px;
-    background: rgba(6, 18, 35, 0.8);
+    background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.8);
     border: 1px solid rgba(var(--sao-primary-rgb), 0.35);
-    color: #a0c4ff;
+    color: var(--sao-text-secondary, #9ec5fe);
     font-family: 'Tauri', sans-serif;
     font-size: 0.76rem;
     font-weight: 600;
@@ -854,9 +854,9 @@
 .historyResetBtn {
   height: 40px;
   padding: 0 10px;
-  background: rgba(6, 18, 35, 0.65);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.65);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.28);
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-family: 'Tauri', sans-serif;
   font-size: 0.82rem;
   cursor: pointer;
@@ -941,7 +941,7 @@
 }
 
 .debtCard {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.2);
   padding: 20px;
   display: flex;
@@ -974,8 +974,8 @@
 }
 
 .debtCard.borrowed::before {
-  background: #ff4444;
-  box-shadow: 0 0 10px #ff4444;
+  background: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 10px var(--sao-danger-hex, #ff5c72);
 }
 
 .debtTop {
@@ -999,7 +999,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .debtName {
@@ -1010,7 +1010,7 @@
 
 .debtType {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .debtBadge {
@@ -1022,9 +1022,9 @@
 }
 
 .debtBadge.unpaid {
-  background: rgba(255, 68, 68, 0.1);
-  color: #ff4444;
-  border: 1px solid rgba(255, 68, 68, 0.3);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.1);
+  color: var(--sao-danger-hex, #ff5c72);
+  border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 .debtBadge.partial {
@@ -1045,7 +1045,7 @@
 
 .debtAmountLabel {
   font-size: 0.9rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-transform: uppercase;
 }
 
@@ -1060,8 +1060,8 @@
 }
 
 .debtAmount.borrowed {
-  color: #ff4444;
-  text-shadow: 0 0 10px rgba(255, 68, 68, 0.3);
+  color: var(--sao-danger-hex, #ff5c72);
+  text-shadow: 0 0 10px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 .debtDueDate {
@@ -1069,7 +1069,7 @@
   align-items: center;
   gap: 8px;
   font-size: 0.85rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-top: 5px;
 }
 
@@ -1110,7 +1110,7 @@
 }
 
 .inventoryCard {
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.2);
   padding: 15px 20px;
   display: flex;
@@ -1139,7 +1139,7 @@
 
 .inventoryCard.stockHigh::before { background: var(--sao-primary-hex); box-shadow: 0 0 10px var(--sao-primary-hex); }
 .inventoryCard.stockLow::before { background: #ffcc00; box-shadow: 0 0 10px #ffcc00; }
-.inventoryCard.stockEmpty::before { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+.inventoryCard.stockEmpty::before { background: var(--sao-danger-hex, #ff5c72); box-shadow: 0 0 10px var(--sao-danger-hex, #ff5c72); }
 
 .inventoryContent {
   display: flex;
@@ -1159,7 +1159,7 @@
 
 .inventoryMeta {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -1218,7 +1218,7 @@
 
 .qtyUnit {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-left: 2px;
 }
 
@@ -1230,14 +1230,14 @@
 .formLabel {
   display: block;
   font-size: 0.9rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-bottom: 5px;
   font-weight: bold;
 }
 
 .formInput, .formSelect, .formTextarea {
   width: 100%;
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.3);
   color: #fff;
   padding: 10px 15px;
@@ -1315,7 +1315,7 @@
 .formRadioLabel {
   flex: 1;
   text-align: center;
-  background: rgba(6, 18, 35, 0.65);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.65);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.28);
   padding: 10px;
   border-radius: 0;
@@ -1396,7 +1396,7 @@
 }
 
 .debtHistoryDetails summary {
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   cursor: pointer;
   font-size: 0.9rem;
   font-weight: bold;
@@ -1751,7 +1751,7 @@
   background: rgba(0, 0, 0, 0.5);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.3);
   border-radius: 6px;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-weight: bold;
   font-size: 0.82rem;
 }
@@ -1762,7 +1762,7 @@
   gap: 8px;
   align-items: center;
   padding: 10px;
-  background: rgba(10, 25, 45, 0.6);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.2);
   border-radius: 6px;
   transition: all 0.2s;
@@ -1811,7 +1811,7 @@
 .mobileCellLabel {
   display: none;
   font-size: 0.72rem;
-  color: #8ab4f8;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-bottom: 3px;
 }
 
@@ -1835,7 +1835,7 @@
 
 .scannedSummaryHint {
   font-size: 0.82rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   margin-top: 2px;
 }
 
@@ -1851,13 +1851,13 @@
 
 .deletedRow {
   opacity: 0.5;
-  background: rgba(255, 68, 68, 0.1);
-  border-color: rgba(255, 68, 68, 0.3);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.1);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 .deletedRow:hover {
-  background: rgba(255, 68, 68, 0.15);
-  border-color: rgba(255, 68, 68, 0.4);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.15);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.4);
 }
 
 @media (max-width: 768px) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Palette,
   LogOut,
@@ -18,18 +18,12 @@ import LanguageCard from '@/app/components/settings/LanguageCard';
 import ThemeCard, { ThemeConfig } from '@/app/components/settings/ThemeCard';
 import WallpaperPicker from '@/app/components/settings/WallpaperPicker';
 import MobileSegmentBar from '@/app/components/MobileSegmentBar';
+import { THEME_PALETTES, ThemeId } from '@/lib/themePalettes';
 import styles from './settings.module.css';
 
-const THEME_IDS = [
-  { id: 'cyan', color: '#00f0ff' },
-  { id: 'yellow', color: '#ffaa00' },
-  { id: 'red', color: '#ff4444' },
-  { id: 'green', color: '#00ffaa' },
-  { id: 'purple', color: '#b900ff' },
-  { id: 'magenta', color: '#ff00ff' },
-  { id: 'orange', color: '#ff5500' },
-  { id: 'white', color: '#ffffff' },
-];
+const THEME_IDS: { id: ThemeId; color: string }[] = (
+  ['cyan', 'yellow', 'red', 'green', 'purple', 'magenta', 'orange', 'white'] as ThemeId[]
+).map((id) => ({ id, color: THEME_PALETTES[id].primaryHex }));
 
 export default function SettingsPage() {
   const { t, language, setLanguage } = useI18n();
@@ -39,6 +33,27 @@ export default function SettingsPage() {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [mobileSection, setMobileSection] = useState<'appearance' | 'wallpaper' | 'account'>('appearance');
+  const prefSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingPrefsRef = useRef<Record<string, any>>({});
+
+  useEffect(() => {
+    return () => {
+      if (prefSyncTimerRef.current) clearTimeout(prefSyncTimerRef.current);
+    };
+  }, []);
+
+  // Gom & debounce đồng bộ tuỳ chọn giao diện (600ms) để bấm thử liên tục nhiều chủ đề vẫn mượt 0ms ở UI mà không spam PUT /api/user/me
+  const schedulePrefSync = (patch: Record<string, any>) => {
+    pendingPrefsRef.current = { ...pendingPrefsRef.current, ...patch };
+    if (prefSyncTimerRef.current) clearTimeout(prefSyncTimerRef.current);
+    prefSyncTimerRef.current = setTimeout(() => {
+      const payload = pendingPrefsRef.current;
+      pendingPrefsRef.current = {};
+      updateUserPreferences(payload).catch((err) => {
+        console.warn('[Settings] Đồng bộ tuỳ chọn tạm hoãn:', err?.message || err);
+      });
+    }, 600);
+  };
 
   useEffect(() => {
     const saved = localStorage.getItem('sao-theme');
@@ -63,21 +78,21 @@ export default function SettingsPage() {
     const event = new CustomEvent('sao-theme-changed', { detail: themeId });
     window.dispatchEvent(event);
 
-    // Sync cross-device preference to server (v1.2)
-    updateUserPreferences({ theme_color: themeId }).catch((err) => console.error(err));
+    // Sync cross-device preference to server (debounced 600ms)
+    schedulePrefSync({ theme_color: themeId });
   };
 
   const handleFontScaleSelect = (scale: 'normal' | 'large' | 'xlarge') => {
     setFontScale(scale);
     localStorage.setItem('sao-font-scale', scale);
     window.dispatchEvent(new CustomEvent('sao-font-scale-changed', { detail: scale }));
-    updateUserPreferences({ font_scale: scale }).catch((err) => console.error(err));
+    schedulePrefSync({ font_scale: scale });
   };
 
   const handleYuiNicknameSelect = (nick: string) => {
     setYuiNickname(nick);
     localStorage.setItem('sao-yui-nickname', nick);
-    updateUserPreferences({ yui_nickname: nick }).catch((err) => console.error(err));
+    schedulePrefSync({ yui_nickname: nick });
   };
 
   const handleLogout = async () => {
@@ -113,7 +128,7 @@ export default function SettingsPage() {
         {/* SECTION 1: LANGUAGE */}
         <div className={`${styles.sectionGroup} ${mobileSection !== 'appearance' ? styles.mobileHidden : ''}`}>
         <SaoPanel
-          variant="cyan"
+          variant="primary"
           title={t('settings.language')}
           icon={<Languages size={20} />}
           className={styles.sectionPanel}
@@ -159,7 +174,7 @@ export default function SettingsPage() {
 
         {/* SECTION 2B: ACCESSIBILITY & FONT SCALE (v1.2) */}
         <SaoPanel
-          variant="cyan"
+          variant="primary"
           title={language === 'en' ? 'Display Font Size (Accessibility)' : 'Cỡ chữ hiển thị (Hỗ trợ dễ đọc)'}
           icon={<Type size={20} />}
           className={styles.sectionPanel}

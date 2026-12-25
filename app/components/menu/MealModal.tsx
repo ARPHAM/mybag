@@ -212,7 +212,7 @@ export default function MealModal({
           </div>
           {editingRecipe.instructions && (
             <div className={styles.recipeInstructionsBlock}>
-              <strong style={{ color: '#00f0ff', display: 'block', marginBottom: '4px' }}>
+              <strong style={{ color: 'var(--sao-primary-hex, #00f0ff)', display: 'block', marginBottom: '4px' }}>
                 {t('menu.cookingGuide')}:
               </strong>
               {editingRecipe.instructions}

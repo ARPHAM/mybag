@@ -7,7 +7,7 @@
   background: linear-gradient(
     180deg,
     rgba(var(--sao-primary-rgb, 0, 240, 255), 0.05) 0%,
-    rgba(6, 18, 35, 0.5) 100%
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.5) 100%
   );
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.2);
   padding: 10px 12px;
@@ -29,7 +29,7 @@
   background: linear-gradient(
     180deg,
     rgba(var(--sao-primary-rgb, 0, 240, 255), 0.09) 0%,
-    rgba(8, 24, 48, 0.7) 100%
+    rgba(var(--sao-surface-rgb, 8, 24, 48), 0.7) 100%
   );
   border-color: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.42);
   box-shadow: 0 0 12px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.15);
@@ -64,7 +64,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: var(--sao-text-muted, #94a3b8);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
@@ -106,7 +106,7 @@
 .unitText {
   font-size: 0.75rem;
   font-weight: 400;
-  color: #94a3b8;
+  color: var(--sao-text-muted, #94a3b8);
   flex-shrink: 0;
 }
 
@@ -114,42 +114,42 @@
    VARIANTS
    ========================================================= */
 .red .bevelTL {
-  background: #ff4444;
-  box-shadow: 0 0 5px #ff4444;
+  background: var(--sao-danger-hex, #ff5c72);
+  box-shadow: 0 0 5px var(--sao-danger-hex, #ff5c72);
 }
 
 .red .iconWrapper {
-  color: #ff4444;
-  filter: drop-shadow(0 0 4px rgba(255, 68, 68, 0.5));
+  color: var(--sao-danger-hex, #ff5c72);
+  filter: drop-shadow(0 0 4px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.5));
 }
 
 .red .valueText {
-  color: #ff4444;
-  text-shadow: 0 0 8px rgba(255, 68, 68, 0.35);
+  color: var(--sao-danger-hex, #ff5c72);
+  text-shadow: 0 0 8px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.35);
 }
 
 .gold .bevelTL {
-  background: #ffd700;
-  box-shadow: 0 0 5px #ffd700;
+  background: var(--sao-warning-hex, #ffd700);
+  box-shadow: 0 0 5px var(--sao-warning-hex, #ffd700);
 }
 
 .gold .iconWrapper {
-  color: #ffd700;
-  filter: drop-shadow(0 0 4px rgba(255, 215, 0, 0.5));
+  color: var(--sao-warning-hex, #ffd700);
+  filter: drop-shadow(0 0 4px rgba(var(--sao-warning-rgb, 255, 215, 0), 0.5));
 }
 
 .gold .valueText {
-  color: #ffd700;
-  text-shadow: 0 0 8px rgba(255, 215, 0, 0.35);
+  color: var(--sao-warning-hex, #ffd700);
+  text-shadow: 0 0 8px rgba(var(--sao-warning-rgb, 255, 215, 0), 0.35);
 }
 
 .cyan .bevelTL {
-  background: #00f0ff;
-  box-shadow: 0 0 5px #00f0ff;
+  background: var(--sao-primary-hex, #00e5ff);
+  box-shadow: 0 0 5px var(--sao-primary-hex, #00e5ff);
 }
 
 .cyan .iconWrapper {
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
 }
 
 .cyan .valueText {
@@ -157,17 +157,17 @@
 }
 
 .green .bevelTL {
-  background: #00ffaa;
-  box-shadow: 0 0 5px #00ffaa;
+  background: var(--sao-success-hex, #2ee59d);
+  box-shadow: 0 0 5px var(--sao-success-hex, #2ee59d);
 }
 
 .green .iconWrapper {
-  color: #00ffaa;
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .green .valueText {
-  color: #00ffaa;
-  text-shadow: 0 0 8px rgba(0, 255, 170, 0.35);
+  color: var(--sao-success-hex, #2ee59d);
+  text-shadow: 0 0 8px rgba(var(--sao-success-rgb, 46, 229, 157), 0.35);
 }
 
 /* =========================================================

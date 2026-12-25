@@ -19,6 +19,7 @@ import styles from '@/app/(main)/finance/finance.module.css';
 import type { Transaction } from '@/lib/types';
 import { FINANCE_CATEGORY_OPTIONS } from '@/lib/constants/finance';
 import { useI18n } from '@/lib/i18n';
+import { useThemePalette } from '@/hooks/useThemePalette';
 import CategoryDrilldownModal from './CategoryDrilldownModal';
 
 interface FinanceChartsProps {
@@ -35,26 +36,20 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   utilities: 'Đồ dùng',
   spices: 'Gia vị',
   health: 'Sức khoẻ',
+  debt_loan: 'Công nợ / Cho vay',
   other: 'Khác'
 };
 FINANCE_CATEGORY_OPTIONS.forEach(c => {
   CATEGORY_LABEL_MAP[c.value] = c.label;
 });
 
-const CATEGORY_COLORS: Record<string, string> = {
-  food: '#00ffaa',
-  housing: '#38bdf8',
-  transport: '#f59e0b',
-  entertainment: '#ec4899',
-  shopping: '#a855f7',
-  utilities: '#00f0ff',
-  spices: '#10b981',
-  health: '#22c55e',
-  other: '#94a3b8'
-};
+// Thay vì 9 màu cầu vồng tĩnh dễ xung khắc với các chủ đề màu nóng/lạnh,
+// biểu đồ danh mục dùng thang màu đồng bộ từ bảng màu chủ đề đang bật (Editorial Ramp):
+// Top 1-5 nổi bật theo Primary / Secondary / Info / Success / Warning, các nhóm nhỏ hơn hạ tông trung tính.
 
 export default function FinanceCharts({ transactions, formatMoney }: FinanceChartsProps) {
   const { t } = useI18n();
+  const palette = useThemePalette();
   const [viewMode, setViewMode] = useState<'comparison' | 'category'>('comparison');
   const [period, setPeriod] = useState<'30days' | '6months'>('30days');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -94,6 +89,7 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
       }
 
       transactions.forEach(tx => {
+        if ((tx.category || '').toLowerCase() === 'debt_loan') return;
         if (daysMap[tx.date]) {
           if (tx.type === 'income') {
             daysMap[tx.date].income += tx.amount;
@@ -116,6 +112,7 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
       }
 
       transactions.forEach(tx => {
+        if ((tx.category || '').toLowerCase() === 'debt_loan') return;
         const monthKey = tx.date.slice(0, 7);
         if (monthsMap[monthKey]) {
           if (tx.type === 'income') {
@@ -136,6 +133,7 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
     const { startDate, endDate } = dateRange;
 
     transactions.forEach(tx => {
+      if ((tx.category || '').toLowerCase() === 'debt_loan') return;
       if (tx.type === 'expense' && tx.date >= startDate && tx.date <= endDate) {
         const cat = tx.category || 'other';
         categoryTotals[cat] = (categoryTotals[cat] || 0) + tx.amount;
@@ -143,37 +141,37 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
       }
     });
 
+    const categoryRamp = palette.chartRamp;
+
     const result = Object.entries(categoryTotals)
-      .map(([key, amount]) => {
-        const normalizedKey = key.toLowerCase().trim();
+      .sort((a, b) => b[1] - a[1])
+      .map(([key, amount], idx) => {
         return {
           categoryKey: key,
           name: getCategoryName(key),
           amount,
           percentage: totalExpense > 0 ? Math.round((amount / totalExpense) * 100) : 0,
-          color: CATEGORY_COLORS[normalizedKey] || CATEGORY_COLORS[key] || '#00f0ff'
+          color: categoryRamp[Math.min(idx, categoryRamp.length - 1)]
         };
-      })
-      .sort((a, b) => b.amount - a.amount);
+      });
 
     return { items: result, totalExpense };
-  }, [transactions, period, t]);
+  }, [transactions, period, t, palette]);
 
   const CustomComparisonTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
       return (
         <div style={{
-          background: 'rgba(5, 15, 25, 0.95)',
+          background: `rgba(${palette.surfaceRgb}, 0.96)`,
           border: '1px solid var(--sao-primary-hex)',
           padding: '10px 14px',
           borderRadius: '4px',
-          boxShadow: '0 0 15px rgba(0, 240, 255, 0.3)',
-          backdropFilter: 'blur(8px)'
+          boxShadow: '0 0 15px rgba(var(--sao-primary-rgb), 0.3)',
         }}>
-          <p style={{ color: '#a0c4ff', margin: '0 0 8px 0', fontWeight: 'bold' }}>{t('finance.timeLabel')}: {label}</p>
+          <p style={{ color: palette.textSecondary, margin: '0 0 8px 0', fontWeight: 'bold' }}>{t('finance.timeLabel')}: {label}</p>
           {payload.map((entry: any, index: number) => (
             <p key={index} style={{
-              color: entry.dataKey === 'income' ? '#00f0ff' : '#ff4444',
+              color: entry.dataKey === 'income' ? palette.chartIncome : palette.chartExpense,
               margin: '3px 0',
               fontSize: '0.9rem',
               display: 'flex',
@@ -206,7 +204,7 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
           <p style={{ color: '#fff', margin: '2px 0', fontSize: '0.9rem' }}>
             {t('finance.spentLabel')}: <span style={{ fontWeight: 'bold' }}>{formatMoney(data.amount)} {t('common.currency')}</span>
           </p>
-          <p style={{ color: '#a0c4ff', margin: '2px 0', fontSize: '0.85rem' }}>
+          <p style={{ color: palette.textSecondary, margin: '2px 0', fontSize: '0.85rem' }}>
             {t('finance.ratioLabel')}: <span style={{ fontWeight: 'bold' }}>{data.percentage}%</span>
           </p>
         </div>
@@ -273,34 +271,34 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.15)" vertical={false} />
               <XAxis
                 dataKey="date"
-                stroke="#a0c4ff"
-                tick={{ fill: '#a0c4ff', fontSize: 10 }}
+                stroke={palette.textSecondary}
+                tick={{ fill: palette.textSecondary, fontSize: 10 }}
                 interval={period === '30days' ? 'preserveStartEnd' : 0}
                 minTickGap={24}
               />
               <YAxis
-                stroke="#a0c4ff"
-                tick={{ fill: '#a0c4ff', fontSize: 10 }}
+                stroke={palette.textSecondary}
+                tick={{ fill: palette.textSecondary, fontSize: 10 }}
                 width={54}
                 tickFormatter={(v) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : v >= 1000 ? `${(v / 1000).toFixed(0)}k` : `${v}`}
               />
-              <Tooltip content={<CustomComparisonTooltip />} cursor={{ fill: 'rgba(0, 240, 255, 0.08)' }} />
+              <Tooltip content={<CustomComparisonTooltip />} cursor={{ fill: `rgba(${palette.primaryRgb}, 0.08)` }} />
               <Legend
                 formatter={(value) => (
-                  <span style={{ color: value === 'income' ? '#00f0ff' : '#ff4444', fontSize: '0.82rem', fontWeight: 'bold' }}>
+                  <span style={{ color: value === 'income' ? palette.chartIncome : palette.chartExpense, fontSize: '0.82rem', fontWeight: 'bold' }}>
                     {value === 'income' ? t('finance.income') : t('finance.expense')}
                   </span>
                 )}
               />
-              <Bar dataKey="income" name="income" fill="#00f0ff" radius={[4, 4, 0, 0]} maxBarSize={22} />
-              <Bar dataKey="expense" name="expense" fill="#ff4444" radius={[4, 4, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="income" name="income" fill={palette.chartIncome} radius={[4, 4, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="expense" name="expense" fill={palette.chartExpense} radius={[4, 4, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       ) : (
         <div className={categoryData.items.length > 0 ? styles.categoryChartGrid : styles.categoryChartGridEmpty}>
           {categoryData.items.length === 0 ? (
-            <div style={{ textAlign: 'center', color: '#a0c4ff', padding: '40px 0', fontStyle: 'italic' }}>
+            <div style={{ textAlign: 'center', color: palette.textSecondary, padding: '40px 0', fontStyle: 'italic' }}>
               {t('finance.noExpensePeriod')}
             </div>
           ) : (
@@ -315,11 +313,11 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.15)" horizontal={false} />
                     <XAxis
                       type="number"
-                      stroke="#a0c4ff"
-                      tick={{ fill: '#a0c4ff', fontSize: 10 }}
+                      stroke={palette.textSecondary}
+                      tick={{ fill: palette.textSecondary, fontSize: 10 }}
                       tickFormatter={(v) => v >= 1000000 ? `${(v / 1000000).toFixed(1)}M` : `${(v / 1000).toFixed(0)}k`}
                     />
-                    <YAxis dataKey="name" type="category" width={75} stroke="#a0c4ff" tick={{ fill: '#a0c4ff', fontSize: 11 }} />
+                    <YAxis dataKey="name" type="category" width={75} stroke={palette.textSecondary} tick={{ fill: palette.textSecondary, fontSize: 11 }} />
                     <Tooltip content={<CustomCategoryTooltip />} cursor={{ fill: 'rgba(0, 240, 255, 0.08)' }} />
                     <Bar
                       dataKey="amount"
@@ -398,7 +396,7 @@ export default function FinanceCharts({ transactions, formatMoney }: FinanceChar
           onClose={() => setSelectedCategory(null)}
           categoryKey={selectedCategory}
           categoryName={getCategoryName(selectedCategory)}
-          categoryColor={CATEGORY_COLORS[selectedCategory.toLowerCase().trim()] || CATEGORY_COLORS[selectedCategory] || '#00f0ff'}
+          categoryColor={categoryData.items.find(i => i.categoryKey === selectedCategory)?.color || palette.primaryHex}
           period={period}
           startDate={dateRange.startDate}
           endDate={dateRange.endDate}

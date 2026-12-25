@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   font-family: 'Tauri', sans-serif;
   font-size: 0.85rem;
   font-weight: 700;
@@ -44,7 +44,7 @@
   gap: 12px;
   margin-top: 20px;
   padding-top: 14px;
-  border-top: 1px solid rgba(0, 240, 255, 0.15);
+  border-top: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.15);
 }
 
 @media (max-width: 640px) {

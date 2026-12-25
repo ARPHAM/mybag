@@ -178,13 +178,13 @@
 }
 
 .datePillToday {
-  background: rgba(255, 170, 0, 0.12);
-  border-color: rgba(255, 170, 0, 0.45);
-  color: #ffaa00;
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.12);
+  border-color: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.45);
+  color: var(--sao-warning-hex, #ffb84d);
 }
 
 .datePillToday:hover {
-  background: rgba(255, 170, 0, 0.2);
+  background: rgba(var(--sao-warning-rgb, 255, 184, 77), 0.2);
 }
 
 .datePillNormal {

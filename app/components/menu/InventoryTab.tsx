@@ -145,7 +145,7 @@ export default function InventoryTab({
           <Package size={48} style={{ opacity: 0.3, marginBottom: 12, display: 'inline-block' }} />
           <div>{searchTerm ? 'Không tìm thấy vật phẩm nào khớp với tìm kiếm.' : t('menu.emptyPantry')}</div>
           {!searchTerm && (
-            <div style={{ fontSize: '0.85rem', color: '#a0c4ff', marginTop: 8 }}>
+            <div style={{ fontSize: '0.85rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginTop: 8 }}>
               {t('menu.emptyPantrySub')}
             </div>
           )}

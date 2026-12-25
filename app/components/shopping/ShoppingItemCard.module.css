@@ -9,11 +9,9 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 18px 14px 18px;
-  background: rgba(6, 18, 35, 0.6);
-  border: 1px solid rgba(0, 240, 255, 0.22);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22);
   clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
   user-select: none;
@@ -24,29 +22,29 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
+    linear-gradient(rgba(var(--sao-primary-rgb, 0, 229, 255), 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--sao-primary-rgb, 0, 229, 255), 0.02) 1px, transparent 1px);
   background-size: 16px 16px;
   pointer-events: none;
 }
 
 .itemCard:hover {
   background: rgba(8, 24, 48, 0.8);
-  border-color: rgba(0, 240, 255, 0.5);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 15px rgba(0, 240, 255, 0.15);
+  border-color: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.5);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45), 0 0 15px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.15);
   transform: translateY(-1px);
 }
 
 /* Checked state */
 .itemCardChecked {
-  background: rgba(4, 12, 24, 0.45);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.45);
   border-color: rgba(255, 255, 255, 0.1);
   opacity: 0.75;
 }
 
 .itemCardChecked:hover {
   background: rgba(6, 16, 32, 0.65);
-  border-color: rgba(0, 240, 255, 0.25);
+  border-color: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.25);
   opacity: 0.95;
 }
 
@@ -57,13 +55,13 @@
   top: 0;
   bottom: 0;
   width: 3.5px;
-  background: #00f0ff;
-  box-shadow: 0 0 10px #00f0ff;
+  background: var(--sao-primary-hex, #00e5ff);
+  box-shadow: 0 0 10px var(--sao-primary-hex, #00e5ff);
   transition: all 0.25s ease;
 }
 
 .itemCardChecked .leftLaserBar {
-  background: rgba(0, 240, 255, 0.35);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.35);
   box-shadow: none;
 }
 
@@ -79,8 +77,8 @@
 .checkBoxBtn {
   width: 28px;
   height: 28px;
-  background: rgba(0, 240, 255, 0.06);
-  border: 1.5px solid rgba(0, 240, 255, 0.4);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.06);
+  border: 1.5px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4);
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
   display: flex;
   align-items: center;
@@ -92,15 +90,15 @@
 }
 
 .itemCard:hover .checkBoxBtn {
-  border-color: #00f0ff;
-  box-shadow: 0 0 10px rgba(0, 240, 255, 0.35);
+  border-color: var(--sao-primary-hex, #00e5ff);
+  box-shadow: 0 0 10px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.35);
 }
 
 .checkBoxBtnChecked {
-  background: rgba(0, 240, 255, 0.22);
-  border-color: #00f0ff;
-  color: #00f0ff;
-  box-shadow: 0 0 12px rgba(0, 240, 255, 0.45);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22);
+  border-color: var(--sao-primary-hex, #00e5ff);
+  color: var(--sao-primary-hex, #00e5ff);
+  box-shadow: 0 0 12px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.45);
 }
 
 /* Middle Content Section */
@@ -133,7 +131,7 @@
 .itemNameChecked {
   color: #64748b;
   text-decoration: line-through;
-  text-decoration-color: rgba(0, 240, 255, 0.6);
+  text-decoration-color: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.6);
   text-decoration-thickness: 1.5px;
 }
 
@@ -159,21 +157,21 @@
 }
 
 .badgeCategoryFood {
-  background: rgba(0, 255, 170, 0.12);
-  border: 1px solid rgba(0, 255, 170, 0.4);
-  color: #00ffaa;
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.12);
+  border: 1px solid rgba(var(--sao-success-rgb, 46, 229, 157), 0.4);
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .badgeCategoryHousehold {
-  background: rgba(245, 166, 35, 0.12);
-  border: 1px solid rgba(245, 166, 35, 0.4);
-  color: #f5a623;
+  background: rgba(var(--sao-secondary-rgb, 245, 158, 11), 0.12);
+  border: 1px solid rgba(var(--sao-secondary-rgb, 245, 158, 11), 0.4);
+  color: var(--sao-secondary-hex, #f59e0b);
 }
 
 .badgeCategoryOther {
-  background: rgba(160, 196, 255, 0.12);
-  border: 1px solid rgba(160, 196, 255, 0.4);
-  color: #a0c4ff;
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.08);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.25);
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .qtyTag {
@@ -190,7 +188,7 @@
 }
 
 .qtyValue {
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   font-weight: 700;
 }
 
@@ -219,9 +217,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: rgba(0, 255, 170, 0.12);
-  border: 1px solid rgba(0, 255, 170, 0.45);
-  color: #00ffaa;
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.12);
+  border: 1px solid rgba(var(--sao-success-rgb, 46, 229, 157), 0.45);
+  color: var(--sao-success-hex, #2ee59d);
   font-family: 'Tauri', sans-serif;
   font-size: 0.76rem;
   font-weight: 700;
@@ -233,9 +231,9 @@
 }
 
 .purchaseBtn:hover {
-  background: rgba(0, 255, 170, 0.25);
-  border-color: #00ffaa;
-  box-shadow: 0 0 14px rgba(0, 255, 170, 0.4);
+  background: rgba(var(--sao-success-rgb, 46, 229, 157), 0.25);
+  border-color: var(--sao-success-hex, #2ee59d);
+  box-shadow: 0 0 14px rgba(var(--sao-success-rgb, 46, 229, 157), 0.4);
   transform: translateY(-1px);
 }
 
@@ -249,8 +247,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 68, 68, 0.08);
-  border: 1px solid rgba(255, 68, 68, 0.25);
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.08);
+  border: 1px solid rgba(var(--sao-danger-rgb, 255, 92, 114), 0.25);
   color: #ff5555;
   clip-path: polygon(4px 0, 100% 0, 100% calc(100% - 4px), calc(100% - 4px) 100%, 0 100%, 0 4px);
   cursor: pointer;
@@ -259,10 +257,10 @@
 }
 
 .deleteBtn:hover {
-  background: rgba(255, 68, 68, 0.25);
-  border-color: #ff4444;
+  background: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.25);
+  border-color: var(--sao-danger-hex, #ff5c72);
   color: #ff3333;
-  box-shadow: 0 0 12px rgba(255, 68, 68, 0.45);
+  box-shadow: 0 0 12px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.45);
   transform: scale(1.08);
 }
 

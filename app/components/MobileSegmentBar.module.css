@@ -11,7 +11,7 @@
     width: 100%;
     padding: 4px;
     margin-bottom: 10px;
-    background: rgba(6, 18, 36, 0.88);
+    background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.88);
     border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.32);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);

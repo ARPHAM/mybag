@@ -79,8 +79,8 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
 
   const cardStyle: React.CSSProperties = {
     padding: '12px 14px',
-    background: 'rgba(6, 18, 35, 0.72)',
-    border: '1px solid rgba(0, 240, 255, 0.22)',
+    background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.78)',
+    border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.28)',
   };
 
   return (
@@ -118,15 +118,15 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
           {/* Finance */}
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#00f0ff', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-primary-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
               <Wallet size={15} /> {language === 'en' ? 'Finance' : 'Tài chính'}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
-              <div>Thu: <strong style={{ color: '#00ffaa' }}>+{fmt(data.finance.totalIncome)} đ</strong></div>
-              <div>Chi: <strong style={{ color: '#ff6b6b' }}>-{fmt(data.finance.totalExpense)} đ</strong></div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
+              <div>Thu: <strong style={{ color: 'var(--sao-success-hex)' }}>+{fmt(data.finance.totalIncome)} đ</strong></div>
+              <div>Chi: <strong style={{ color: 'var(--sao-danger-hex)' }}>-{fmt(data.finance.totalExpense)} đ</strong></div>
               <div>
                 Ròng:{' '}
-                <strong style={{ color: data.finance.netCashflow >= 0 ? '#00ffaa' : '#ffaa00' }}>
+                <strong style={{ color: data.finance.netCashflow >= 0 ? 'var(--sao-success-hex)' : 'var(--sao-warning-hex)' }}>
                   {data.finance.netCashflow >= 0 ? '+' : ''}
                   {fmt(data.finance.netCashflow)} đ
                 </strong>
@@ -136,22 +136,22 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
 
           {/* Meals & Cooking */}
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#00ffaa', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-success-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
               <Utensils size={15} /> {language === 'en' ? 'Home & Eat Out' : 'Tự nấu & Ăn ngoài'}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
               <div>Nấu nhà: <strong>{data.meals.homeMealsCount} bữa</strong> ({fmt(data.meals.homeMealsCost)} đ)</div>
               <div>Ăn ngoài: <strong>{data.meals.eatOutMealsCount} bữa</strong> ({fmt(data.meals.eatOutMealsCost)} đ)</div>
-              <div>TB ngày: <strong style={{ color: '#ffcc66' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g đạm</div>
+              <div>TB ngày: <strong style={{ color: 'var(--sao-warning-hex)' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g đạm</div>
             </div>
           </div>
 
           {/* Health */}
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#ffcc66', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-warning-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
               <Activity size={15} /> {language === 'en' ? 'Vitals & Health' : 'Sức khỏe'}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
               <div>Cân nặng gần nhất: <strong>{data.health.latestWeight !== null ? `${data.health.latestWeight} kg` : '--'}</strong></div>
               <div>
                 Biến động:{' '}
@@ -167,14 +167,14 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
 
           {/* Quests & Pantry */}
           <div style={cardStyle}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#c084fc', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-secondary-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
               <CheckSquare size={15} /> {language === 'en' ? 'Quests & Pantry' : 'Nhiệm vụ & Kho đồ'}
             </div>
-            <div style={{ fontSize: '0.8rem', color: '#cbd5e1', lineHeight: 1.7 }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
               <div>Hoàn thành: <strong>{data.tasks.completedTasks}/{data.tasks.totalPeriodTasks}</strong> ({data.tasks.completionRate}%)</div>
-              <div>Chuỗi thói quen cao nhất: <strong style={{ color: '#ffcc66' }}>🔥 {data.tasks.topStreak} ngày</strong></div>
+              <div>Chuỗi thói quen cao nhất: <strong style={{ color: 'var(--sao-warning-hex)' }}>🔥 {data.tasks.topStreak} ngày</strong></div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <Package size={13} color={data.pantry.expiredCount > 0 ? '#ff6b6b' : '#00ffaa'} />
+                <Package size={13} color={data.pantry.expiredCount > 0 ? 'var(--sao-danger-hex)' : 'var(--sao-success-hex)'} />
                 <span>
                   {data.pantry.expiredCount > 0
                     ? `Quá hạn: ${data.pantry.expiredCount} món (~${fmt(data.pantry.expiredWasteValue)} đ)`

@@ -43,17 +43,17 @@ export default function SaoTaskCard({
   const isCompleted = task.status === 'COMPLETED';
   const isOverdue = task.status === 'OVERDUE' || (!isCompleted && new Date(task.due_date).getTime() < Date.now());
 
-  // Determine dynamic task theme color
+  // Determine dynamic task theme color (dùng semantic CSS variables để luôn hài hòa với mọi chủ đề màu)
   const getTaskColor = () => {
-    if (isCompleted) return '#00ffaa';
-    if (isOverdue) return '#ff4444';
+    if (isCompleted) return 'var(--sao-success-hex, #2ee59d)';
+    if (isOverdue) return 'var(--sao-danger-hex, #ff5c72)';
     switch (task.quest_rank) {
-      case 'S': return '#f59e0b';
-      case 'A': return '#a855f7';
-      case 'B': return '#00f0ff';
-      case 'C': return '#00ffaa';
-      case 'D': return '#94a3b8';
-      default: return 'var(--sao-primary-hex, #00f0ff)';
+      case 'S': return 'var(--sao-warning-hex, #ffb84d)';
+      case 'A': return 'var(--sao-secondary-hex, #a855f7)';
+      case 'B': return 'var(--sao-primary-hex, #00e5ff)';
+      case 'C': return 'var(--sao-success-hex, #2ee59d)';
+      case 'D': return 'var(--sao-text-muted, #94a3b8)';
+      default: return 'var(--sao-primary-hex, #00e5ff)';
     }
   };
 

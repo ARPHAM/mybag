@@ -166,11 +166,23 @@ export default function YuiAssistant() {
   useEffect(() => {
     if (!userId) return;
     try {
-      const compact = msgs.slice(-24).map((m) =>
-        m.role === 'user'
-          ? { role: 'user', text: m.text || (m.imagePreview ? '[Đã gửi 1 hình ảnh]' : '') }
-          : m
-      );
+      const compact = msgs.slice(-24).map((m) => {
+        if (m.role === 'user') {
+          return { role: 'user', text: m.text || (m.imagePreview ? '[Đã gửi 1 hình ảnh]' : '') };
+        }
+        // Lược bỏ chuỗi base64 data:image/ khỏi plan.actions trước khi lưu localStorage để tránh phình RAM & tràn quota
+        if (m.plan && Array.isArray(m.plan.actions)) {
+          const cleanActions = m.plan.actions.map((act: any) => {
+            if (act && typeof act.image_url === 'string' && act.image_url.startsWith('data:image/')) {
+              const { image_url: _strip, ...rest } = act;
+              return rest;
+            }
+            return act;
+          });
+          return { ...m, plan: { ...m.plan, actions: cleanActions } };
+        }
+        return m;
+      });
       localStorage.setItem(`sao_yui_msgs_${userId}`, JSON.stringify(compact));
     } catch {
       // Bỏ qua nếu bộ nhớ đầy

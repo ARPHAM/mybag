@@ -74,8 +74,8 @@ export default function WhatToCookBanner({
       style={{
         marginBottom: 12,
         padding: expanded ? '12px 14px' : '8px 12px',
-        background: 'linear-gradient(135deg, rgba(255, 170, 0, 0.12), rgba(0, 240, 255, 0.08))',
-        border: '1px solid rgba(255, 170, 0, 0.42)',
+        background: 'linear-gradient(135deg, rgba(var(--sao-warning-rgb, 255, 170, 0), 0.12), rgba(var(--sao-primary-rgb, 0, 240, 255), 0.08))',
+        border: '1px solid rgba(var(--sao-warning-rgb, 255, 170, 0), 0.42)',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
@@ -86,7 +86,7 @@ export default function WhatToCookBanner({
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            color: '#ffcc66',
+            color: 'var(--sao-warning-hex, #ffcc66)',
             fontWeight: 700,
             fontSize: '0.8rem',
             background: 'none',
@@ -129,12 +129,12 @@ export default function WhatToCookBanner({
               gap: 4,
               fontSize: '0.73rem',
               padding: '3px 8px',
-              background: 'rgba(10, 25, 45, 0.72)',
-              border: '1px solid rgba(255, 170, 0, 0.35)',
-              color: '#ffe0a3',
+              background: 'rgba(var(--sao-surface-rgb, 10, 25, 45), 0.72)',
+              border: '1px solid rgba(var(--sao-warning-rgb, 255, 170, 0), 0.35)',
+              color: 'var(--sao-warning-hex, #ffe0a3)',
             }}
           >
-            <AlertTriangle size={11} color="#ffaa00" />
+            <AlertTriangle size={11} color="var(--sao-warning-hex, #ffaa00)" />
             {item.name} ({item.quantity} {item.unit})
           </span>
         ))}
@@ -152,17 +152,17 @@ export default function WhatToCookBanner({
                 alignItems: 'center',
                 gap: 6,
                 padding: '6px 10px',
-                background: 'rgba(0, 240, 255, 0.12)',
-                border: '1px solid rgba(0, 240, 255, 0.4)',
-                color: '#e2f8ff',
+                background: 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.12)',
+                border: '1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.4)',
+                color: 'var(--sao-text-primary, #e2f8ff)',
                 fontSize: '0.76rem',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              <ChefHat size={13} color="#00f0ff" />
+              <ChefHat size={13} color="var(--sao-primary-hex, #00f0ff)" />
               <span>{recipe.name}</span>
-              <span style={{ color: '#00ffaa', fontSize: '0.7rem' }}>({rescued.join(', ')})</span>
+              <span style={{ color: 'var(--sao-success-hex, #00ffaa)', fontSize: '0.7rem' }}>({rescued.join(', ')})</span>
             </button>
           ))}
         </div>

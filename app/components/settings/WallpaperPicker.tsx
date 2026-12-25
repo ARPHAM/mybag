@@ -491,8 +491,21 @@ export default function WallpaperPicker() {
               >
                 <div
                   className={`${styles.presetThumb} ${deviceTab === 'mobile' ? styles.presetThumbMobile : ''}`}
-                  style={{ backgroundImage: `url("${preset.previewUrl}")` }}
                 >
+                  <img
+                    src={preset.previewUrl}
+                    alt={t(preset.nameKey)}
+                    loading="lazy"
+                    decoding="async"
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      objectFit: 'cover',
+                      pointerEvents: 'none',
+                    }}
+                  />
                   <div className={styles.presetOverlay} />
                   {active && (
                     <span className={styles.presetBadge}>

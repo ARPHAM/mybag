@@ -130,7 +130,7 @@
   align-items: center;
   gap: 7px;
   padding: 3px 12px;
-  background: rgba(6, 18, 35, 0.9);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.9);
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.45);
   box-shadow: 0 0 12px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3),
               inset 0 0 8px rgba(var(--sao-primary-rgb, 0, 240, 255), 0.15);

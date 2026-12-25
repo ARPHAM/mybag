@@ -93,10 +93,10 @@ export default function DebtActionModal({
           <div
             style={{
               padding: '10px',
-              background: 'rgba(0, 240, 255, 0.1)',
+              background: 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.1)',
               borderRadius: '0',
-              border: '1px solid rgba(0, 240, 255, 0.3)',
-              color: '#00f0ff',
+              border: '1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.3)',
+              color: 'var(--sao-primary-hex, #00f0ff)',
               margin: '5px 0 15px',
             }}
           >

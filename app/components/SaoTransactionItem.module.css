@@ -50,13 +50,13 @@
 }
 
 .barRed {
-  background: #ff4444;
-  color: #ff4444;
+  background: var(--sao-danger-hex, #ff5c72);
+  color: var(--sao-danger-hex, #ff5c72);
 }
 
 .barGreen {
-  background: #00ffaa;
-  color: #00ffaa;
+  background: var(--sao-success-hex, #2ee59d);
+  color: var(--sao-success-hex, #2ee59d);
 }
 
 .barGold {
@@ -96,15 +96,15 @@
 }
 
 .iconBadge.income {
-  color: #00ffaa;
-  border-color: rgba(0, 255, 170, 0.4);
-  box-shadow: 0 0 6px rgba(0, 255, 170, 0.2);
+  color: var(--sao-success-hex, #2ee59d);
+  border-color: rgba(var(--sao-success-rgb, 46, 229, 157), 0.4);
+  box-shadow: 0 0 6px rgba(var(--sao-success-rgb, 46, 229, 157), 0.2);
 }
 
 .iconBadge.expense {
-  color: #ff4444;
-  border-color: rgba(255, 68, 68, 0.4);
-  box-shadow: 0 0 6px rgba(255, 68, 68, 0.2);
+  color: var(--sao-danger-hex, #ff5c72);
+  border-color: rgba(var(--sao-danger-rgb, 255, 92, 114), 0.4);
+  box-shadow: 0 0 6px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.2);
 }
 
 .iconBadge.transfer {
@@ -216,13 +216,13 @@
 }
 
 .amountExpense {
-  color: #ff4444;
-  text-shadow: 0 0 6px rgba(255, 68, 68, 0.3);
+  color: var(--sao-danger-hex, #ff5c72);
+  text-shadow: 0 0 6px rgba(var(--sao-danger-rgb, 255, 92, 114), 0.3);
 }
 
 .amountIncome {
-  color: #00ffaa;
-  text-shadow: 0 0 6px rgba(0, 255, 170, 0.3);
+  color: var(--sao-success-hex, #2ee59d);
+  text-shadow: 0 0 6px rgba(var(--sao-success-rgb, 46, 229, 157), 0.3);
 }
 
 .amountTransfer {

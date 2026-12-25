@@ -88,8 +88,8 @@ export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceSt
         flexWrap: 'wrap',
         padding: '6px 10px',
         marginBottom: 8,
-        background: 'rgba(6, 18, 35, 0.72)',
-        border: '1px solid rgba(255, 170, 0, 0.3)',
+        background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.78)',
+        border: '1px solid rgba(var(--sao-warning-rgb, 255, 184, 77), 0.35)',
         flexShrink: 0,
       }}
     >
@@ -102,7 +102,7 @@ export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceSt
           gap: 5,
           fontSize: '0.72rem',
           fontWeight: 800,
-          color: '#ffcc66',
+          color: 'var(--sao-warning-hex, #ffcc66)',
           letterSpacing: '0.6px',
           whiteSpace: 'nowrap',
           background: 'none',

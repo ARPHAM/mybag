@@ -31,7 +31,11 @@ export default function MealCard({
 }: MealCardProps) {
   const { t, language } = useI18n();
 
-  const accentColor = meal.source === 'eat_out' ? '#f5a623' : '#00f0ff';
+  // Tự nấu dùng màu chủ đề chính (--sao-primary-hex); Ăn ngoài dùng màu đối trọng (--sao-secondary-hex)
+  // được thiết kế tách biệt ấm-lạnh riêng cho từng chủ đề nên không bao giờ trùng nhau kể cả ở chủ đề Vàng/Cam.
+  const accentColor = meal.source === 'eat_out'
+    ? 'var(--sao-secondary-hex, #f59e0b)'
+    : 'var(--sao-primary-hex, #00e5ff)';
 
   return (
     <div
@@ -137,7 +141,7 @@ export default function MealCard({
         {/* Mô tả AI */}
         {meal.ai_status === 'completed' && meal.ai_description && (
           <div className={styles.aiDesc}>
-            <Sparkles size={12} style={{ display: 'inline', marginRight: 4, color: '#00f0ff' }} />
+            <Sparkles size={12} style={{ display: 'inline', marginRight: 4, color: 'var(--sao-primary-hex, #00f0ff)' }} />
             {meal.ai_description}
           </div>
         )}

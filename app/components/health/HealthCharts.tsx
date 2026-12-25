@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import SaoPanel from '@/app/components/SaoPanel';
 import { useI18n } from '@/lib/i18n';
+import { useThemePalette } from '@/hooks/useThemePalette';
 import type { WeightEntry } from '@/lib/types';
 import styles from '@/app/(main)/health/health.module.css';
 
@@ -78,6 +79,7 @@ function CustomNutritionComboTooltip({ active, payload, label }: any) {
 
 export default function HealthCharts({ weightHistory, macros, mobileActiveSection = 'weight' }: HealthChartsProps) {
   const { t } = useI18n();
+  const palette = useThemePalette();
 
   return (
     <>
@@ -94,22 +96,22 @@ export default function HealthCharts({ weightHistory, macros, mobileActiveSectio
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.15)" vertical={false} />
               <XAxis
                 dataKey="dateLabel"
-                stroke="#a0c4ff"
-                tick={{ fill: '#a0c4ff', fontSize: 11 }}
+                stroke={palette.textSecondary}
+                tick={{ fill: palette.textSecondary, fontSize: 11 }}
                 tickFormatter={(str: string) => (typeof str === 'string' ? str.replace(/-/g, '/') : str)}
                 interval="preserveStartEnd"
                 minTickGap={22}
               />
-              <YAxis domain={['dataMin - 2', 'dataMax + 2']} stroke="#a0c4ff" tick={{ fill: '#a0c4ff', fontSize: 12 }} />
+              <YAxis domain={['dataMin - 2', 'dataMax + 2']} stroke={palette.textSecondary} tick={{ fill: palette.textSecondary, fontSize: 12 }} />
               <Tooltip content={<CustomWeightTooltip />} cursor={{ stroke: 'rgba(var(--sao-primary-rgb), 0.4)', strokeWidth: 1.5 }} />
               <Line
                 type="monotone"
                 dataKey="weight"
                 name={t('health.weight')}
-                stroke="var(--sao-primary-hex)"
+                stroke={palette.primaryHex}
                 strokeWidth={3}
-                dot={{ r: 4, fill: '#0a192d', stroke: 'var(--sao-primary-hex)', strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: 'var(--sao-primary-hex)', stroke: '#fff', strokeWidth: 2 }}
+                dot={{ r: 4, fill: `rgb(${palette.surfaceRgb})`, stroke: palette.primaryHex, strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: palette.primaryHex, stroke: '#fff', strokeWidth: 2 }}
               />
             </LineChart>
           </ResponsiveContainer>
@@ -122,30 +124,30 @@ export default function HealthCharts({ weightHistory, macros, mobileActiveSectio
       <SaoPanel
         title={t('health.nutrition7Days')}
         icon={<Activity size={18} />}
-        variant="cyan"
+        variant="primary"
       >
         <div className={styles.legendRow}>
           <div className={styles.legendItem}>
-            <span className={styles.legendCaloLine}>
-              <span className={styles.legendCaloDot} />
+            <span className={styles.legendCaloLine} style={{ background: palette.primaryHex }}>
+              <span className={styles.legendCaloDot} style={{ background: palette.primaryHex, boxShadow: `0 0 6px ${palette.primaryHex}` }} />
             </span>
-            <span className={styles.legendCaloText}>Calo (kcal)</span>
+            <span className={styles.legendCaloText} style={{ color: palette.primaryHex }}>Calo (kcal)</span>
           </div>
           <div className={styles.legendItem}>
-            <span className={styles.legendMacroSquare} style={{ background: '#00f0ff', boxShadow: '0 0 6px #00f0ff' }} />
-            <span style={{ color: '#00f0ff' }}>{t('health.protein')} (g)</span>
+            <span className={styles.legendMacroSquare} style={{ background: palette.chartRamp[1], boxShadow: `0 0 6px ${palette.chartRamp[1]}` }} />
+            <span style={{ color: palette.chartRamp[1] }}>{t('health.protein')} (g)</span>
           </div>
           <div className={styles.legendItem}>
-            <span className={styles.legendMacroSquare} style={{ background: '#00ffaa', boxShadow: '0 0 6px #00ffaa' }} />
-            <span style={{ color: '#00ffaa' }}>{t('health.carbs')} (g)</span>
+            <span className={styles.legendMacroSquare} style={{ background: palette.chartRamp[2], boxShadow: `0 0 6px ${palette.chartRamp[2]}` }} />
+            <span style={{ color: palette.chartRamp[2] }}>{t('health.carbs')} (g)</span>
           </div>
           <div className={styles.legendItem}>
-            <span className={styles.legendMacroSquare} style={{ background: '#ffaa00', boxShadow: '0 0 6px #ffaa00' }} />
-            <span style={{ color: '#ffaa00' }}>{t('health.fat')} (g)</span>
+            <span className={styles.legendMacroSquare} style={{ background: palette.chartRamp[3], boxShadow: `0 0 6px ${palette.chartRamp[3]}` }} />
+            <span style={{ color: palette.chartRamp[3] }}>{t('health.fat')} (g)</span>
           </div>
           <div className={styles.legendItem}>
-            <span className={styles.legendMacroSquare} style={{ background: '#ff4444', boxShadow: '0 0 6px #ff4444' }} />
-            <span style={{ color: '#ff4444' }}>{t('health.sugar')} (g)</span>
+            <span className={styles.legendMacroSquare} style={{ background: palette.chartRamp[4], boxShadow: `0 0 6px ${palette.chartRamp[4]}` }} />
+            <span style={{ color: palette.chartRamp[4] }}>{t('health.sugar')} (g)</span>
           </div>
         </div>
 
@@ -155,8 +157,8 @@ export default function HealthCharts({ weightHistory, macros, mobileActiveSectio
               <CartesianGrid strokeDasharray="3 3" stroke="rgba(var(--sao-primary-rgb), 0.12)" vertical={false} />
               <XAxis
                 dataKey="date"
-                stroke="#a0c4ff"
-                tick={{ fill: '#a0c4ff', fontSize: 10 }}
+                stroke={palette.textSecondary}
+                tick={{ fill: palette.textSecondary, fontSize: 10 }}
                 interval="preserveStartEnd"
                 minTickGap={22}
                 tickFormatter={(str: string) => {
@@ -168,33 +170,33 @@ export default function HealthCharts({ weightHistory, macros, mobileActiveSectio
               <YAxis
                 yAxisId="calo"
                 orientation="left"
-                stroke="#ffaa00"
-                tick={{ fill: '#ffaa00', fontSize: 11 }}
+                stroke={palette.primaryHex}
+                tick={{ fill: palette.primaryHex, fontSize: 11 }}
                 tickFormatter={(v) => `${v}`}
                 width={46}
               />
               <YAxis
                 yAxisId="macro"
                 orientation="right"
-                stroke="#00f0ff"
-                tick={{ fill: '#00f0ff', fontSize: 11 }}
+                stroke={palette.textSecondary}
+                tick={{ fill: palette.textSecondary, fontSize: 11 }}
                 tickFormatter={(v) => `${v}g`}
                 width={46}
               />
               <Tooltip content={<CustomNutritionComboTooltip />} />
-              <Bar yAxisId="macro" dataKey="protein" name={`${t('health.protein')} (g)`} stackId="macro" fill="#00f0ff" maxBarSize={52} />
-              <Bar yAxisId="macro" dataKey="carbs" name={`${t('health.carbs')} (g)`} stackId="macro" fill="#00ffaa" maxBarSize={52} />
-              <Bar yAxisId="macro" dataKey="fat" name={`${t('health.fat')} (g)`} stackId="macro" fill="#ffaa00" maxBarSize={52} />
-              <Bar yAxisId="macro" dataKey="sugar" name={`${t('health.sugar')} (g)`} stackId="macro" fill="#ff4444" radius={[4, 4, 0, 0]} maxBarSize={52} />
+              <Bar yAxisId="macro" dataKey="protein" name={`${t('health.protein')} (g)`} stackId="macro" fill={palette.chartRamp[1]} maxBarSize={52} />
+              <Bar yAxisId="macro" dataKey="carbs" name={`${t('health.carbs')} (g)`} stackId="macro" fill={palette.chartRamp[2]} maxBarSize={52} />
+              <Bar yAxisId="macro" dataKey="fat" name={`${t('health.fat')} (g)`} stackId="macro" fill={palette.chartRamp[3]} maxBarSize={52} />
+              <Bar yAxisId="macro" dataKey="sugar" name={`${t('health.sugar')} (g)`} stackId="macro" fill={palette.chartRamp[4]} radius={[4, 4, 0, 0]} maxBarSize={52} />
               <Line
                 yAxisId="calo"
                 type="monotone"
                 dataKey="calo"
                 name="Calo (kcal)"
-                stroke="#ffaa00"
+                stroke={palette.primaryHex}
                 strokeWidth={3}
-                dot={{ r: 4, fill: '#0a192d', stroke: '#ffaa00', strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: '#ffaa00', stroke: '#fff', strokeWidth: 2 }}
+                dot={{ r: 4, fill: `rgb(${palette.surfaceRgb})`, stroke: palette.primaryHex, strokeWidth: 2 }}
+                activeDot={{ r: 7, fill: palette.primaryHex, stroke: '#fff', strokeWidth: 2 }}
               />
             </ComposedChart>
           </ResponsiveContainer>

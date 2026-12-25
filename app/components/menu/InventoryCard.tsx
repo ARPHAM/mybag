@@ -48,16 +48,16 @@ export default function InventoryCard({
     ? item.stock_status
     : (item.quantity <= 0 ? 'out' : item.quantity <= 2 ? 'low' : 'stable');
 
-  // Màu trục quang học HUD tương ứng với tình trạng kho
-  let stockColor = '#00f0ff';
+  // Màu trục quang học HUD tương ứng với tình trạng kho (đồng bộ theo chủ đề màu)
+  let stockColor = 'var(--sao-primary-hex, #00e5ff)';
   if (isSpice) {
-    if (resolvedStatus === 'out') stockColor = '#ff4444';
-    else if (resolvedStatus === 'low') stockColor = '#ffaa00';
-    else stockColor = '#00ffaa';
+    if (resolvedStatus === 'out') stockColor = 'var(--sao-danger-hex, #ff5c72)';
+    else if (resolvedStatus === 'low') stockColor = 'var(--sao-warning-hex, #ffb84d)';
+    else stockColor = 'var(--sao-success-hex, #2ee59d)';
   } else {
-    if (item.quantity <= 0) stockColor = '#ff4444';
-    else if (item.quantity <= 2) stockColor = '#ffaa00';
-    else stockColor = '#00ffaa';
+    if (item.quantity <= 0) stockColor = 'var(--sao-danger-hex, #ff5c72)';
+    else if (item.quantity <= 2) stockColor = 'var(--sao-warning-hex, #ffb84d)';
+    else stockColor = 'var(--sao-success-hex, #2ee59d)';
   }
 
   return (
@@ -83,9 +83,9 @@ export default function InventoryCard({
         <div className={styles.nameRow}>
           <div className={styles.categoryIcon}>
             {isSpice ? (
-              <Flame size={18} color="#ffaa00" />
+              <Flame size={18} color="var(--sao-warning-hex, #ffaa00)" />
             ) : (
-              <Wheat size={18} color="#00ffaa" />
+              <Wheat size={18} color="var(--sao-success-hex, #00ffaa)" />
             )}
           </div>
           <span className={styles.itemName}>{item.name}</span>
@@ -95,14 +95,14 @@ export default function InventoryCard({
         <div className={styles.metaRow}>
           <span
             className={styles.categoryTag}
-            style={{ color: isSpice ? '#ffcc66' : '#70d6ff' }}
+            style={{ color: isSpice ? 'var(--sao-warning-hex, #ffcc66)' : 'var(--sao-primary-hex, #70d6ff)' }}
           >
             {isSpice ? t('menu.spices') : t('menu.mainFood')}
           </span>
 
           <span className={styles.walletInfo}>
             {item.isGift ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: '#ffd166' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--sao-warning-hex, #ffd166)' }}>
                 <Gift size={12} /> {t('menu.gift')}
               </span>
             ) : (
@@ -118,17 +118,17 @@ export default function InventoryCard({
         {isSpice ? (
           <div>
             {resolvedStatus === 'stable' && (
-              <span className={styles.statusIndicator} style={{ color: '#00ffaa' }}>
+              <span className={styles.statusIndicator} style={{ color: 'var(--sao-success-hex, #00ffaa)' }}>
                 <CheckCircle2 size={13} /> {t('menu.statusStable')}
               </span>
             )}
             {resolvedStatus === 'low' && (
-              <span className={styles.statusIndicator} style={{ color: '#ffaa00' }}>
+              <span className={styles.statusIndicator} style={{ color: 'var(--sao-warning-hex, #ffaa00)' }}>
                 <AlertCircle size={13} /> {t('menu.statusLow')}
               </span>
             )}
             {resolvedStatus === 'out' && (
-              <span className={styles.statusIndicator} style={{ color: '#ff6666' }}>
+              <span className={styles.statusIndicator} style={{ color: 'var(--sao-danger-hex, #ff6666)' }}>
                 <XCircle size={13} /> {t('menu.statusOut')}
               </span>
             )}
@@ -136,7 +136,7 @@ export default function InventoryCard({
         ) : (
           <div>
             {item.quantity <= 0 && (
-              <div className={styles.statusIndicator} style={{ color: '#ff6666' }}>
+              <div className={styles.statusIndicator} style={{ color: 'var(--sao-danger-hex, #ff6666)' }}>
                 <AlertTriangle size={13} /> {t('menu.statusDepletedNote')}
               </div>
             )}
@@ -185,9 +185,9 @@ export default function InventoryCard({
               padding: '5px 10px',
               fontSize: '0.74rem',
               fontWeight: 700,
-              color: '#00f0ff',
-              background: 'rgba(0, 240, 255, 0.12)',
-              border: '1px solid rgba(0, 240, 255, 0.45)',
+              color: 'var(--sao-primary-hex, #00f0ff)',
+              background: 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.12)',
+              border: '1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.45)',
               cursor: 'pointer',
               alignSelf: 'flex-start',
             }}

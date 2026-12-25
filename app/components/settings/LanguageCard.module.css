@@ -12,7 +12,7 @@
 
 /* Inactive (Not selected): Faded, subtle, transparent */
 .inactive {
-  background: rgba(6, 14, 26, 0.45);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.45);
   border: 1px solid rgba(255, 255, 255, 0.09);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
@@ -20,7 +20,7 @@
 }
 
 .inactive:hover {
-  background: rgba(10, 22, 40, 0.75);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.75);
   border-color: rgba(255, 255, 255, 0.25);
   opacity: 1;
   transform: translateY(-2px);
@@ -69,7 +69,7 @@
 }
 
 .active .sub {
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .active .codeBadge {

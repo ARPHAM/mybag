@@ -190,7 +190,7 @@
   justify-content: center;
   gap: 8px;
   padding: 30px 10px;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-size: 0.85rem;
   text-align: center;
 }

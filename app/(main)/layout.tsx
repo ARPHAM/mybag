@@ -22,6 +22,7 @@ import { UserContextProvider, AppUser } from '../contexts/UserContext';
 import { getUserProfile } from './api';
 import SaoAlert from '@/app/components/SaoAlert';
 import SaoHeaderStatus from '@/app/components/layout/SaoHeaderStatus';
+import { getThemeCssVars } from '@/lib/themePalettes';
 import styles from './layout.module.css';
 
 const YuiAssistant = dynamic(() => import('@/app/components/yui/YuiAssistant'), {
@@ -157,21 +158,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     document.documentElement.style.fontSize = rootPx;
   }, [fontScale]);
 
-  const getThemeVars = () => {
-    switch (themeColor) {
-      case 'yellow': return { '--sao-primary-hex': '#ffaa00', '--sao-primary-rgb': '255, 170, 0' };
-      case 'red': return { '--sao-primary-hex': '#ff4444', '--sao-primary-rgb': '255, 68, 68' };
-      case 'green': return { '--sao-primary-hex': '#00ffaa', '--sao-primary-rgb': '0, 255, 170' };
-      case 'purple': return { '--sao-primary-hex': '#b900ff', '--sao-primary-rgb': '185, 0, 255' };
-      case 'magenta': return { '--sao-primary-hex': '#ff00ff', '--sao-primary-rgb': '255, 0, 255' };
-      case 'orange': return { '--sao-primary-hex': '#ff5500', '--sao-primary-rgb': '255, 85, 0' };
-      case 'white': return { '--sao-primary-hex': '#ffffff', '--sao-primary-rgb': '255, 255, 255' };
-      default: return { '--sao-primary-hex': '#00f0ff', '--sao-primary-rgb': '0, 240, 255' };
-    }
-  };
-
   useEffect(() => {
-    const vars = getThemeVars();
+    const vars = getThemeCssVars(themeColor);
+    document.documentElement.dataset.saoTheme = themeColor;
     for (const [key, value] of Object.entries(vars)) {
       document.documentElement.style.setProperty(key, value);
     }

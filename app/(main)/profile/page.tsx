@@ -156,19 +156,21 @@ export default function ProfileDashboard() {
                     </div>
                   </div>
 
-                  {/* Thanh chỉ số HP, MP & EXP */}
+                  {/* Thanh chỉ số HP, MP & EXP chuẩn SAO */}
                   <div className={styles.statsBlock}>
-                    {/* HP Bar */}
-                    <div className={styles.statRow}>
+                    {/* HP Bar (tự đổi màu theo % chuẩn SAO) */}
+                    <div className={`${styles.statRow} ${hpPercent <= 20 ? styles.hpCrit : hpPercent <= 50 ? styles.hpWarn : styles.hpSafe}`}>
                       <div className={styles.statLabelRow}>
                         <span className={styles.statTitle}><Heart size={12} className={styles.hpIcon} /> HP</span>
                         <span className={styles.statValue}>{currentHp} / {maxHp}</span>
                       </div>
-                      <div className={styles.gaugeTrack}>
-                        <div 
-                          className={`${styles.gaugeFill} ${styles.gaugeHp}`} 
-                          style={{ width: `${hpPercent}%` }} 
-                        />
+                      <div className={`${styles.gaugeBezel} ${styles.gaugeBezelHp}`}>
+                        <div className={`${styles.gaugeTrack} ${styles.gaugeTrackHp}`}>
+                          <div 
+                            className={`${styles.gaugeFill} ${styles.gaugeHp}`} 
+                            style={{ width: `${hpPercent}%` }} 
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -178,11 +180,13 @@ export default function ProfileDashboard() {
                         <span className={styles.statTitle}><Brain size={12} className={styles.mpIcon} /> MP</span>
                         <span className={styles.statValue}>{currentMp} / {maxMp}</span>
                       </div>
-                      <div className={styles.gaugeTrack}>
-                        <div 
-                          className={`${styles.gaugeFill} ${styles.gaugeMp}`} 
-                          style={{ width: `${mpPercent}%` }} 
-                        />
+                      <div className={`${styles.gaugeBezel} ${styles.gaugeBezelSub}`}>
+                        <div className={`${styles.gaugeTrack} ${styles.gaugeTrackSub}`}>
+                          <div 
+                            className={`${styles.gaugeFill} ${styles.gaugeMp}`} 
+                            style={{ width: `${mpPercent}%` }} 
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -192,11 +196,13 @@ export default function ProfileDashboard() {
                         <span className={styles.statTitle}><Zap size={12} className={styles.expIcon} /> EXP</span>
                         <span className={styles.statValue}>{isMaxLevel ? 'MAX (ĐẠT ĐỈNH)' : `${currentExp} / ${maxExp}`}</span>
                       </div>
-                      <div className={styles.gaugeTrack}>
-                        <div 
-                          className={`${styles.gaugeFill} ${styles.gaugeExp}`} 
-                          style={{ width: `${expPercent}%` }} 
-                        />
+                      <div className={`${styles.gaugeBezel} ${styles.gaugeBezelSub}`}>
+                        <div className={`${styles.gaugeTrack} ${styles.gaugeTrackSub}`}>
+                          <div 
+                            className={`${styles.gaugeFill} ${styles.gaugeExp}`} 
+                            style={{ width: `${expPercent}%` }} 
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -226,7 +232,7 @@ export default function ProfileDashboard() {
               <SaoPanel 
                 title={t('profile.basicInfo')} 
                 icon={<User size={16} />} 
-                variant="cyan"
+                variant="primary"
               >
                 <div className={styles.panelFormContent}>
                   <div className={styles.formGroup}>
@@ -268,7 +274,7 @@ export default function ProfileDashboard() {
               <SaoPanel 
                 title={t('profile.security')} 
                 icon={<Shield size={16} />} 
-                variant="gold"
+                variant="primary"
               >
                 <div className={styles.panelFormContent}>
                   <div className={styles.formGroup}>

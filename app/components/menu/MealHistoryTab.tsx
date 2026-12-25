@@ -108,9 +108,9 @@ export default function MealHistoryTab({
       </div>
 
       {isLoading ? (
-        <div style={{ textAlign: 'center', color: '#00f0ff', padding: '60px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
+        <div style={{ textAlign: 'center', color: 'var(--sao-primary-hex, #00f0ff)', padding: '60px 20px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12 }}>
           <Loader2 size={36} className="animate-spin" style={{ opacity: 0.8 }} />
-          <div style={{ fontSize: '0.9rem', color: '#a0c4ff' }}>Đang nạp dữ liệu bữa ăn...</div>
+          <div style={{ fontSize: '0.9rem', color: 'var(--sao-text-secondary, #a0c4ff)' }}>Đang nạp dữ liệu bữa ăn...</div>
         </div>
       ) : sortedDates.length === 0 ? (
         <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.5)', padding: '50px 20px' }}>

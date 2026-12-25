@@ -204,7 +204,7 @@ export default function HealthPage() {
             currency="cm"
             icon={<Ruler size={18} />}
             subText={lastUpdateText}
-            variant="default"
+            variant="primary"
             onClick={openWeightModal}
           />
 
@@ -227,7 +227,7 @@ export default function HealthPage() {
         <SaoPanel
           title={t('health.aiAnalysisTitle')}
           icon={<Sparkles size={18} />}
-          variant="gold"
+          variant="primary"
           headerActions={
             <SaoButton onClick={handleRequestAI} loading={isAnalyzing} variant="primary">
               {isAnalyzing ? (

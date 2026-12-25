@@ -79,8 +79,8 @@
   justify-content: center;
   width: 18px;
   height: 2px;
-  background: #ffaa00;
-  box-shadow: 0 0 6px #ffaa00;
+  background: var(--sao-warning-hex, #ffb84d);
+  box-shadow: 0 0 6px var(--sao-warning-hex, #ffb84d);
   position: relative;
 }
 
@@ -88,14 +88,14 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ffaa00;
+  background: var(--sao-warning-hex, #ffb84d);
   border: 1.5px solid #0a192d;
-  box-shadow: 0 0 6px #ffaa00;
+  box-shadow: 0 0 6px var(--sao-warning-hex, #ffb84d);
 }
 
 .legendCaloText {
-  color: #ffaa00;
-  text-shadow: 0 0 6px rgba(255, 170, 0, 0.4);
+  color: var(--sao-warning-hex, #ffb84d);
+  text-shadow: 0 0 6px rgba(var(--sao-warning-rgb, 255, 184, 77), 0.4);
 }
 
 .legendMacroSquare {
@@ -116,7 +116,7 @@
    RECHARTS SAO HUD TOOLTIPS
 ========================================= */
 .chartTooltip {
-  background: rgba(8, 20, 36, 0.95);
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.95);
   border: 1px solid rgba(var(--sao-primary-rgb), 0.5);
   padding: 10px 14px;
   border-radius: 4px;
@@ -127,7 +127,7 @@
 
 .tooltipLabel {
   font-size: 0.75rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-family: var(--font-tauri, sans-serif);
   margin-bottom: 6px;
   letter-spacing: 0.5px;
@@ -148,11 +148,11 @@
   gap: 12px;
   padding-bottom: 6px;
   margin-bottom: 6px;
-  border-bottom: 1px dashed rgba(255, 170, 0, 0.3);
+  border-bottom: 1px dashed rgba(var(--sao-warning-rgb, 255, 184, 77), 0.3);
 }
 
 .tooltipCaloBadge {
-  color: #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
   font-weight: 600;
   font-size: 0.8rem;
   letter-spacing: 0.5px;
@@ -162,16 +162,16 @@
 }
 
 .caloIcon {
-  color: #ffaa00;
-  filter: drop-shadow(0 0 5px #ffaa00);
+  color: var(--sao-warning-hex, #ffb84d);
+  filter: drop-shadow(0 0 5px var(--sao-warning-hex, #ffb84d));
 }
 
 .tooltipCaloValue {
-  color: #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
   font-weight: bold;
   font-size: 0.95rem;
   font-family: var(--font-tauri, sans-serif);
-  text-shadow: 0 0 8px rgba(255, 170, 0, 0.4);
+  text-shadow: 0 0 8px rgba(var(--sao-warning-rgb, 255, 184, 77), 0.4);
 }
 
 .tooltipMacroSection {
@@ -210,9 +210,9 @@
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: #a0c4ff;
-  background: rgba(0, 240, 255, 0.08);
-  border: 1px solid rgba(0, 240, 255, 0.25);
+  color: var(--sao-text-secondary, #9ec5fe);
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.08);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.25);
   padding: 4px 10px;
   border-radius: 4px;
   width: fit-content;
@@ -230,13 +230,13 @@
 }
 
 .markdownContent h3 {
-  color: #00f0ff;
+  color: var(--sao-primary-hex, #00e5ff);
   margin-top: 1.2rem;
   margin-bottom: 0.5rem;
   font-size: 1.05rem;
   font-family: var(--font-tauri, sans-serif);
   letter-spacing: 0.5px;
-  text-shadow: 0 0 8px rgba(0, 240, 255, 0.4);
+  text-shadow: 0 0 8px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4);
 }
 
 .markdownContent ul {
@@ -273,9 +273,9 @@
 }
 
 .emptySparkleIcon {
-  color: #ffaa00;
+  color: var(--sao-warning-hex, #ffb84d);
   opacity: 0.7;
-  filter: drop-shadow(0 0 10px rgba(255, 170, 0, 0.4));
+  filter: drop-shadow(0 0 10px rgba(var(--sao-warning-rgb, 255, 184, 77), 0.4));
   animation: pulse 2s infinite ease-in-out;
 }
 
@@ -307,7 +307,7 @@
 
 .fieldLabel {
   font-size: 0.8rem;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.6px;

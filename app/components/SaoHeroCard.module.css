@@ -5,7 +5,7 @@
   background: linear-gradient(
     135deg,
     rgba(var(--sao-primary-rgb, 0, 240, 255), 0.14) 0%,
-    rgba(7, 20, 38, 0.82) 45%,
+    rgba(var(--sao-surface-rgb, 6, 18, 36), 0.82) 45%,
     rgba(10, 26, 48, 0.88) 100%
   );
   border: 1px solid rgba(var(--sao-primary-rgb, 0, 240, 255), 0.45);
@@ -283,7 +283,7 @@
   gap: 8px;
   font-size: 1.05rem;
   font-weight: 700;
-  color: #a0c4ff;
+  color: var(--sao-text-secondary, #9ec5fe);
   text-transform: uppercase;
   letter-spacing: 2.5px;
 }
@@ -326,7 +326,7 @@
 
 .subLabel {
   font-size: 0.85rem;
-  color: #8ab4f8;
+  color: var(--sao-text-secondary, #9ec5fe);
 }
 
 .extraContent {
@@ -342,7 +342,7 @@
 }
 
 .danger {
-  --sao-primary-hex: #ff4444;
+  --sao-primary-hex: var(--sao-danger-hex, #ff5c72);
   --sao-primary-rgb: 255, 68, 68;
 }
 
