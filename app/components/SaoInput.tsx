@@ -1,4 +1,5 @@
 import React from 'react';
+import CleanNumberInput from './CleanNumberInput';
 import styles from './SaoInput.module.css';
 
 interface SaoInputProps {
@@ -14,6 +15,16 @@ export default function SaoInput({ isTextarea, className = '', ...props }: SaoIn
       <textarea
         className={`${styles.textarea} ${className}`}
         {...(props as React.TextareaHTMLAttributes<HTMLTextAreaElement>)}
+      />
+    );
+  }
+
+  if (props.type === 'number') {
+    const { type: _ignoredType, ...rest } = props;
+    return (
+      <CleanNumberInput
+        className={`${styles.input} ${className}`}
+        {...rest}
       />
     );
   }

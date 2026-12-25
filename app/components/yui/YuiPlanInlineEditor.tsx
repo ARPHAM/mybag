@@ -8,6 +8,7 @@ import {
 import { useI18n } from '@/lib/i18n';
 import SaoDatePicker from '../SaoDatePicker';
 import SaoSelect from '../SaoSelect';
+import CleanNumberInput from '../CleanNumberInput';
 import styles from './YuiAssistant.module.css';
 import {
   WalletOption,
@@ -122,8 +123,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
                 ? `${t('finance.totalCostEst')} (${t('common.currency')})`
                 : `${t('menu.cost')} (${t('common.currency')})`}
             </label>
-            <input
-              type="number"
+            <CleanNumberInput
               min={0}
               value={action?.amount ?? ''}
               onChange={(e) => onChange({ amount: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
@@ -134,8 +134,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
         {actType === 'upsert_budget' && (
           <div className={styles.inlineField}>
             <label>{t('finance.limit')} ({t('common.currency')})</label>
-            <input
-              type="number"
+            <CleanNumberInput
               min={0}
               value={action?.limit ?? action?.amount ?? ''}
               onChange={(e) => onChange({ limit: e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)) })}
@@ -146,8 +145,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
         {actType === 'record_weight' && (
           <div className={styles.inlineField}>
             <label>{t('health.weight')} (kg)</label>
-            <input
-              type="number"
+            <CleanNumberInput
               step="0.1"
               min={1}
               value={action?.weight ?? ''}
@@ -162,8 +160,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
         <div className={styles.inlineRow2}>
           <div className={styles.inlineField}>
             <label>{t('yui.height') || 'Chiều cao (cm)'}</label>
-            <input
-              type="number"
+            <CleanNumberInput
               step="0.5"
               min={50}
               value={action?.height ?? ''}
@@ -213,8 +210,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
         <div className={styles.inlineRow2}>
           <div className={styles.inlineField}>
             <label>{t('yui.quantity')}</label>
-            <input
-              type="number"
+            <CleanNumberInput
               step="0.1"
               min={0.01}
               value={action?.quantity ?? action?.delta_quantity ?? 1}
@@ -390,8 +386,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
             </div>
             <div className={styles.inlineField}>
               <label>Calo (kcal)</label>
-              <input
-                type="number"
+              <CleanNumberInput
                 min={0}
                 value={action?.calo ?? 0}
                 onChange={(e) => onChange({ calo: Math.max(0, Number(e.target.value) || 0) })}
@@ -402,8 +397,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
           <div className={styles.inlineMacroRow}>
             <div className={styles.inlineField}>
               <label>{t('health.protein')} (g)</label>
-              <input
-                type="number"
+              <CleanNumberInput
                 min={0}
                 step="0.5"
                 value={action?.protein ?? ''}
@@ -412,8 +406,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
             </div>
             <div className={styles.inlineField}>
               <label>{t('health.carbs')} (g)</label>
-              <input
-                type="number"
+              <CleanNumberInput
                 min={0}
                 step="0.5"
                 value={action?.carb ?? action?.carbs ?? ''}
@@ -425,8 +418,7 @@ export default function YuiPlanInlineEditor({ action, fallbackTime, wallets, onC
             </div>
             <div className={styles.inlineField}>
               <label>{t('health.fat')} (g)</label>
-              <input
-                type="number"
+              <CleanNumberInput
                 min={0}
                 step="0.5"
                 value={action?.fat ?? ''}
