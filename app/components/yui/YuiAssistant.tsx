@@ -332,11 +332,16 @@ export default function YuiAssistant() {
     setPendingImage(null);
     setEditingRow(null);
 
-    // Thu thập 8 tin nhắn gần nhất làm ngữ cảnh hội thoại
-    const recentHistory = msgs.slice(-8).map(m => ({
-      role: m.role,
-      text: m.text
-    }));
+    // Thu thập 8 tin nhắn gần nhất làm ngữ cảnh hội thoại (kèm trạng thái kế hoạch chưa xác nhận / đã lưu để Yui có thể sửa lại action khi Papa yêu cầu)
+    const recentHistory = msgs.slice(-8).map(m => {
+      if (m.role === 'yui' && m.plan && Array.isArray(m.plan.actions) && m.plan.actions.length > 0) {
+        const statusNote = m.done
+          ? '\n[TRẠNG THÁI KẾ HOẠCH TRÊN: ĐÃ XÁC NHẬN & LƯU VÀO HỆ THỐNG]'
+          : `\n[TRẠNG THÁI KẾ HOẠCH TRÊN: CHƯA XÁC NHẬN / CHƯA LƯU VÀO HỆ THỐNG. Danh sách actions đang đề xuất: ${JSON.stringify(m.plan.actions)}]`;
+        return { role: m.role, text: `${m.text}${statusNote}` };
+      }
+      return { role: m.role, text: m.text };
+    });
 
     setMsgs(m => [
       ...m,
@@ -369,7 +374,32 @@ export default function YuiAssistant() {
         ]);
       } else {
         const replyText = plan.reply || plan.summary || t('yui.planReady');
-        setMsgs(m => [...m, { role: 'yui', text: replyText, plan, createdAt: formatVnIsoString(new Date()) }]);
+        const shouldReplacePrev = Boolean(plan.replaces_previous_plan);
+        const supersededNotice = language === 'en'
+          ? '*(Replaced by the revised plan below)*'
+          : '*(Đã hủy nháp cũ và thay bằng kế hoạch mới bên dưới)*';
+        setMsgs(m => {
+          let updated = m;
+          // CHỈ hủy đúng 1 bản nháp gần nhất chưa xác nhận khi Yui xác định kế hoạch mới là bản sửa thay thế (không hủy nhầm các list action không liên quan!)
+          if (shouldReplacePrev) {
+            let lastPendingIdx = -1;
+            for (let i = m.length - 1; i >= 0; i--) {
+              const item = m[i];
+              if (item.role === 'yui' && item.plan && !item.done) {
+                lastPendingIdx = i;
+                break;
+              }
+            }
+            if (lastPendingIdx !== -1) {
+              updated = m.map((prev, idx) =>
+                idx === lastPendingIdx && prev.role === 'yui'
+                  ? { ...prev, plan: undefined, text: `${prev.text}\n\n${supersededNotice}` }
+                  : prev
+              );
+            }
+          }
+          return [...updated, { role: 'yui', text: replyText, plan, createdAt: formatVnIsoString(new Date()) }];
+        });
       }
     } catch (err: any) {
       const errMsg = typeof err === 'string' ? err : err?.response?.data?.error || err?.message || 'Error';

@@ -91,6 +91,7 @@ export interface YuiPlanResult {
   summary: string;
   reply: string;
   actions: any[];
+  replaces_previous_plan?: boolean;
 }
 
 type YuiActionRecord = Record<string, unknown> & { actionType?: string };
@@ -1191,6 +1192,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
 4. VIEWING VS ACTING, TRUTHFULNESS & EXACT EXP REWARDS:
    - If Papa is asking for information, advice, filtering/ignoring items in conversation (e.g. "skip/ignore these 2 tasks, check other tasks"), or chit-chatting: set "actions": [] and provide a sweet, helpful, structured reply. CRITICAL: Conversational "skip/ignore these tasks, check others" is strictly READ-ONLY ("actions": []) — NEVER emit "complete_task", "update_task" with status "COMPLETED", or "delete_task"! Only mark a task completed when Papa explicitly states they finished/completed it.
    - If Papa wants to record, update, skip/pause recurring calendar days, build/suggest a shopping list ("đề xuất danh sách đi chợ", "suggest shopping list"), or delete: create explicit action cards in "actions" for Papa's confirmation. Do NOT claim you saved/noted/skipped/created a shopping list without putting the actual actions in "actions". Specifically, when Papa asks to skip, pause, cancel, or take days off from an existing recurring event (e.g. "skip work schedule on those days if any", "create days off for SotaTek work on those dates"), you MUST emit "delete_calendar_event" with "event_id": "<parent_id>", "title": "<event title>", "scope": "exception", and "exception_dates": ["YYYY-MM-DD", ...] (or one action per date with "exception_date") for EVERY matching active date — NEVER leave "actions": [] and say "Yui has noted it"!
+   - REVISING AN UNCONFIRMED PLAN IN <conversation_history>: If a previous Yui message in <conversation_history> is tagged "[TRẠNG THÁI KẾ HOẠCH TRÊN: CHƯA XÁC NHẬN / CHƯA LƯU VÀO HỆ THỐNG]" (unconfirmed draft) and Papa asks to revise, redo, or propose a better action list (e.g. "give me a better action list", "change wallet to...", "treat shallots as a spice"): understand that NOTHING from that draft was saved yet! NEVER claim it was already recorded and NEVER return "actions": [] — you MUST output the COMPLETE revised "actions" array AND set "replaces_previous_plan": true so the UI cancels ONLY that replaced draft. Conversely, if Papa asks for a NEW, UNRELATED action while an older draft is still pending (e.g. pending grocery draft, then Papa says "also add a task for tonight"), set "replaces_previous_plan": false so the older unrelated draft stays intact!
    - Exact SAO EXP rewards: Recording weight ("record_weight") awards +20 EXP (NEVER +100 EXP!), completing quests ("complete_task") awards Rank S (+1000 EXP), Rank A (+600 EXP), Rank B (+300 EXP), Rank C (+150 EXP), Rank D (+50 EXP), and creating recipes ("create_recipe") awards +50 EXP. Yui MUST NEVER exaggerate or hallucinate arbitrary EXP numbers in "reply".
    - CHECKING RECENCY / FREQUENCY OF TRANSACTIONS: When Papa asks "how long since we last recorded...", "when was the last time we recorded...", check "giao_dich_moi_nhat" and "giao_dich_khop_tu_khoa". Calculate the exact elapsed days from that date to current system time and state it clearly (e.g. "The last time we recorded Momo interest was on Nov 18, 2026, which is 9 days ago, Papa"). NEVER jump to conclusions that a record does not exist without checking recent and keyword-matched transactions.
    - WHEN PAPA PASTES A FULL ANNOUNCEMENT WITHOUT SPECIFIC INSTRUCTIONS: If an announcement or document contains multiple options/locations (e.g. annual health check with CIC Tower on Dec 8-9 and Golden Park on Dec 10): Yui must objectively summarize the key options and dates for each location, and gently ask Papa which office/building Papa belongs to or which option Papa prefers. NEVER arbitrarily assume or impose one specific building (e.g. Golden Park), and NEVER create calendar actions until Papa specifies their choice!
@@ -1269,6 +1271,7 @@ Return ONLY valid JSON:
 {
   "summary": "Short English summary of actions",
   "reply": "Sweet English response from Yui to Papa",
+  "replaces_previous_plan": false,
   "actions": [ ... ]
 }`
     : `<system_role>
@@ -1294,6 +1297,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
 4. XEM HỘ VS LÀM HỘ, TÍNH CHÂN THỰC & ĐIỂM THƯỞNG EXP CHUẨN XÁC:
    - Nếu Papa hỏi thông tin, tư vấn chung, lọc/bỏ qua mục trong lúc trò chuyện ("bỏ qua 2 task này, kiểm tra các task khác", "đừng nhắc task đó", "gạt qua mấy task cuối ngày"), hoặc trò chuyện: đặt "actions": [] và trả lời chi tiết, số liệu chuẩn xác trong "reply". QUAN TRỌNG: Câu "bỏ qua [task] này, kiểm tra các task khác" CHỈ LÀ LỌC ĐỂ XEM ("actions": []) — TUYỆT ĐỐI KHÔNG tạo "complete_task", "update_task" (status: "COMPLETED"), hay "delete_task"! Chỉ đánh dấu hoàn thành task khi Papa nói RÕ RÀNG đã làm xong / hoàn thành. (NGOẠI LỆ: Khi Papa yêu cầu "đề xuất danh sách đi chợ" / "lên list đi chợ", KHÔNG ĐỂ "actions": [] — BẮT BUỘC liệt kê danh sách cụ thể trong "reply" VÀ tạo sẵn các thẻ "create_shopping_item" cho những món đề xuất mua để Papa xác nhận hoặc bấm X bỏ bớt!)
    - Nếu Papa yêu cầu ghi chép, cập nhật, bỏ qua/nghỉ buổi lịch lặp, đề xuất/lên danh sách đi chợ ("dựa vào kho đề xuất danh sách đi chợ", "lên list mua sắm"), hoặc hủy xóa: BẮT BUỘC tạo thẻ hành động tương ứng trong "actions" (VD: "create_shopping_item", "delete_calendar_event"...) để Papa xác nhận. Tuyệt đối KHÔNG nói suông "Yui đã lưu/ghi nhận lời dặn" hay "Yui đã lên sẵn danh sách đi chợ rồi nè" khi "actions": []! Đặc biệt khi Papa nói "bỏ qua lịch [tên lịch lặp] những ngày đó nếu có" hoặc "tạo lịch nghỉ [tên lịch lặp] trong những ngày đó": BẮT BUỘC tạo action "delete_calendar_event" với "event_id": "<id_lich_lap>", "title": "<tên lịch lặp>", "scope": "exception", và "exception_dates": ["YYYY-MM-DD", ...] (hoặc mỗi ngày 1 action với "exception_date") cho TẤT CẢ các ngày khớp lịch lặp trong khoảng nghỉ đó (TUYỆT ĐỐI KHÔNG dùng "scope": "series" làm dừng cả chuỗi lịch định kỳ, và TUYỆT ĐỐI KHÔNG để "actions": []!).
+   - ĐIỀU CHỈNH / VIẾT LẠI KẾ HOẠCH CHƯA XÁC NHẬN TRONG <conversation_history>: Nếu tin nhắn trước của Yui có nhãn "[TRẠNG THÁI KẾ HOẠCH TRÊN: CHƯA XÁC NHẬN / CHƯA LƯU VÀO HỆ THỐNG]" và Papa yêu cầu sửa lại, đưa lại danh sách action mới hợp lý hơn, đổi ví, đổi phân loại (VD: "đưa lại danh sách action mới hợp lí hơn nào", "hành củ tính là gia vị thôi", "đổi sang ví MB"): Yui PHẢI hiểu kế hoạch cũ CHƯA HỀ ĐƯỢC LƯU vào DB! TUYỆT ĐỐI KHÔNG nói "đã ghi nhận/lưu đầy đủ rồi" và KHÔNG trả "actions": [] — BẮT BUỘC xuất lại ĐẦY ĐỦ mảng "actions" mới đã chỉnh sửa ĐỒNG THỜI đặt "replaces_previous_plan": true để giao diện chỉ hủy đúng bản nháp cũ đó. NGƯỢC LẠI, nếu Papa yêu cầu một hành động MỚI KHÔNG LIÊN QUAN trong lúc nháp cũ chưa bấm xác nhận (VD nháp cũ là đi chợ, câu mới là "tạo task soạn bài tối nay"), BẮT BUỘC đặt "replaces_previous_plan": false để giữ nguyên bản nháp cũ cho Papa xác nhận riêng!
    - Điểm thưởng EXP chuẩn của hệ thống SAO: Ghi nhận cân nặng ("record_weight") được +20 EXP (TUYỆT ĐỐI KHÔNG BỊA +100 EXP), Hoàn thành quest ("complete_task") theo Rank (S: +1000, A: +600, B: +300, C: +150, D: +50), Tạo công thức ("create_recipe"): +50 EXP. Yui TUYỆT ĐỐI KHÔNG được nói khống số EXP trong "reply" làm lệch thông báo thực tế của hệ thống!
    - KIỂM TRA TẦN SUẤT / LẦN GẦN NHẤT GHI CHÉP GIAO DỊCH: Khi Papa hỏi "bao lâu rồi chưa ghi...", "lần cuối ghi ... là khi nào", đối soát trong danh sách giao dịch gần nhất ("giao_dich_moi_nhat" và "giao_dich_khop_tu_khoa" nếu có). Nếu tìm thấy, tính chính xác số ngày/tuần từ thời điểm đó đến hiện tại để trả lời rõ ràng (ví dụ: "Lần gần nhất Papa ghi nhận lãi suất Momo là ngày 18/11/2026, tức cách đây 9 ngày ạ"). Tuyệt đối không vội vàng kết luận "chưa từng ghi chép" khi chưa kiểm tra kỹ danh sách giao dịch.
    - KHI PAPA DÁN TOÀN VĂN THÔNG BÁO / TÀI LIỆU MÀ CHƯA CÓ YÊU CẦU CỤ THỂ: Nếu thông báo có nhiều phương án / địa điểm (như thông báo KSK có cả tòa CIC Tower ngày 8-9/12 và tòa Golden Park ngày 10/12): Yui CHỈ tóm tắt khách quan các địa điểm và mốc thời gian quan trọng của từng cơ sở. TUYỆT ĐỐI KHÔNG tự tiện áp đặt hay mặc định Papa làm việc ở một tòa nhà nhất định (như tự gán Golden Park). TUYỆT ĐỐI KHÔNG tự tạo action "create_calendar_event" khi Papa chưa nói rõ cơ sở của mình và chưa yêu cầu tạo lịch! Cuối câu trả lời, Yui hỏi Papa ngọt ngào: Papa thuộc cơ sở/tòa nhà nào (CIC Tower hay Golden Park) và muốn Yui hỗ trợ đặt lịch vào ngày nào để Yui lên lịch cho Papa nhé.
@@ -1439,6 +1443,29 @@ Trả về DUY NHẤT chuỗi JSON hợp lệ:
             .replaceAll(todayShort, actShort);
         }
       }
+    }
+  }
+
+  // Xác định chính xác kế hoạch mới có THAY THẾ nháp chưa xác nhận trước đó không (chống hủy nhầm khi 2 yêu cầu không liên quan!)
+  const hasPendingDraftInHistory = historySection.includes('CHƯA XÁC NHẬN / CHƯA LƯU VÀO HỆ THỐNG');
+  if (!hasPendingDraftInHistory || parsed.actions.length === 0) {
+    parsed.replaces_previous_plan = false;
+  } else {
+    const normMsg = normalizeVietnamese(cleanUserText);
+    const hasRevisionSignal =
+      /\b(dua lai|viet lai|sua lai|chinh lai|thay lai|lam lai|hop li hon|hop ly hon|tinh la|doi sang|chuyen sang|bo mon|khong phai|nham roi|sai roi|revise|redo|replace|fix that|change.*to)\b/i.test(
+        normMsg
+      );
+    const hasAdditiveUnrelatedSignal =
+      /\b(a them|ngoai ra|them viec|them task|them lich|con nua|also add|by the way)\b/i.test(normMsg) &&
+      !hasRevisionSignal;
+
+    if (hasAdditiveUnrelatedSignal) {
+      parsed.replaces_previous_plan = false;
+    } else if (typeof parsed.replaces_previous_plan === 'boolean') {
+      parsed.replaces_previous_plan = parsed.replaces_previous_plan || hasRevisionSignal;
+    } else {
+      parsed.replaces_previous_plan = hasRevisionSignal;
     }
   }
 
@@ -1716,9 +1743,11 @@ const SPICE_SYNONYM_GROUPS: string[][] = [
   ['giam'],
   ['sa te'],
   ['nuoc hang', 'nuoc mau'],
-  ['hanh kho', 'hanh tim'],
-  ['toi'],
-  ['gung'],
+  ['hanh kho', 'hanh tim', 'hanh cu', 'cu hanh', 'hanh ta'],
+  ['toi', 'toi cu', 'toi kho', 'toi ta', 'toi co don'],
+  ['gung', 'gung cu', 'gung tuoi'],
+  ['sa', 'sa cay', 'cu sa'],
+  ['ot', 'ot tuoi', 'ot hiem', 'ot chi thien'],
   ['ngu vi huong'],
   ['bot nghe', 'nghe'],
   ['bot ot', 'ot bot']
@@ -2368,8 +2397,18 @@ export async function sanitizeYuiPlanActions(userId: string, rawActions: any[], 
       a.category = ['food', 'spices', 'utilities'].includes(a.category) ? a.category : 'food';
       if (a.category === 'spices') {
         a.stock_status = ['stable', 'low', 'out'].includes(a.stock_status) ? a.stock_status : 'stable';
-        a.quantity = a.stock_status === 'out' ? 0 : Math.max(1, Number(a.quantity) || 1);
-        a.unit = a.unit || 'hộp';
+        // Gia vị luôn quản lý theo trạng thái (stable/low/out), KHÔNG lưu số gram cân siêu thị (VD: 157g hành củ -> 1 túi, stable)
+        const rawUnitNorm = normalizeVietnamese(a.unit || '');
+        const isWeightOrVolumeUnit = /^(g|gr|gram|kg|ml|l|lit)$/.test(rawUnitNorm);
+        if (a.stock_status === 'out') {
+          a.quantity = 0;
+        } else if (isWeightOrVolumeUnit || Number(a.quantity) > 10) {
+          a.quantity = 1;
+          a.unit = isWeightOrVolumeUnit ? 'túi' : (a.unit || 'gói');
+        } else {
+          a.quantity = Math.max(1, Number(a.quantity) || 1);
+        }
+        a.unit = a.unit || 'gói';
       } else {
         a.quantity = Math.max(0.01, Number(a.quantity) || 1);
         a.unit = a.unit || 'món';
