@@ -134,8 +134,8 @@
   padding-top: 6px;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #7dd3fc;
-  opacity: 0.75;
+  color: var(--sao-text-secondary, #9ec5fe);
+  opacity: 0.78;
   letter-spacing: 0.5px;
   user-select: none;
   transition: color 0.2s ease, opacity 0.2s ease;

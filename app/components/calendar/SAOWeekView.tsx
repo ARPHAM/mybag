@@ -15,11 +15,39 @@ interface SAOWeekViewProps {
 }
 
 const RANK_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-  S: { bg: 'rgba(255, 215, 0, 0.2)', text: '#ffd700', border: '#ffd700' },
-  A: { bg: 'rgba(255, 68, 68, 0.2)', text: '#ff4444', border: '#ff4444' },
-  B: { bg: 'rgba(192, 132, 252, 0.2)', text: '#c084fc', border: '#c084fc' },
-  C: { bg: 'rgba(56, 189, 248, 0.2)', text: '#38bdf8', border: '#38bdf8' },
-  D: { bg: 'rgba(148, 163, 184, 0.2)', text: '#94a3b8', border: '#94a3b8' }
+  S: {
+    bg: 'rgba(var(--sao-warning-rgb, 255, 184, 77), 0.16)',
+    text: 'var(--sao-warning-hex, #ffb84d)',
+    border: 'rgba(var(--sao-warning-rgb, 255, 184, 77), 0.55)',
+  },
+  A: {
+    bg: 'rgba(var(--sao-secondary-rgb, 167, 139, 250), 0.16)',
+    text: 'var(--sao-secondary-hex, #a78bfa)',
+    border: 'rgba(var(--sao-secondary-rgb, 167, 139, 250), 0.55)',
+  },
+  B: {
+    bg: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)',
+    text: 'var(--sao-primary-hex, #00e5ff)',
+    border: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.55)',
+  },
+  C: {
+    bg: 'rgba(var(--sao-success-rgb, 46, 229, 157), 0.16)',
+    text: 'var(--sao-success-hex, #2ee59d)',
+    border: 'rgba(var(--sao-success-rgb, 46, 229, 157), 0.55)',
+  },
+  D: {
+    bg: 'rgba(148, 163, 184, 0.14)',
+    text: 'var(--sao-text-muted, #94a3b8)',
+    border: 'rgba(148, 163, 184, 0.35)',
+  },
+};
+
+const resolveEventAccent = (colorCode?: string) => {
+  const raw = typeof colorCode === 'string' ? colorCode.trim() : '';
+  if (!raw || ['#00f0ff', '#00e5ff', '#f97316'].includes(raw.toLowerCase())) {
+    return 'var(--sao-primary-hex, #00e5ff)';
+  }
+  return raw;
 };
 
 export default function SAOWeekView({
@@ -51,9 +79,15 @@ export default function SAOWeekView({
   const today = new Date();
 
   return (
-    <div className="h-full flex flex-col bg-zinc-900/90 border border-cyan-500/30 rounded-sm overflow-hidden font-mono shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+    <div
+      className="h-full flex flex-col rounded-sm overflow-hidden font-mono shadow-[0_0_15px_rgba(0,0,0,0.5)]"
+      style={{
+        background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.88)',
+        border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.3)',
+      }}
+    >
       {/* Desktop: 7 Columns Grid | Mobile: Vertical 7-day Agenda */}
-      <div className="flex flex-col md:grid md:grid-cols-7 flex-1 min-h-0 divide-y md:divide-y-0 md:divide-x divide-zinc-800/80 overflow-y-auto custom-scrollbar">
+      <div className="flex flex-col md:grid md:grid-cols-7 flex-1 min-h-0 divide-y md:divide-y-0 md:divide-x divide-white/10 overflow-y-auto custom-scrollbar">
         {weekDays.map((day, idx) => {
           const isSelected = isSameDay(day, selectedDate);
           const isCurrentToday = isSameDay(day, today);
@@ -74,32 +108,56 @@ export default function SAOWeekView({
             <div
               key={idx}
               onClick={() => onSelectDate(day)}
-              className={`flex flex-col md:min-h-[350px] cursor-pointer transition-all duration-200 relative ${
+              className="flex flex-col md:min-h-[350px] cursor-pointer transition-all duration-200 relative hover:bg-white/[0.03]"
+              style={
                 isSelected
-                  ? 'bg-cyan-950/25 ring-1 ring-inset ring-cyan-500/60 shadow-[inset_0_0_15px_rgba(0,240,255,0.12)]'
-                  : 'hover:bg-zinc-800/30'
-              }`}
+                  ? {
+                      background: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.08)',
+                      boxShadow: 'inset 0 0 0 1px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.5), inset 0 0 16px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.1)',
+                    }
+                  : undefined
+              }
             >
               {/* Vạch đèn neon đỉnh cột khi được chọn */}
               {isSelected && (
-                <div className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--sao-primary-hex,#00f0ff)] shadow-[0_0_8px_var(--sao-primary-hex,#00f0ff)] z-10" />
+                <div className="absolute top-0 left-0 right-0 h-[2px] bg-[var(--sao-primary-hex,#00e5ff)] shadow-[0_0_8px_var(--sao-primary-hex,#00e5ff)] z-10" />
               )}
 
               {/* Day Header */}
-              <div className={`px-3 py-2 md:p-2 border-b flex flex-row md:flex-col items-center justify-between md:justify-center transition-colors ${
-                isSelected
-                  ? 'border-cyan-500 bg-cyan-900/40 text-[var(--sao-primary-hex)]'
-                  : isCurrentToday
-                    ? 'border-zinc-500 bg-zinc-800/50'
-                    : 'border-zinc-800 bg-zinc-900/60'
-              }`}>
+              <div
+                className="px-3 py-2 md:p-2 border-b flex flex-row md:flex-col items-center justify-between md:justify-center transition-colors"
+                style={
+                  isSelected
+                    ? {
+                        borderBottomColor: 'var(--sao-primary-hex, #00e5ff)',
+                        background: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)',
+                        color: 'var(--sao-primary-hex, #00e5ff)',
+                      }
+                    : isCurrentToday
+                      ? {
+                          borderBottomColor: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.35)',
+                          background: 'rgba(var(--sao-surface-elevated-rgb, 10, 28, 52), 0.75)',
+                        }
+                      : {
+                          borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+                          background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.6)',
+                        }
+                }
+              >
                 <div className="flex items-center gap-2 md:flex-col md:gap-0">
-                  <span className="text-xs md:text-[11px] uppercase tracking-wider text-zinc-400">
+                  <span className="text-xs md:text-[11px] uppercase tracking-wider" style={{ color: 'var(--sao-text-muted, #94a3b8)' }}>
                     {day.toLocaleDateString('vi-VN', { weekday: 'short' })}
                   </span>
-                  <span className={`text-sm md:text-base font-bold ${
-                    isSelected ? 'text-[var(--sao-primary-hex)]' : isCurrentToday ? 'text-zinc-200' : 'text-zinc-400'
-                  }`}>
+                  <span
+                    className="text-sm md:text-base font-bold"
+                    style={{
+                      color: isSelected
+                        ? 'var(--sao-primary-hex, #00e5ff)'
+                        : isCurrentToday
+                          ? 'var(--sao-text-primary, #f1f7ff)'
+                          : 'var(--sao-text-secondary, #9ec5fe)',
+                    }}
+                  >
                     <span className="md:hidden">
                       {day.getDate()}/{day.getMonth() + 1}
                     </span>
@@ -108,12 +166,19 @@ export default function SAOWeekView({
                 </div>
                 <div className="flex items-center gap-1.5 md:hidden text-[10px]">
                   {isCurrentToday && (
-                    <span className="px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-semibold">
+                    <span
+                      className="px-1.5 py-0.5 rounded font-semibold"
+                      style={{
+                        background: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)',
+                        color: 'var(--sao-primary-hex, #00e5ff)',
+                        border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4)',
+                      }}
+                    >
                       Hôm nay
                     </span>
                   )}
                   {(dayEvents.length > 0 || dayTasks.length > 0) && (
-                    <span className="text-zinc-400">
+                    <span style={{ color: 'var(--sao-text-muted, #94a3b8)' }}>
                       {dayEvents.length + dayTasks.length} mục
                     </span>
                   )}
@@ -123,28 +188,32 @@ export default function SAOWeekView({
               {/* Day Content (Events & Quests) */}
               <div className="flex-1 p-2 md:p-1.5 space-y-1.5 md:overflow-y-auto">
                 {/* Events list */}
-                {dayEvents.map((ev, evIdx) => (
+                {dayEvents.map((ev, evIdx) => {
+                  const accent = resolveEventAccent(ev.color_code);
+                  return (
                   <div
                     key={ev._id || evIdx}
                     onClick={(e) => {
                       e.stopPropagation();
                       onEventClick(ev);
                     }}
-                    className="p-2 md:p-1.5 rounded-sm border-l-2 bg-zinc-800/60 hover:bg-zinc-800 transition-all text-xs flex items-center justify-between gap-2 md:block"
+                    className="p-2 md:p-1.5 rounded-sm border-l-2 hover:brightness-110 transition-all text-xs flex items-center justify-between gap-2 md:block"
                     style={{
-                      borderLeftColor: ev.color_code || 'var(--sao-primary-hex)',
+                      background: 'rgba(var(--sao-surface-elevated-rgb, 10, 28, 52), 0.72)',
+                      borderLeftColor: accent,
                       boxShadow: '0 2px 5px rgba(0,0,0,0.2)'
                     }}
                   >
-                    <div className="font-semibold text-zinc-200 truncate" title={ev.title}>
+                    <div className="font-semibold text-zinc-100 truncate" title={ev.title}>
                       {ev.title}
                     </div>
-                    <div className="text-[11px] md:text-[10px] text-cyan-400/80 flex items-center gap-1 md:mt-0.5 shrink-0">
+                    <div className="text-[11px] md:text-[10px] flex items-center gap-1 md:mt-0.5 shrink-0" style={{ color: accent, opacity: 0.9 }}>
                       <Clock size={10} />
                       {new Date(ev.start_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
 
                 {/* Quests list */}
                 {dayTasks.map((task, tIdx) => {

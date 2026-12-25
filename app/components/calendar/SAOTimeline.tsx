@@ -183,12 +183,14 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
             const widthPct = 100 / ev._numCols;
             const leftPct = ev._colIdx * widthPct;
 
-            // Resolve color: use custom color if available or default to SAO theme primary
-            const baseColor = ev.color_code || 'var(--sao-primary-hex, #00f0ff)';
+            // Resolve color: coi các màu mặc định cũ (#00f0ff, #00e5ff, #f97316) như theo chủ đề để đồng bộ màu
+            const rawCode = typeof ev.color_code === 'string' ? ev.color_code.trim() : '';
+            const isLegacyDefault = !rawCode || ['#00f0ff', '#00e5ff', '#f97316'].includes(rawCode.toLowerCase());
+            const baseColor = isLegacyDefault ? 'var(--sao-primary-hex, #00e5ff)' : rawCode;
             const isHex = baseColor.startsWith('#');
-            const bgGlow = isHex ? `${baseColor}26` : 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.18)';
-            const borderGlow = isHex ? `${baseColor}66` : 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.45)';
-            const shadowGlow = isHex ? `${baseColor}40` : 'rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25)';
+            const bgGlow = isHex ? `${baseColor}26` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)';
+            const borderGlow = isHex ? `${baseColor}66` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.45)';
+            const shadowGlow = isHex ? `${baseColor}40` : 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22)';
 
             return (
               <div
@@ -200,7 +202,7 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
                   height: `${height}px`,
                   left: `calc(${leftPct}% + 8px)`,
                   width: `calc(${widthPct}% - 12px)`,
-                  background: `linear-gradient(135deg, ${bgGlow} 0%, rgba(6, 18, 35, 0.88) 55%, ${bgGlow} 100%)`,
+                  background: `linear-gradient(135deg, ${bgGlow} 0%, rgba(var(--sao-surface-rgb, 6, 18, 36), 0.9) 55%, ${bgGlow} 100%)`,
                   border: `1px solid ${borderGlow}`,
                   borderLeft: `3.5px solid ${baseColor}`,
                   boxShadow: `inset 0 0 16px ${bgGlow}, 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 8px ${shadowGlow}`,

@@ -75,16 +75,29 @@ export default function SAOMonthView({
     : `${t('calendar.monthLabel')} ${currentMonth + 1} / ${currentYear}`;
 
   return (
-    <div className="h-full flex flex-col bg-zinc-900/90 border border-cyan-500/30 rounded-sm overflow-hidden font-mono shadow-[0_0_15px_rgba(0,0,0,0.5)]">
+    <div
+      className="h-full flex flex-col rounded-sm overflow-hidden font-mono shadow-[0_0_15px_rgba(0,0,0,0.5)]"
+      style={{
+        background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.88)',
+        border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.3)',
+      }}
+    >
       {/* Month Title Header */}
-      <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-950/60 flex items-center justify-between shrink-0">
+      <div
+        className="px-4 py-2.5 border-b flex items-center justify-between shrink-0"
+        style={{
+          borderBottomColor: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.18)',
+          background: 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.92)',
+        }}
+      >
         <span className="text-sm font-bold text-[var(--sao-primary-hex)] uppercase tracking-wider">
           {monthTitle}
         </span>
         {onSwitchToDayView && (
           <button
             onClick={onSwitchToDayView}
-            className="text-xs text-cyan-400 hover:underline cursor-pointer"
+            className="text-xs hover:underline cursor-pointer"
+            style={{ color: 'var(--sao-primary-hex, #00e5ff)' }}
           >
             {t('calendar.switchToDayView')}
           </button>
@@ -92,14 +105,21 @@ export default function SAOMonthView({
       </div>
 
       {/* Weekday Labels Header */}
-      <div className="grid grid-cols-7 border-b border-zinc-800 bg-zinc-900/80 text-center py-1.5 text-xs text-zinc-400 font-bold">
+      <div
+        className="grid grid-cols-7 border-b text-center py-1.5 text-xs font-bold"
+        style={{
+          borderBottomColor: 'rgba(255, 255, 255, 0.08)',
+          background: 'rgba(var(--sao-surface-elevated-rgb, 10, 28, 52), 0.5)',
+          color: 'var(--sao-text-muted, #94a3b8)',
+        }}
+      >
         {weekDayHeaders.map((header, i) => (
           <div key={i}>{header}</div>
         ))}
       </div>
 
       {/* Month Days Grid */}
-      <div className="grid grid-cols-7 flex-1 min-h-0 divide-x divide-y divide-zinc-800/60 overflow-y-auto custom-scrollbar">
+      <div className="grid grid-cols-7 flex-1 min-h-0 divide-x divide-y divide-white/[0.07] overflow-y-auto custom-scrollbar">
         {monthDays.map(({ date, isCurrentMonth }, idx) => {
           const isSelected = isSameDay(date, selectedDate);
           const isCurrentToday = isSameDay(date, today);
@@ -119,24 +139,37 @@ export default function SAOMonthView({
               key={idx}
               onClick={() => onSelectDate(date)}
               className={`p-1.5 min-h-[70px] lg:min-h-[90px] flex flex-col cursor-pointer transition-colors ${
-                isSelected
-                  ? 'bg-cyan-950/30 ring-1 ring-inset ring-cyan-500/60'
-                  : isCurrentMonth
-                    ? 'hover:bg-zinc-800/40 bg-zinc-900/40'
-                    : 'bg-zinc-950/40 opacity-40 hover:opacity-60'
+                isCurrentMonth ? 'hover:bg-white/[0.04]' : 'opacity-40 hover:opacity-60'
               }`}
+              style={
+                isSelected
+                  ? {
+                      background: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.14)',
+                      boxShadow: 'inset 0 0 0 1px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.55)',
+                    }
+                  : {
+                      background: isCurrentMonth
+                        ? 'rgba(var(--sao-surface-rgb, 6, 18, 36), 0.42)'
+                        : 'rgba(0, 0, 0, 0.25)',
+                    }
+              }
             >
               {/* Day Number & Indicators */}
               <div className="flex items-center justify-between mb-1">
-                <span className={`text-xs font-bold ${
-                  isSelected
-                    ? 'text-[var(--sao-primary-hex)]'
-                    : isCurrentToday
-                      ? 'text-cyan-300 px-1 rounded bg-cyan-950/80 border border-cyan-500/40'
-                      : isCurrentMonth
-                        ? 'text-zinc-300'
-                        : 'text-zinc-500'
-                }`}>
+                <span
+                  className={`text-xs font-bold ${isCurrentToday && !isSelected ? 'px-1 rounded' : ''}`}
+                  style={
+                    isSelected
+                      ? { color: 'var(--sao-primary-hex, #00e5ff)' }
+                      : isCurrentToday
+                        ? {
+                            color: 'var(--sao-primary-hex, #00e5ff)',
+                            background: 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.16)',
+                            border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.42)',
+                          }
+                        : { color: isCurrentMonth ? 'var(--sao-text-primary, #f1f7ff)' : 'var(--sao-text-muted, #94a3b8)' }
+                  }
+                >
                   {date.getDate()}
                 </span>
 
@@ -145,27 +178,41 @@ export default function SAOMonthView({
                     <span className="w-1.5 h-1.5 rounded-full bg-[var(--sao-primary-hex)]" title={`${dayEvents.length} ${t('calendar.eventsCount')}`} />
                   )}
                   {dayTasks.length > 0 && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-400" title={`${dayTasks.length} ${t('calendar.questsCount')}`} />
+                    <span
+                      className="w-1.5 h-1.5 rounded-full"
+                      style={{ background: 'var(--sao-secondary-hex, #a78bfa)' }}
+                      title={`${dayTasks.length} ${t('calendar.questsCount')}`}
+                    />
                   )}
                 </div>
               </div>
 
               {/* Mini previews (up to 2 items) */}
               <div className="flex-1 space-y-1 overflow-hidden">
-                {dayEvents.slice(0, 2).map((ev, evIdx) => (
+                {dayEvents.slice(0, 2).map((ev, evIdx) => {
+                  const rawCode = typeof ev.color_code === 'string' ? ev.color_code.trim() : '';
+                  const isLegacyDefault = !rawCode || ['#00f0ff', '#00e5ff', '#f97316'].includes(rawCode.toLowerCase());
+                  const accent = isLegacyDefault ? 'var(--sao-primary-hex, #00e5ff)' : rawCode;
+                  return (
                   <div
                     key={ev._id || evIdx}
                     onClick={(e) => {
                       e.stopPropagation();
                       onEventClick(ev);
                     }}
-                    className="text-[10px] px-1 py-0.5 rounded truncate bg-cyan-950/60 border-l border-cyan-400 text-zinc-300 hover:text-white"
+                    className="text-[10px] px-1 py-0.5 rounded truncate hover:text-white"
+                    style={{
+                      background: isLegacyDefault ? 'rgba(var(--sao-primary-rgb, 0, 229, 255), 0.14)' : `${accent}24`,
+                      borderLeft: `2px solid ${accent}`,
+                      color: 'var(--sao-text-primary, #f1f7ff)',
+                    }}
                   >
                     {ev.title}
                   </div>
-                ))}
+                  );
+                })}
                 {dayEvents.length > 2 && (
-                  <div className="text-[9px] text-zinc-500 italic pl-1">
+                  <div className="text-[9px] italic pl-1" style={{ color: 'var(--sao-text-muted, #94a3b8)' }}>
                     +{dayEvents.length - 2} {t('calendar.andMore')}
                   </div>
                 )}
@@ -175,7 +222,12 @@ export default function SAOMonthView({
                       e.stopPropagation();
                       if (onTaskClick) onTaskClick(dayTasks[0]);
                     }}
-                    className="text-[10px] px-1 py-0.5 rounded truncate bg-amber-950/40 border-l border-amber-400 text-amber-200 hover:text-white"
+                    className="text-[10px] px-1 py-0.5 rounded truncate hover:text-white"
+                    style={{
+                      background: 'rgba(var(--sao-secondary-rgb, 167, 139, 250), 0.16)',
+                      borderLeft: '2px solid var(--sao-secondary-hex, #a78bfa)',
+                      color: 'var(--sao-secondary-hex, #a78bfa)',
+                    }}
                   >
                     {dayTasks[0].title}
                   </div>

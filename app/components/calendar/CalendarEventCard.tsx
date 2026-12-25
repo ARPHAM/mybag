@@ -18,9 +18,10 @@ export default function CalendarEventCard({
 }: CalendarEventCardProps) {
   const { t, language } = useI18n();
 
-  const actualColor = (event.color_code && event.color_code !== '#f97316')
-    ? event.color_code
-    : 'var(--sao-primary-hex, #00f0ff)';
+  const rawCode = typeof event.color_code === 'string' ? event.color_code.trim() : '';
+  const actualColor = (rawCode && !['#00f0ff', '#00e5ff', '#f97316'].includes(rawCode.toLowerCase()))
+    ? rawCode
+    : 'var(--sao-primary-hex, #00e5ff)';
 
   const startTimeStr = new Date(event.start_time).toLocaleTimeString(
     language === 'en' ? 'en-US' : 'vi-VN',
