@@ -249,6 +249,61 @@
   margin-bottom: 0.35rem;
 }
 
+.shoppingRecBox {
+  margin-top: 6px;
+  padding: 12px 14px;
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.06);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.28);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shoppingRecHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--sao-primary-hex, #00e5ff);
+  font-family: var(--font-tauri, sans-serif);
+  letter-spacing: 0.3px;
+}
+
+.shoppingRecGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.shoppingRecChip {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.65);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.22);
+  border-left: 3px solid var(--sao-primary-hex, #00e5ff);
+  border-radius: 2px;
+}
+
+.shoppingRecHigh {
+  border-left-color: var(--sao-warning-hex, #ffb84d);
+}
+
+.shoppingRecItem {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.shoppingRecReason {
+  font-size: 0.74rem;
+  color: var(--sao-text-secondary, #9ec5fe);
+  line-height: 1.35;
+}
+
 .markdownContent strong {
   color: #fff;
   font-weight: 600;

@@ -101,19 +101,28 @@ Chỉ trả về JSON, không thêm bất kỳ văn bản nào khác. Ước lư
     meal.ai_description = parsedData.description;
     meal.image_url = undefined; // clear image url since we deleted it
     // Cập nhật HP thực tế dựa trên Calo (1 Calo = 1 HP)
-    const trueHp = Math.floor((meal.calo || 0) * 1.0);
-    const hpDelta = trueHp - meal.hp_restored;
-    meal.hp_restored = trueHp;
-    meal.ai_status = 'completed';
+    // Chỉ hoàn tác đúng lượng HP thực tế từng được cộng (hp_applied) để không bao giờ tụt HP khi gần max
+    const trueHp = Math.max(0, Math.floor((meal.calo || 0) * 1.0));
+    const prevApplied = typeof meal.hp_applied === 'number'
+      ? meal.hp_applied
+      : (meal.ai_status === 'pending' ? 0 : (meal.hp_restored || 0));
 
-    await meal.save();
-
+    let newApplied = 0;
     const User = (await import('@/models/User')).default;
     const user = await User.findById(meal.user_id);
     if (user) {
-      user.current_hp = Math.min(user.max_hp, Math.max(0, user.current_hp + hpDelta));
+      const baseHp = Math.max(0, (Number(user.current_hp) || 0) - prevApplied);
+      const nextHp = Math.min(user.max_hp, baseHp + trueHp);
+      newApplied = Math.max(0, nextHp - baseHp);
+      user.current_hp = nextHp;
       await user.save();
     }
+
+    meal.hp_restored = trueHp;
+    meal.hp_applied = newApplied;
+    meal.ai_status = 'completed';
+
+    await meal.save();
 
     return NextResponse.json({ message: 'AI quét thành công!', mealLog: meal });
 

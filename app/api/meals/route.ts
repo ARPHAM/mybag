@@ -363,15 +363,34 @@ export async function POST(req: Request) {
         const numCarb = Number(carbs ?? carb) || 0;
         const numSugar = Number(sugar) || 0;
         const cleanAiDesc = typeof ai_description === 'string' ? ai_description.trim() : undefined;
-        const hp_restored = Number(inputHp) || (numCalo > 0 ? Math.floor(numCalo * 1.0) : Math.floor(Math.random() * 101) + 200);
+        // Không cộng tạm 200-300 HP ảo khi đang chờ AI tính calo (tránh bug bữa phụ ít calo làm tụt HP khi HP vốn đã gần max)
+        const parsedInputHp = Number(inputHp);
+        const hp_restored = parsedInputHp > 0
+          ? Math.floor(parsedInputHp)
+          : (numCalo > 0 ? Math.floor(numCalo * 1.0) : 0);
         const meal_tier = ['HEAVY', 'LIGHT', 'DRINK'].includes(inputMealTier) ? inputMealTier : 'LIGHT';
         const ai_status = numCalo > 0 ? 'completed' : 'pending';
+
+        // Cộng máu cho User và ghi nhận chính xác lượng HP thực sự đã cộng sau khi bị chặn trần max_hp
+        let hp_applied = 0;
+        if (hp_restored > 0) {
+          const User = (await import('@/models/User')).default;
+          const user = await User.findById(decoded.userId);
+          if (user) {
+            const prevHp = Number(user.current_hp) || 0;
+            const nextHp = Math.min(user.max_hp, prevHp + hp_restored);
+            hp_applied = Math.max(0, nextHp - prevHp);
+            user.current_hp = nextHp;
+            await user.save();
+          }
+        }
 
         const newMealLog = await MealLog.create({
           user_id: decoded.userId,
           food_name,
           meal_tier,
           hp_restored,
+          hp_applied,
           consumed_at: resolvedDate,
           ai_status,
           recipe_id: validatedRecipeId,
@@ -389,14 +408,6 @@ export async function POST(req: Request) {
           sugar: numSugar,
           ai_description: cleanAiDesc
         });
-
-        // Cộng máu cho User
-        const User = (await import('@/models/User')).default;
-        const user = await User.findById(decoded.userId);
-        if (user) {
-          user.current_hp = Math.min(user.max_hp, user.current_hp + hp_restored);
-          await user.save();
-        }
 
         return NextResponse.json({ message: 'Đã lưu bữa ăn!', mealLog: newMealLog }, { status: 201 });
       } catch (error) {

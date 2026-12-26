@@ -199,11 +199,14 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
         }
       }
 
-      // Khấu trừ lại HP đã hồi từ bữa ăn bị xóa
-      if (meal.hp_restored && meal.hp_restored > 0) {
+      // Khấu trừ lại đúng lượng HP thực tế đã hồi từ bữa ăn bị xóa (tránh trừ lố khi bữa ăn từng bị chặn trần max_hp)
+      const hpToRevert = typeof meal.hp_applied === 'number'
+        ? meal.hp_applied
+        : (meal.hp_restored || 0);
+      if (hpToRevert > 0) {
         const user = await User.findById(decoded.userId);
         if (user) {
-          user.current_hp = Math.max(0, Math.min(user.max_hp, user.current_hp - meal.hp_restored));
+          user.current_hp = Math.max(0, Math.min(user.max_hp, user.current_hp - hpToRevert));
           await user.save();
         }
       }

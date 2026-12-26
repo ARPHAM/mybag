@@ -144,10 +144,27 @@ Trả về kết quả dưới dạng JSON theo đúng định dạng sau (chỉ
       }
     }
 
-    // Tính HP thực tế dựa trên Calo (Tỉ lệ mới: 1 Calo = 1 HP)
-    const trueHp = Math.floor(calo * 1.0);
-    const hpDelta = trueHp - (latestMeal.hp_restored || 0);
+    // Tính HP thực tế dựa trên Calo (Tỉ lệ: 1 Calo = 1 HP)
+    // Chỉ hoàn tác đúng lượng HP thực tế từng được cộng (hp_applied) rồi mới cộng trueHp theo trần max_hp
+    // => Đảm bảo bữa ăn phụ ít calo KHÔNG BAO GIỜ làm tụt HP khi HP trước đó đã gần/đạt max.
+    const trueHp = Math.max(0, Math.floor(calo * 1.0));
+    const prevApplied = typeof latestMeal.hp_applied === 'number'
+      ? latestMeal.hp_applied
+      : (latestMeal.ai_status === 'pending' ? 0 : (latestMeal.hp_restored || 0));
+
+    let newApplied = 0;
+    const User = (await import('@/models/User')).default;
+    const user = await User.findById(latestMeal.user_id);
+    if (user) {
+      const baseHp = Math.max(0, (Number(user.current_hp) || 0) - prevApplied);
+      const nextHp = Math.min(user.max_hp, baseHp + trueHp);
+      newApplied = Math.max(0, nextHp - baseHp);
+      user.current_hp = nextHp;
+      await user.save();
+    }
+
     updateSet.hp_restored = trueHp;
+    updateSet.hp_applied = newApplied;
     updateSet.ai_status = 'completed';
 
     const updatedMeal = await MealLog.findOneAndUpdate(
@@ -158,14 +175,6 @@ Trả về kết quả dưới dạng JSON theo đúng định dạng sau (chỉ
       },
       { returnDocument: 'after' }
     );
-
-    // Hoàn trả / Khấu trừ HP chênh lệch cho User
-    const User = (await import('@/models/User')).default;
-    const user = await User.findById(latestMeal.user_id);
-    if (user) {
-      user.current_hp = Math.min(user.max_hp, Math.max(0, user.current_hp + hpDelta));
-      await user.save();
-    }
 
     return NextResponse.json({ message: 'Đã tính toán xong', mealLog: updatedMeal }, { status: 200 });
 

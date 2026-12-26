@@ -717,7 +717,7 @@ export async function buildUserSystemContext(
     needCalendar ? CalendarEvent.find({ user_id: userId, is_recurring: true, is_cancelled: { $ne: true } }).lean() : Promise.resolve([]),
     (needMeals || needWeight) ? MealLog.find({ user_id: userId, consumed_at: { $gte: mealQueryStart, $lte: mealQueryEnd } }).sort({ consumed_at: -1 }).lean() : Promise.resolve([]),
     (needWeight || needMeals) ? WeightLog.find({ user_id: userId }).sort({ date: -1 }).limit(30).lean() : Promise.resolve([]),
-    (needWeight || needMeals) ? HealthAnalysis.findOne({ user_id: userId }).sort({ analyzed_at: -1 }).lean() : Promise.resolve(null),
+    (needWeight || needMeals || needShopping) ? HealthAnalysis.findOne({ user_id: userId }).sort({ analyzed_at: -1 }).lean() : Promise.resolve(null),
     needShopping ? ShoppingItem.find({ user_id: userId, checked: false }).limit(25).lean() : Promise.resolve([]),
     needInventory ? Recipe.find({ user_id: userId }).sort({ created_at: -1 }).select('name ingredients').limit(20).lean() : Promise.resolve([])
   ]);
@@ -975,6 +975,23 @@ export async function buildUserSystemContext(
     };
   }
 
+  if ((needMeals || needWeight || needShopping) && latestHealthAnalysis) {
+    const ha = latestHealthAnalysis as any;
+    const analyzedDateStr = ha.analyzed_at ? getVnDateStr(ha.analyzed_at) : null;
+    const ageDays = ha.analyzed_at
+      ? Math.max(0, Math.floor((now.getTime() - new Date(ha.analyzed_at).getTime()) / (24 * 60 * 60 * 1000)))
+      : null;
+    context.phan_tich_dinh_duong_gan_nhat = {
+      ngay_phan_tich: analyzedDateStr,
+      so_ngay_truoc: ageDays,
+      diem_tot: Array.isArray(ha.strengths) ? ha.strengths : [],
+      diem_can_khac_phuc: Array.isArray(ha.weaknesses) ? ha.weaknesses : [],
+      goi_y_mua_sam_dinh_duong: Array.isArray(ha.shopping_recommendations) ? ha.shopping_recommendations : [],
+      chi_so_tuan: ha.metrics_snapshot || null,
+      tom_tat_phan_tich: typeof ha.analysis_text === 'string' ? ha.analysis_text.slice(0, 1200) : ''
+    };
+  }
+
   if (needShopping) {
     context.danh_sach_mua_sam_can_mua = (shoppingItems as any[]).map(s => ({
       id: s._id.toString(),
@@ -1210,7 +1227,7 @@ Mọi cải tiến hoặc xử lý ca lỗi từ báo cáo người dùng BẮT 
    - SPICES & CONDIMENTS IN PANTRY (INCLUDING RESTOCKING EXISTING SPICES): Spices (salt, seasoning powder, cooking oil, fish sauce, lemongrass, ginger, dry shallots, garlic, caramel sauce) are managed by usage status ("stock_status": "stable" | "low" | "out") rather than rigid gram weights. When creating a NEW spice ("create_inventory"), set category: "spices", stock_status: "stable", unit: "pack" or "jar" or "bottle", and quantity: 1 (or 0 if out). Do NOT put entire bottles into "ingredients_used". When a spice is reported empty, use "update_inventory" with "stock_status": "out" (and "operation": "set", "quantity": 0), and optionally suggest "create_shopping_item".
      * RESTOCKING AN EXISTING SPICE: When Papa buys a spice (e.g. salt, seasoning powder, soy sauce, cooking oil) that ALREADY EXISTS in "kho_do_hien_co" (even if currently "low" or "out"), or asks to record expense history and set stock to "stable": DO NOT create a duplicate inventory item! ALWAYS use "expense" with "category": "food" (ONLY use "purchase_shopping" with "add_to_inventory": false if checking off an existing "shopping_item_id" in "danh_sach_mua_sam_can_mua") to log the payment cleanly, PLUS "update_inventory" pointing to the existing spice's "inv_id" with "stock_status": "stable" (and quantity >= 1, NEVER 0).
      * MIXED SUPERMARKET RECEIPTS (PANTRY VS NON-PANTRY & NO RECEIPT-TOTAL DOUBLE CHARGE): On a mixed receipt, ONLY consumable food, spices, and daily household consumables go into "create_inventory". Non-pantry items (board games like Monopoly / Cờ tỷ phú, toys, books, clothes, electronics, entertainment) MUST use "expense" ONLY (NEVER "create_inventory"). NEVER emit an extra receipt-total "expense" on top of itemized "create_inventory" / "expense" actions (each paid "create_inventory" already deducts the wallet!).
-   - SMART PANTRY-TO-SHOPPING ADVICE (ESSENTIAL VS DISH-SPECIFIC SPICES): When Papa asks what is missing or to suggest a shopping list ("dựa vào kho đề xuất danh sách đi chợ", "còn thiếu gì cần mua không", "what do we need to buy"): Cross-reference recipes ("cong_thuc_nau_an"), current pantry ("kho_do_hien_co"), and shopping list ("danh_sach_mua_sam_can_mua"). Clearly distinguish everyday essentials (cooking oil, salt, fish sauce, soy sauce, rice, eggs, fresh meat/veggies) from dish-specific/occasional aromatics (ginger, lemongrass, caramel sauce, five-spice, dried shallots). Do NOT blindly suggest dish-specific spices just because they are "out" or "low" — only mention them conditionally tied to actual pantry proteins or planned dishes (e.g. if pantry has chicken, gently ask: "If Papa plans to cook ginger-lemongrass chicken, we can add ginger & lemongrass since they're out"). Always list concrete suggestions clearly in "reply" AND emit "create_shopping_item" cards in "actions" for the recommended items!
+   - SMART PANTRY-TO-SHOPPING ADVICE (ESSENTIAL VS DISH-SPECIFIC SPICES + NUTRITION BRIDGE): When Papa asks what is missing or to suggest a shopping list ("dựa vào kho đề xuất danh sách đi chợ", "đề xuất mua sắm hàng tuần", "còn thiếu gì cần mua không", "what do we need to buy"): Cross-reference recipes ("cong_thuc_nau_an"), current pantry ("kho_do_hien_co"), existing shopping list ("danh_sach_mua_sam_can_mua"), AND the latest 7-day AI nutrition analysis ("phan_tich_dinh_duong_gan_nhat", especially "goi_y_mua_sam_dinh_duong" & "diem_can_khac_phuc") if available! Actively incorporate nutrition-recommended foods that are NOT already well-stocked in pantry or already in the shopping list, briefly citing the nutrition reason in "reply" (e.g. "Bổ sung rau xanh / ức gà theo phân tích dinh dưỡng tuần qua đang thiếu chất xơ / đạm"). Clearly distinguish everyday essentials (cooking oil, salt, fish sauce, soy sauce, rice, eggs, fresh meat/veggies) from dish-specific/occasional aromatics (ginger, lemongrass, caramel sauce, five-spice, dried shallots). Do NOT blindly suggest dish-specific spices just because they are "out" or "low" — only mention them conditionally tied to actual pantry proteins or planned dishes (e.g. if pantry has chicken, gently ask: "If Papa plans to cook ginger-lemongrass chicken, we can add ginger & lemongrass since they're out"). Always list concrete suggestions clearly in "reply" AND emit "create_shopping_item" cards in "actions" for the recommended items!
    - CONSUMING PANTRY FOOD VS GIVING TO OTHERS / DISCARDING:
      * WHEN PAPA EATS FROM PANTRY: Generate a SINGLE "meal" action with "source": "home", "meal_tier": "LIGHT", 4 macro metrics, and put Papa's consumed items into "ingredients_used": [{ "invId": string, "name": string, "qty": number, "unit": string }]. The backend AUTOMATICALLY deducts "qty" from inventory, so NEVER add a duplicate "update_inventory" when Papa ONLY ate!
        - Direct quantity (e.g. "Ate 3 packs"): put "qty": 3 in "ingredients_used".

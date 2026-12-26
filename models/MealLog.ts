@@ -5,6 +5,7 @@ export interface IMealLog extends mongoose.Document {
   food_name: string;
   meal_tier: 'HEAVY' | 'LIGHT' | 'DRINK';
   hp_restored: number;
+  hp_applied?: number;
   consumed_at: Date;
   calo?: number;
   protein?: number;
@@ -40,6 +41,7 @@ const MealLogSchema = new mongoose.Schema<IMealLog>({
     required: true
   },
   hp_restored: { type: Number, required: true },
+  hp_applied: { type: Number },
   consumed_at: { type: Date, required: true, default: Date.now },
   calo: { type: Number },
   protein: { type: Number },

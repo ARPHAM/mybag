@@ -249,6 +249,22 @@ export default function HealthPage() {
               <div className={styles.markdownContent}>
                 <ReactMarkdown>{aiAnalysis.analysis_text}</ReactMarkdown>
               </div>
+              {Array.isArray(aiAnalysis.shopping_recommendations) && aiAnalysis.shopping_recommendations.length > 0 && (
+                <div className={styles.shoppingRecBox}>
+                  <div className={styles.shoppingRecHeader}>
+                    <Sparkles size={14} />
+                    <span>Gợi ý thực phẩm tuần tới (đã đồng bộ cho Yui khi đề xuất mua sắm)</span>
+                  </div>
+                  <div className={styles.shoppingRecGrid}>
+                    {aiAnalysis.shopping_recommendations.map((rec: any, idx: number) => (
+                      <div key={idx} className={`${styles.shoppingRecChip} ${rec.priority === 'high' ? styles.shoppingRecHigh : ''}`}>
+                        <span className={styles.shoppingRecItem}>{rec.item}</span>
+                        {rec.reason && <span className={styles.shoppingRecReason}>{rec.reason}</span>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className={styles.emptyAiBox}>
