@@ -35,13 +35,15 @@
   overflow: hidden;
 }
 
-.card:hover {
-  transform: translateY(-2px);
-  border-color: var(--stock-color, var(--sao-primary-hex, #00f0ff));
-  background-color: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.04);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45),
-              0 0 14px var(--stock-color, rgba(var(--sao-primary-rgb, 0, 240, 255), 0.25)),
-              inset 0 0 18px var(--stock-color, rgba(var(--sao-primary-rgb, 0, 240, 255), 0.05));
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: var(--stock-color, var(--sao-primary-hex, #00f0ff));
+    background-color: rgba(var(--sao-primary-rgb, 0, 240, 255), 0.04);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45),
+                0 0 14px color-mix(in srgb, var(--stock-color, var(--sao-primary-hex, #00f0ff)) 26%, transparent),
+                inset 0 0 16px color-mix(in srgb, var(--stock-color, var(--sao-primary-hex, #00f0ff)) 10%, transparent);
+  }
 }
 
 /* Trục quang học SAO cạnh trái */
@@ -58,9 +60,11 @@
   transition: width 0.2s ease, box-shadow 0.2s ease;
 }
 
-.card:hover .leftAccentBar {
-  width: 4px;
-  box-shadow: 0 0 12px var(--stock-color, var(--sao-primary-hex, #00f0ff));
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .leftAccentBar {
+    width: 4px;
+    box-shadow: 0 0 12px var(--stock-color, var(--sao-primary-hex, #00f0ff));
+  }
 }
 
 /* Ngàm vát neon góc trên - trái */
