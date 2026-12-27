@@ -193,7 +193,7 @@ export default function InventoryCard({
             }}
           >
             <ShoppingCart size={12} />
-            <span>{language === 'en' ? 'Add to Shopping' : 'Thêm vào Đi chợ'}</span>
+            <span>{t('menu.addToShopping')}</span>
           </button>
         )}
       </div>

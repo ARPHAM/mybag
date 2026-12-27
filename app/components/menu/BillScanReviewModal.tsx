@@ -81,7 +81,7 @@ export default function BillScanReviewModal({
               <div className={styles.scannedItemName}>{item.name}</div>
               <div className={styles.scannedItemMeta}>
                 <span>
-                  {item.quantity} {item.unit || (language === 'en' ? 'pcs' : 'cái')}
+                  {item.quantity} {item.unit || t('menu.defaultUnitPiece')}
                 </span>
                 <span>•</span>
                 <span className={styles.scannedItemPrice}>

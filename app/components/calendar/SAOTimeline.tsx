@@ -2,6 +2,7 @@
 
 import React, { useRef, useEffect, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 import styles from './SAOTimeline.module.css';
 
 interface SAOTimelineProps {
@@ -11,6 +12,8 @@ interface SAOTimelineProps {
 }
 
 export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOTimelineProps) {
+  const { t } = useI18n();
+  const repeatLabel = t('calendar.repeatShort');
   const hours = useMemo(() => Array.from({ length: 24 }, (_, i) => i), []);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -274,7 +277,7 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
                       {isRecurring && (
                         <span className={styles.repeatBadge}>
                           <RotateCcw size={10} />
-                          <span className={styles.repeatText}>Lặp</span>
+                          <span className={styles.repeatText}>{repeatLabel}</span>
                         </span>
                       )}
                     </div>
@@ -298,7 +301,7 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
                         {isRecurring && (
                           <span className={styles.repeatBadge}>
                             <RotateCcw size={10} />
-                            <span className={styles.repeatText}>Lặp</span>
+                            <span className={styles.repeatText}>{repeatLabel}</span>
                           </span>
                         )}
                       </div>
@@ -323,7 +326,7 @@ export default function SAOTimeline({ events, selectedDate, onEventClick }: SAOT
                         {isRecurring && (
                           <span className={styles.repeatBadge}>
                             <RotateCcw size={10} />
-                            <span className={styles.repeatText}>Lặp</span>
+                            <span className={styles.repeatText}>{repeatLabel}</span>
                           </span>
                         )}
                       </div>

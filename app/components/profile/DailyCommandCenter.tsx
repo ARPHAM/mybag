@@ -49,7 +49,7 @@ const DASHBOARD_EVENTS = [
 
 export default function DailyCommandCenter() {
   const router = useRouter();
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [summary, setSummary] = useState<CommandSummary>(INITIAL_SUMMARY);
   const [digestOpen, setDigestOpen] = useState(false);
   const lastLoadedDayRef = useRef<string>(getVnDateStr());
@@ -159,7 +159,7 @@ export default function DailyCommandCenter() {
 
   return (
     <SaoPanel
-      title={language === 'en' ? 'Today Overview' : 'Tổng quan hôm nay'}
+      title={t('profile.todayOverview')}
       icon={<LayoutDashboard size={16} />}
       variant="primary"
       className={styles.hubSection}
@@ -171,72 +171,54 @@ export default function DailyCommandCenter() {
           style={{ fontSize: '0.74rem', padding: '5px 10px' }}
         >
           <Sparkles size={13} />
-          <span>{language === 'en' ? 'Weekly Digest' : 'Tổng kết tuần / tháng'}</span>
+          <span>{t('profile.weeklyDigestBtn')}</span>
         </SaoButton>
       }
     >
       <div className={styles.hubGrid}>
         <SaoSummaryCard
-          title={language === 'en' ? 'Total Balance' : 'Tổng số dư'}
+          title={t('profile.totalBalance')}
           amount={fmtShortMoney(summary.totalBalance)}
           currency="đ"
           icon={<Wallet size={18} />}
-          subText={
-            language === 'en'
-              ? `Month spend: ${fmtShortMoney(summary.monthlyExpense)} đ`
-              : `Chi tháng này: ${fmtShortMoney(summary.monthlyExpense)} đ`
-          }
+          subText={t('profile.monthSpend').replace('{amount}', fmtShortMoney(summary.monthlyExpense))}
           variant="balance"
           onClick={() => router.push('/finance')}
         />
 
         <SaoSummaryCard
-          title={language === 'en' ? 'Active Tasks' : 'Việc cần làm'}
+          title={t('profile.activeTasks')}
           amount={summary.pendingTasks}
-          currency={language === 'en' ? 'tasks' : 'việc'}
+          currency={t('profile.tasksUnit')}
           icon={<CheckSquare size={18} />}
           subText={
             summary.overdueTasks > 0
-              ? language === 'en'
-                ? `${summary.overdueTasks} overdue`
-                : `${summary.overdueTasks} việc quá hạn`
-              : language === 'en'
-                ? 'All on track'
-                : 'Không có việc quá hạn'
+              ? t('profile.overdueCount').replace('{count}', String(summary.overdueTasks))
+              : t('profile.noOverdue')
           }
           variant={summary.overdueTasks > 0 ? 'expense' : 'primary'}
           onClick={() => router.push('/tasks')}
         />
 
         <SaoSummaryCard
-          title={language === 'en' ? "Today's Schedule" : 'Lịch hôm nay'}
+          title={t('profile.todaySchedule')}
           amount={summary.todayEventsCount}
-          currency={language === 'en' ? 'events' : 'lịch'}
+          currency={t('profile.eventsUnit')}
           icon={<Calendar size={18} />}
-          subText={
-            summary.nextEventTitle
-              ? summary.nextEventTitle
-              : language === 'en'
-                ? 'No events today'
-                : 'Hôm nay chưa có lịch'
-          }
+          subText={summary.nextEventTitle || t('profile.noEventsToday')}
           variant="income"
           onClick={() => router.push('/calendar')}
         />
 
         <SaoSummaryCard
-          title={language === 'en' ? 'Pantry & Shopping' : 'Kho & Đi chợ'}
+          title={t('profile.pantryAndShopping')}
           amount={summary.pendingShoppingCount}
-          currency={language === 'en' ? 'to buy' : 'cần mua'}
+          currency={t('profile.toBuyUnit')}
           icon={<Package size={18} />}
           subText={
             summary.expiringSoonCount > 0
-              ? language === 'en'
-                ? `${summary.expiringSoonCount} expiring soon`
-                : `${summary.expiringSoonCount} món sắp hết hạn`
-              : language === 'en'
-                ? 'Pantry looks fresh'
-                : 'Kho đồ đang ổn định'
+              ? t('profile.expiringSoonCount').replace('{count}', String(summary.expiringSoonCount))
+              : t('profile.pantryFresh')
           }
           variant={summary.expiringSoonCount > 0 ? 'expense' : 'default'}
           onClick={() => router.push(summary.expiringSoonCount > 0 ? '/menu?tab=inventory' : '/shopping')}

@@ -198,7 +198,7 @@ export default function CalendarPage() {
     const end = new Date(startYear, startMonth - 1, startDay, endH, endM, 0, 0);
 
     if (end <= start) {
-      showAlert(language === 'en' ? 'End time must be after start time!' : 'Thời gian kết thúc phải sau thời gian bắt đầu!');
+      showAlert(t('calendar.endTimeAfterStart'));
       return;
     }
 
@@ -258,7 +258,7 @@ export default function CalendarPage() {
         await createEvent(payload);
       }
 
-      showAlert(editingEvent ? 'Đã cập nhật sự kiện!' : 'Đã tạo sự kiện mới!');
+      showAlert(editingEvent ? t('calendar.eventUpdated') : t('calendar.eventCreated'));
       setIsModalOpen(false);
       fetchEvents(true);
     } catch (error) {
@@ -311,10 +311,10 @@ export default function CalendarPage() {
       await deleteEvent(eventToDelete.id, eventToDelete.type, eventToDelete.dateParam);
       showAlert(
         eventToDelete.type === 'exception'
-          ? `Đã tạm nghỉ buổi ngày ${eventToDelete.dateLabel || 'này'}!`
+          ? t('calendar.occurrenceSkipped').replace('{date}', eventToDelete.dateLabel || '')
           : eventToDelete.isRecurringTarget
-            ? 'Đã dừng chuỗi lịch lặp!'
-            : 'Đã xóa sự kiện!'
+            ? t('calendar.seriesStopped')
+            : t('calendar.eventDeleted')
       );
       setEventToDelete(null);
       setIsModalOpen(false);
@@ -340,7 +340,7 @@ export default function CalendarPage() {
             : `Quest Cleared! +${res.reward.exp} EXP`
         );
       } else {
-        showAlert(res?.message || 'Đã cập nhật trạng thái Quest!');
+        showAlert(res?.message || t('calendar.questStatusUpdated'));
       }
       setSelectedTask(null);
       fetchTasks(true);
@@ -348,7 +348,7 @@ export default function CalendarPage() {
       window.dispatchEvent(new Event('sao-user-updated'));
     } catch (error: any) {
       console.error(error);
-      showAlert(error?.response?.data?.error || 'Không thể cập nhật Quest');
+      showAlert(error?.response?.data?.error || t('calendar.questUpdateFailed'));
     } finally {
       setIsUpdatingTask(false);
     }
@@ -570,9 +570,7 @@ export default function CalendarPage() {
                 onClick={() => handleSwitchEditScope('exception')}
                 className={`${styles.scopeTabBtn} ${editScope === 'exception' ? styles.scopeTabActive : ''}`}
               >
-                {language === 'en'
-                  ? `This day (${formatShortVnDate(editingEvent?.exception_date || editingEvent?.start_time).slice(0, 5)})`
-                  : `Buổi này (${formatShortVnDate(editingEvent?.exception_date || editingEvent?.start_time).slice(0, 5)})`}
+                {`${t('calendar.thisDayTab')} (${formatShortVnDate(editingEvent?.exception_date || editingEvent?.start_time).slice(0, 5)})`}
               </button>
               <button
                 type="button"
@@ -581,7 +579,7 @@ export default function CalendarPage() {
                 onClick={() => handleSwitchEditScope('series')}
                 className={`${styles.scopeTabBtn} ${editScope === 'series' ? styles.scopeTabActiveSeries : ''}`}
               >
-                {language === 'en' ? 'Master series' : 'Lịch chính'}
+                {t('calendar.masterSeriesTab')}
               </button>
             </div>
           )}
@@ -697,7 +695,7 @@ export default function CalendarPage() {
                   </label>
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
                     <input type="radio" name="recType" checked={recurrenceType === 'MONTHLY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('MONTHLY'); }} className="accent-orange-500 w-4 h-4" />
-                    {language === 'en' ? 'Monthly' : 'Hàng tháng'}
+                    {t('calendar.monthly')}
                   </label>
                   <label className="flex items-center gap-2 text-zinc-300 cursor-pointer">
                     <input type="radio" name="recType" checked={recurrenceType === 'YEARLY'} onChange={() => { if (editingEvent?.is_virtual) setEditScope('series'); setRecurrenceType('YEARLY'); }} className="accent-orange-500 w-4 h-4" />
@@ -746,7 +744,7 @@ export default function CalendarPage() {
                       className={styles.pauseBtn}
                       onClick={() => requestDelete('exception')}
                     >
-                      <PauseCircle size={15} /> {language === 'en' ? 'Skip' : 'Tạm nghỉ'}
+                      <PauseCircle size={15} /> {t('calendar.skipAction')}
                     </SaoButton>
                   ) : (
                     <SaoButton
@@ -754,7 +752,7 @@ export default function CalendarPage() {
                       variant="danger"
                       onClick={() => requestDelete('series')}
                     >
-                      <Trash2 size={15} /> {language === 'en' ? 'Stop series' : 'Dừng chuỗi'}
+                      <Trash2 size={15} /> {t('calendar.stopSeriesAction')}
                     </SaoButton>
                   )
                 ) : isEditingException ? (
@@ -764,7 +762,7 @@ export default function CalendarPage() {
                     className={styles.pauseBtn}
                     onClick={() => requestDelete('exception')}
                   >
-                    <PauseCircle size={15} /> {language === 'en' ? 'Skip' : 'Tạm nghỉ'}
+                    <PauseCircle size={15} /> {t('calendar.skipAction')}
                   </SaoButton>
                 ) : (
                   <SaoButton
@@ -803,7 +801,7 @@ export default function CalendarPage() {
       <SaoModal
         isOpen={!!selectedTask}
         onClose={() => setSelectedTask(null)}
-        title={language === 'en' ? 'Quest Details' : 'Chi tiết Nhiệm vụ (Quest)'}
+        title={t('calendar.questDetailsTitle')}
         icon={<Award size={20} />}
       >
         {selectedTask && (
@@ -845,7 +843,7 @@ export default function CalendarPage() {
               <div className="flex items-center gap-2 text-xs text-cyan-300/90 bg-black/30 px-3 py-2 border border-cyan-500/20">
                 <Clock size={14} />
                 <span>
-                  {language === 'en' ? 'Due' : 'Hạn chót'}:{' '}
+                  {t('calendar.questDue')}:{' '}
                   {new Date(selectedTask.due_date).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN')}
                 </span>
               </div>
@@ -863,8 +861,8 @@ export default function CalendarPage() {
               >
                 <CheckCircle2 size={16} />
                 {selectedTask.status === 'COMPLETED'
-                  ? (language === 'en' ? 'Undo Completion' : 'Hoàn tác hoàn thành')
-                  : (language === 'en' ? 'Mark Quest Completed' : 'Hoàn thành Quest (+EXP/MP)')}
+                  ? t('calendar.questUndoComplete')
+                  : t('calendar.questMarkComplete')}
               </SaoButton>
             </div>
           </div>
@@ -878,22 +876,18 @@ export default function CalendarPage() {
         onConfirm={confirmDelete}
         title={
           eventToDelete?.type === 'exception'
-            ? (language === 'en' ? 'Skip this occurrence' : 'Tạm nghỉ buổi này')
+            ? t('calendar.skipOccurrenceTitle')
             : eventToDelete?.isRecurringTarget
-              ? (language === 'en' ? 'Stop recurring series' : 'Dừng cả chuỗi lặp')
+              ? t('calendar.stopSeriesTitle')
               : t('common.delete')
         }
         confirmVariant={eventToDelete?.type === 'exception' ? 'default' : 'danger'}
         message={
           eventToDelete?.type === 'exception'
-            ? (language === 'en'
-                ? `Skip only the occurrence on ${eventToDelete.dateLabel || 'this day'}? The rest of the recurring series remains intact.`
-                : `Tạm nghỉ riêng buổi ngày ${eventToDelete.dateLabel || 'này'}? Lịch lặp chính và các ngày khác vẫn giữ nguyên.`)
+            ? t('calendar.skipOccurrenceConfirm').replace('{date}', eventToDelete.dateLabel || '')
             : eventToDelete?.isRecurringTarget
-              ? (language === 'en'
-                  ? 'Stop this entire recurring series from today onward? Past history is preserved, and future occurrences/overrides will be removed.'
-                  : 'Dừng toàn bộ chuỗi lịch lặp này từ hôm nay trở đi? Lịch sử các buổi đã qua vẫn được giữ lại, các buổi tương lai sẽ bị xóa sạch.')
-              : (t('calendar.deleteConfirm') || 'Bạn có chắc chắn muốn xóa sự kiện này vĩnh viễn?')
+              ? t('calendar.stopSeriesConfirm')
+              : t('calendar.deleteConfirm')
         }
       />
 

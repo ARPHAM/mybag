@@ -427,9 +427,7 @@ export default function YuiAssistant() {
       } else {
         const replyText = plan.reply || plan.summary || ty('yui.planReady');
         const shouldReplacePrev = Boolean(plan.replaces_previous_plan);
-        const supersededNotice = language === 'en'
-          ? '*(Replaced by the revised plan below)*'
-          : '*(Đã hủy nháp cũ và thay bằng kế hoạch mới bên dưới)*';
+        const supersededNotice = `*(${t('yui.supersededNotice')})*`;
         setMsgs(m => {
           let updated = m;
           // CHỈ hủy đúng 1 bản nháp gần nhất chưa xác nhận khi Yui xác định kế hoạch mới là bản sửa thay thế (không hủy nhầm các list action không liên quan!)
@@ -1230,13 +1228,9 @@ export default function YuiAssistant() {
           doClearChat();
           setClearChatConfirmOpen(false);
         }}
-        title={language === 'en' ? 'Reset Conversation' : 'Xóa lịch sử trò chuyện'}
-        message={
-          language === 'en'
-            ? 'Reset conversation history with Yui to start fresh?'
-            : 'Xóa toàn bộ lịch sử trò chuyện với Yui để bắt đầu lại?'
-        }
-        confirmText={language === 'en' ? 'Reset' : 'Xác nhận xóa'}
+        title={t('yui.resetChatTitle')}
+        message={t('yui.resetChatMessage')}
+        confirmText={t('yui.resetChatConfirm')}
         cancelText={t('common.cancel')}
         confirmVariant="danger"
       />

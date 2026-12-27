@@ -52,7 +52,7 @@ interface WeeklyDigestModalProps {
 }
 
 export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModalProps) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const [period, setPeriod] = useState<'week' | 'month'>('week');
   const [data, setData] = useState<DigestData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -75,7 +75,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
     }
   }, [isOpen, period, loadDigest]);
 
-  const fmt = (n: number) => Math.round(n || 0).toLocaleString('vi-VN');
+  const fmt = (n: number) => Math.round(n || 0).toLocaleString(language === 'en' ? 'en-US' : 'vi-VN');
 
   const cardStyle: React.CSSProperties = {
     padding: '12px 14px',
@@ -88,7 +88,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
       isOpen={isOpen}
       onClose={onClose}
       size="lg"
-      title={language === 'en' ? 'Weekly / Monthly Summary' : 'Báo cáo tổng hợp'}
+      title={t('profile.digestTitle')}
       icon={<Sparkles size={18} />}
     >
       <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
@@ -98,7 +98,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
           onClick={() => setPeriod('week')}
           style={{ fontSize: '0.78rem', padding: '5px 12px' }}
         >
-          {language === 'en' ? 'Last 7 Days' : '7 ngày qua (Tuần)'}
+          {t('profile.digestLast7Days')}
         </SaoButton>
         <SaoButton
           type="button"
@@ -106,7 +106,7 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
           onClick={() => setPeriod('month')}
           style={{ fontSize: '0.78rem', padding: '5px 12px' }}
         >
-          {language === 'en' ? 'Last 30 Days' : '30 ngày qua (Tháng)'}
+          {t('profile.digestLast30Days')}
         </SaoButton>
       </div>
 
@@ -119,13 +119,13 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
           {/* Finance */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-primary-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
-              <Wallet size={15} /> {language === 'en' ? 'Finance' : 'Tài chính'}
+              <Wallet size={15} /> {t('profile.digestFinance')}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
-              <div>Thu: <strong style={{ color: 'var(--sao-success-hex)' }}>+{fmt(data.finance.totalIncome)} đ</strong></div>
-              <div>Chi: <strong style={{ color: 'var(--sao-danger-hex)' }}>-{fmt(data.finance.totalExpense)} đ</strong></div>
+              <div>{t('profile.digestIncome')}: <strong style={{ color: 'var(--sao-success-hex)' }}>+{fmt(data.finance.totalIncome)} đ</strong></div>
+              <div>{t('profile.digestExpense')}: <strong style={{ color: 'var(--sao-danger-hex)' }}>-{fmt(data.finance.totalExpense)} đ</strong></div>
               <div>
-                Ròng:{' '}
+                {t('profile.digestNet')}:{' '}
                 <strong style={{ color: data.finance.netCashflow >= 0 ? 'var(--sao-success-hex)' : 'var(--sao-warning-hex)' }}>
                   {data.finance.netCashflow >= 0 ? '+' : ''}
                   {fmt(data.finance.netCashflow)} đ
@@ -137,48 +137,50 @@ export default function WeeklyDigestModal({ isOpen, onClose }: WeeklyDigestModal
           {/* Meals & Cooking */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-success-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
-              <Utensils size={15} /> {language === 'en' ? 'Home & Eat Out' : 'Tự nấu & Ăn ngoài'}
+              <Utensils size={15} /> {t('profile.digestHomeEatOut')}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
-              <div>Nấu nhà: <strong>{data.meals.homeMealsCount} bữa</strong> ({fmt(data.meals.homeMealsCost)} đ)</div>
-              <div>Ăn ngoài: <strong>{data.meals.eatOutMealsCount} bữa</strong> ({fmt(data.meals.eatOutMealsCost)} đ)</div>
-              <div>TB ngày: <strong style={{ color: 'var(--sao-warning-hex)' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g đạm</div>
+              <div>{t('profile.digestHomeCook')}: <strong>{data.meals.homeMealsCount} {t('profile.digestMealsUnit')}</strong> ({fmt(data.meals.homeMealsCost)} đ)</div>
+              <div>{t('profile.digestEatOut')}: <strong>{data.meals.eatOutMealsCount} {t('profile.digestMealsUnit')}</strong> ({fmt(data.meals.eatOutMealsCost)} đ)</div>
+              <div>{t('profile.digestDailyAvg')}: <strong style={{ color: 'var(--sao-warning-hex)' }}>{data.meals.avgDailyCalo} kcal</strong> • {data.meals.avgDailyProtein}g {t('profile.digestProteinUnit')}</div>
             </div>
           </div>
 
           {/* Health */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-warning-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
-              <Activity size={15} /> {language === 'en' ? 'Vitals & Health' : 'Sức khỏe'}
+              <Activity size={15} /> {t('profile.digestHealth')}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
-              <div>Cân nặng gần nhất: <strong>{data.health.latestWeight !== null ? `${data.health.latestWeight} kg` : '--'}</strong></div>
+              <div>{t('profile.digestLatestWeight')}: <strong>{data.health.latestWeight !== null ? `${data.health.latestWeight} kg` : '--'}</strong></div>
               <div>
-                Biến động:{' '}
+                {t('profile.digestWeightDelta')}:{' '}
                 <strong>
                   {data.health.weightDelta !== null
                     ? `${data.health.weightDelta > 0 ? '+' : ''}${data.health.weightDelta} kg`
                     : '--'}
                 </strong>
               </div>
-              <div>Đường TB/ngày: <strong>{data.meals.avgDailySugar} g</strong></div>
+              <div>{t('profile.digestAvgSugar')}: <strong>{data.meals.avgDailySugar} g</strong></div>
             </div>
           </div>
 
           {/* Quests & Pantry */}
           <div style={cardStyle}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--sao-secondary-hex)', fontWeight: 700, fontSize: '0.84rem', marginBottom: 8 }}>
-              <CheckSquare size={15} /> {language === 'en' ? 'Quests & Pantry' : 'Nhiệm vụ & Kho đồ'}
+              <CheckSquare size={15} /> {t('profile.digestQuestsPantry')}
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--sao-text-secondary)', lineHeight: 1.7 }}>
-              <div>Hoàn thành: <strong>{data.tasks.completedTasks}/{data.tasks.totalPeriodTasks}</strong> ({data.tasks.completionRate}%)</div>
-              <div>Chuỗi thói quen cao nhất: <strong style={{ color: 'var(--sao-warning-hex)' }}>🔥 {data.tasks.topStreak} ngày</strong></div>
+              <div>{t('profile.digestCompleted')}: <strong>{data.tasks.completedTasks}/{data.tasks.totalPeriodTasks}</strong> ({data.tasks.completionRate}%)</div>
+              <div>{t('profile.digestTopStreak')}: <strong style={{ color: 'var(--sao-warning-hex)' }}>🔥 {data.tasks.topStreak} {t('profile.digestDaysUnit')}</strong></div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                 <Package size={13} color={data.pantry.expiredCount > 0 ? 'var(--sao-danger-hex)' : 'var(--sao-success-hex)'} />
                 <span>
                   {data.pantry.expiredCount > 0
-                    ? `Quá hạn: ${data.pantry.expiredCount} món (~${fmt(data.pantry.expiredWasteValue)} đ)`
-                    : `Không lãng phí (${data.pantry.expiringSoonCount} sắp hết hạn)`}
+                    ? t('profile.digestExpiredWaste')
+                        .replace('{count}', String(data.pantry.expiredCount))
+                        .replace('{value}', fmt(data.pantry.expiredWasteValue))
+                    : t('profile.digestNoWaste').replace('{count}', String(data.pantry.expiringSoonCount))}
                 </span>
               </div>
             </div>

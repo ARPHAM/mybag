@@ -83,9 +83,9 @@ export default function ShoppingPurchaseModal({
   });
 
   const invCategoryOptions = [
-    { value: 'food', label: language === 'en' ? 'Main Food' : 'Thực phẩm chính' },
-    { value: 'spices', label: language === 'en' ? 'Spices' : 'Gia vị / Phụ phẩm' },
-    { value: 'utilities', label: language === 'en' ? 'Household / Utilities' : 'Đồ dùng / Gia dụng' }
+    { value: 'food', label: t('shopping.catMainFood') },
+    { value: 'spices', label: t('shopping.catSpices') },
+    { value: 'utilities', label: t('shopping.catUtilities') }
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -116,7 +116,7 @@ export default function ShoppingPurchaseModal({
     <SaoModal
       isOpen={!!item}
       onClose={onClose}
-      title={language === 'en' ? `Buy & Store: ${item.name}` : `Mua & cất kho: ${item.name}`}
+      title={t('shopping.buyAndStoreModalTitle').replace('{name}', item.name)}
       icon={<PackageCheck size={20} />}
     >
       <form onSubmit={handleSubmit}>
@@ -145,7 +145,7 @@ export default function ShoppingPurchaseModal({
 
         <div className={styles.formGroup}>
           <label className={styles.formLabel}>
-            {language === 'en' ? 'Amount Paid (VND, leave 0 if gift/untracked)' : 'Số tiền đã trả (VND — để 0 nếu không trừ ví)'}
+            {t('shopping.amountPaidLabel')}
           </label>
           <SaoInput
             type="number"
@@ -162,7 +162,7 @@ export default function ShoppingPurchaseModal({
           <div className={styles.formGroup}>
             <label className={styles.formLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <WalletIcon size={13} />
-              {language === 'en' ? 'Payment Wallet' : 'Ví thanh toán'}
+              {t('shopping.walletSource')}
             </label>
             <SaoSelect
               options={walletOptions}
@@ -181,14 +181,14 @@ export default function ShoppingPurchaseModal({
             style={{ width: 16, height: 16, accentColor: 'var(--sao-primary-hex, #00f0ff)', cursor: 'pointer' }}
           />
           <label htmlFor="purchase-add-to-inv" className={styles.formLabel} style={{ margin: 0, cursor: 'pointer' }}>
-            {language === 'en' ? 'Store directly into Kitchen Inventory' : 'Cất thẳng vào Kho đồ (Tủ lạnh / Gia dụng)'}
+            {t('shopping.storeDirectlyLabel')}
           </label>
         </div>
 
         {addToInventory && (
           <>
             <div className={styles.formGroup}>
-              <label className={styles.formLabel}>{language === 'en' ? 'Inventory Category' : 'Phân loại trong Kho'}</label>
+              <label className={styles.formLabel}>{t('shopping.inventoryCategoryLabel')}</label>
               <SaoSelect
                 options={invCategoryOptions}
                 initialValue={inventoryCategory}
@@ -199,23 +199,19 @@ export default function ShoppingPurchaseModal({
             <div className={styles.formGroup}>
               <label className={styles.formLabel} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <Calendar size={13} />
-                {language === 'en' ? 'Expiry Date (Optional)' : 'Hạn sử dụng (Tùy chọn)'}
+                {t('shopping.expiryDateLabel')}
               </label>
               <SaoDatePicker
                 value={expiryDate}
                 onChange={(val) => setExpiryDate(val)}
-                placeholder={language === 'en' ? 'Select expiry date' : 'Chọn ngày hết hạn (không bắt buộc)'}
+                placeholder={t('shopping.expiryDatePlaceholder')}
               />
               <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                {[
-                  { days: 3, label: '+3 ngày' },
-                  { days: 7, label: '+7 ngày' },
-                  { days: 14, label: '+14 ngày' }
-                ].map((chip) => (
+                {[3, 7, 14].map((days) => (
                   <button
-                    key={chip.days}
+                    key={days}
                     type="button"
-                    onClick={() => setExpiryDate(addDaysLocal(chip.days))}
+                    onClick={() => setExpiryDate(addDaysLocal(days))}
                     style={{
                       padding: '3px 10px',
                       fontSize: '0.75rem',
@@ -226,7 +222,7 @@ export default function ShoppingPurchaseModal({
                       cursor: 'pointer'
                     }}
                   >
-                    {chip.label}
+                    {t('shopping.plusDaysChip').replace('{days}', String(days))}
                   </button>
                 ))}
                 {expiryDate && (
@@ -242,7 +238,7 @@ export default function ShoppingPurchaseModal({
                       cursor: 'pointer'
                     }}
                   >
-                    {language === 'en' ? 'Clear' : 'Bỏ HSD'}
+                    {t('shopping.clearExpiry')}
                   </button>
                 )}
               </div>
@@ -255,7 +251,7 @@ export default function ShoppingPurchaseModal({
             {t('common.cancel')}
           </SaoButton>
           <SaoButton variant="primary" type="submit" loading={isSubmitting} disabled={numericAmount > 0 && !walletId}>
-            {language === 'en' ? 'Confirm Buy & Store' : 'Xác nhận Mua & cất kho'}
+            {t('shopping.confirmBuyAndStore')}
           </SaoButton>
         </div>
       </form>

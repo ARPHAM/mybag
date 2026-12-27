@@ -121,7 +121,7 @@ export default function InventoryTab({
             style={{ whiteSpace: 'nowrap', fontSize: '0.78rem', padding: '6px 12px' }}
           >
             <ShoppingCart size={14} />
-            <span>{language === 'en' ? 'Shopping List' : 'Đi chợ'}</span>
+            <span>{t('menu.shoppingListBtn')}</span>
           </SaoButton>
         </Link>
         {expiredCount > 0 && onCleanupExpired && (
@@ -134,7 +134,7 @@ export default function InventoryTab({
           >
             {!isCleaningExpired && <Trash2 size={14} />}
             <span>
-              {language === 'en' ? `Clear ${expiredCount} expired` : `Dọn ${expiredCount} món quá hạn`}
+              {t('menu.clearExpiredCount').replace('{count}', String(expiredCount))}
             </span>
           </SaoButton>
         )}
@@ -143,7 +143,7 @@ export default function InventoryTab({
       {sorted.length === 0 ? (
         <div style={{ textAlign: 'center', color: 'rgba(255,255,255,0.5)', padding: '50px 20px' }}>
           <Package size={48} style={{ opacity: 0.3, marginBottom: 12, display: 'inline-block' }} />
-          <div>{searchTerm ? 'Không tìm thấy vật phẩm nào khớp với tìm kiếm.' : t('menu.emptyPantry')}</div>
+          <div>{searchTerm ? t('menu.noSearchMatchPantry') : t('menu.emptyPantry')}</div>
           {!searchTerm && (
             <div style={{ fontSize: '0.85rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginTop: 8 }}>
               {t('menu.emptyPantrySub')}

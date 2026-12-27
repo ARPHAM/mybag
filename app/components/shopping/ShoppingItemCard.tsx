@@ -116,12 +116,12 @@ export default function ShoppingItemCard({
               e.stopPropagation();
               onPurchase(item);
             }}
-            title={language === 'en' ? 'Buy & Store in Inventory' : 'Mua & cất vào kho'}
-            aria-label={language === 'en' ? 'Buy & Store' : 'Mua & cất kho'}
+            title={t('shopping.buyAndStoreTitle')}
+            aria-label={t('shopping.buyAndStoreBtn')}
           >
             <PackageCheck size={15} />
             <span className={styles.purchaseBtnLabel}>
-              {language === 'en' ? 'Buy & Store' : 'Mua & cất kho'}
+              {t('shopping.buyAndStoreBtn')}
             </span>
           </button>
         )}

@@ -92,9 +92,9 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
       setForm({ name: '', type: 'expense', amount: '', category: 'housing', wallet_id: '', day_of_month: '1' });
       await loadBills(true);
       emitSaoEvent(SAO_EVENTS.FINANCE_UPDATED);
-      showAlert(language === 'en' ? 'Recurring bill added!' : 'Đã thêm khoản định kỳ!');
+      showAlert(t('finance.recurringAddedSuccess'));
     } catch (err: any) {
-      showAlert(err?.message || 'Lỗi tạo khoản định kỳ');
+      showAlert(err?.message || t('finance.recurringCreateError'));
     } finally {
       submitLockRef.current = false;
       setIsSubmitting(false);
@@ -106,24 +106,24 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
     setPayingId(bill._id);
     try {
       const res: any = await payRecurringBill(bill._id, bill.wallet_id || wallets[0]?.id);
-      showAlert(res?.message || `Đã ghi nhận "${bill.name}"!`);
+      showAlert(res?.message || t('finance.recurringPaySuccess').replace('{name}', bill.name));
       await loadBills(true);
       emitSaoEvent(SAO_EVENTS.FINANCE_UPDATED);
     } catch (err: any) {
-      showAlert(err?.message || 'Lỗi thanh toán khoản định kỳ');
+      showAlert(err?.message || t('finance.recurringPayError'));
     } finally {
       setPayingId(null);
     }
   };
 
   const handleDelete = (bill: RecurringBillItem) => {
-    showConfirm(`Xóa khoản định kỳ "${bill.name}"?`, async () => {
+    showConfirm(t('finance.recurringDeleteConfirm').replace('{name}', bill.name), async () => {
       try {
         await deleteRecurringBill(bill._id);
         await loadBills(true);
         emitSaoEvent(SAO_EVENTS.FINANCE_UPDATED);
       } catch (err: any) {
-        showAlert(err?.message || 'Lỗi xóa khoản định kỳ');
+        showAlert(err?.message || t('finance.recurringDeleteError'));
       }
     });
   };
@@ -131,7 +131,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
   return (
     <>
       <SaoPanel
-        title={language === 'en' ? 'Monthly Recurring Bills & Income' : 'Hóa đơn & Thu/Chi định kỳ hàng tháng'}
+        title={t('finance.recurringTitle')}
         icon={<CalendarClock size={18} />}
         variant="primary"
         headerActions={
@@ -145,15 +145,13 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
             style={{ fontSize: '0.76rem', padding: '5px 10px' }}
           >
             <Plus size={14} />
-            <span>{language === 'en' ? 'Add' : 'Thêm'}</span>
+            <span>{t('finance.recurringAddBtn')}</span>
           </SaoButton>
         }
       >
         {bills.length === 0 ? (
           <div style={{ color: 'var(--sao-text-secondary, rgba(160, 196, 255, 0.72))', fontSize: '0.82rem', padding: '8px 2px' }}>
-            {language === 'en'
-              ? 'Add fixed monthly items (rent, electricity, internet, salary) to pay in 1 click and sync to Calendar.'
-              : 'Thêm các khoản cố định hàng tháng (tiền nhà, điện nước, mạng, lương...) để thanh toán 1 chạm và tự hiện lên Lịch.'}
+            {t('finance.recurringEmptyHint')}
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))', gap: 10 }}>
@@ -175,7 +173,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                     <div>
                       <div style={{ color: '#fff', fontWeight: 700, fontSize: '0.86rem' }}>{bill.name}</div>
                       <div style={{ color: 'var(--sao-text-muted, #94a3b8)', fontSize: '0.74rem', marginTop: 2 }}>
-                        {language === 'en' ? `Day ${bill.day_of_month} monthly` : `Ngày ${bill.day_of_month} hàng tháng`}
+                        {t('finance.recurringDayOfMonth').replace('{day}', String(bill.day_of_month))}
                       </div>
                     </div>
                     <div
@@ -195,7 +193,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                     {isPaid ? (
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: '0.74rem', color: 'var(--sao-success-hex, #00ffaa)', fontWeight: 700 }}>
                         <CheckCircle2 size={13} />
-                        {language === 'en' ? 'Paid this month' : 'Đã ghi nhận tháng này'}
+                        {t('finance.recurringPaidThisMonth')}
                       </span>
                     ) : (
                       <SaoButton
@@ -206,7 +204,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
                         style={{ fontSize: '0.73rem', padding: '4px 10px' }}
                       >
                         <CheckCircle2 size={13} />
-                        <span>{bill.type === 'income' ? (language === 'en' ? 'Receive' : 'Đã nhận') : (language === 'en' ? 'Mark Paid' : 'Thanh toán')}</span>
+                        <span>{bill.type === 'income' ? t('finance.recurringReceiveBtn') : t('finance.recurringMarkPaidBtn')}</span>
                       </SaoButton>
                     )}
 
@@ -235,16 +233,16 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
       <SaoModal
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
-        title={language === 'en' ? 'Add Recurring Bill / Income' : 'Thêm khoản định kỳ hàng tháng'}
+        title={t('finance.recurringAddModalTitle')}
       >
         <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
-              {language === 'en' ? 'Name' : 'Tên khoản định kỳ'}
+              {t('finance.recurringNameLabel')}
             </label>
             <SaoInput
               type="text"
-              placeholder="VD: Tiền thuê nhà, Internet, Lương..."
+              placeholder={t('finance.recurringNamePlaceholder')}
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               required
@@ -267,7 +265,7 @@ export default function RecurringBillsPanel({ wallets, formatMoney }: RecurringB
             </div>
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', color: 'var(--sao-text-secondary, #a0c4ff)', marginBottom: 4 }}>
-                {language === 'en' ? 'Day of month (1-31)' : 'Ngày hàng tháng (1-31)'}
+                {t('finance.recurringDayLabel')}
               </label>
               <SaoInput
                 type="number"

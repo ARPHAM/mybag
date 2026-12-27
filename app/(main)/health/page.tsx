@@ -82,9 +82,9 @@ export default function HealthPage() {
   const currentWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1].weight : 0;
   
   const getLastUpdateText = () => {
-    if (weightHistory.length === 0) return 'Chưa có dữ liệu';
+    if (weightHistory.length === 0) return t('health.noDataYet');
     const lastDateStr = weightHistory[weightHistory.length - 1].date;
-    if (!lastDateStr) return 'Đã cập nhật gần đây';
+    if (!lastDateStr) return t('health.recentlyUpdated');
     
     // Normalize both dates to midnight local time for fair comparison
     const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
@@ -135,7 +135,7 @@ export default function HealthPage() {
       });
       
       if (data.rewardExp) {
-        showAlert(`${data.message}\nThưởng: +${data.rewardExp} EXP!`);
+        showAlert(`${data.message}\n${t('health.expRewardPrefix')}: +${data.rewardExp} EXP!`);
         window.dispatchEvent(new CustomEvent('sao-user-updated'));
       } else {
         showAlert(data.message);
@@ -157,10 +157,10 @@ export default function HealthPage() {
       const data: any = await requestAiAnalysis();
       if (data) {
         setAiAnalysis(data);
-        showAlert("Phân tích AI thành công!");
+        showAlert(t('health.aiAnalysisSuccess'));
       }
     } catch (e: any) {
-      showAlert(e.message || "Lỗi kết nối");
+      showAlert(e.message || t('health.connectionError'));
     } finally {
       setIsAnalyzing(false);
     }
@@ -180,9 +180,9 @@ export default function HealthPage() {
         activeId={mobileSection}
         onChange={(id) => setMobileSection(id as 'weight' | 'nutrition' | 'ai')}
         items={[
-          { id: 'weight', label: 'Cân nặng', icon: <Scale size={14} /> },
-          { id: 'nutrition', label: 'Dinh dưỡng', icon: <Activity size={14} /> },
-          { id: 'ai', label: 'Phân tích AI', icon: <Sparkles size={14} /> },
+          { id: 'weight', label: t('health.weight'), icon: <Scale size={14} /> },
+          { id: 'nutrition', label: t('health.nutritionTab'), icon: <Activity size={14} /> },
+          { id: 'ai', label: t('health.aiAnalysis'), icon: <Sparkles size={14} /> },
         ]}
       />
       <div className={styles.scrollArea}>
@@ -253,7 +253,7 @@ export default function HealthPage() {
                 <div className={styles.shoppingRecBox}>
                   <div className={styles.shoppingRecHeader}>
                     <Sparkles size={14} />
-                    <span>Gợi ý thực phẩm tuần tới (đã đồng bộ cho Yui khi đề xuất mua sắm)</span>
+                    <span>{t('health.shoppingRecHeader')}</span>
                   </div>
                   <div className={styles.shoppingRecGrid}>
                     {aiAnalysis.shopping_recommendations.map((rec: any, idx: number) => (

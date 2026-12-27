@@ -14,7 +14,7 @@ interface CalendarFinanceStripProps {
 }
 
 export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceStripProps) {
-  const { language } = useI18n();
+  const { t } = useI18n();
   const [debts, setDebts] = useState<any[]>([]);
   const [bills, setBills] = useState<any[]>([]);
   const [expanded, setExpanded] = useState(true);
@@ -112,7 +112,7 @@ export default function CalendarFinanceStrip({ selectedDate }: CalendarFinanceSt
         }}
       >
         <span>
-          {language === 'en' ? `FINANCE DUE (${milestones.length})` : `MỐC TÀI CHÍNH (${milestones.length})`}
+          {t('calendar.financeDueHeader').replace('{count}', String(milestones.length))}
         </span>
         {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
       </button>

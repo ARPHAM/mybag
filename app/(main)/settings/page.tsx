@@ -192,15 +192,15 @@ export default function SettingsPage() {
         {/* SECTION 2B: ACCESSIBILITY & FONT SCALE (v1.2) */}
         <SaoPanel
           variant="primary"
-          title={language === 'en' ? 'Display Font Size (Accessibility)' : 'Cỡ chữ hiển thị (Hỗ trợ dễ đọc)'}
+          title={t('settings.fontSizeTitle')}
           icon={<Type size={20} />}
           className={styles.sectionPanel}
         >
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
             {[
-              { id: 'normal' as const, label: language === 'en' ? 'Default (100%)' : 'Mặc định (100%)', desc: language === 'en' ? 'Balanced standard density' : 'Gọn gàng, cân đối tiêu chuẩn', sample: '16px' },
-              { id: 'large' as const, label: language === 'en' ? 'Large (112%)' : 'Chữ lớn (112%)', desc: language === 'en' ? 'Comfortable reading on phone' : 'Thoải mái hơn trên điện thoại', sample: '18px' },
-              { id: 'xlarge' as const, label: language === 'en' ? 'Extra Large (122%)' : 'Siêu to rõ (122%)', desc: language === 'en' ? 'High visibility outdoors' : 'Dễ đọc ngoài trời / khi chạy xe', sample: '19.5px' }
+              { id: 'normal' as const, label: t('settings.fontNormalLabel'), desc: t('settings.fontNormalDesc'), sample: '16px' },
+              { id: 'large' as const, label: t('settings.fontLargeLabel'), desc: t('settings.fontLargeDesc'), sample: '18px' },
+              { id: 'xlarge' as const, label: t('settings.fontXLargeLabel'), desc: t('settings.fontXLargeDesc'), sample: '19.5px' }
             ].map((opt) => {
               const active = fontScale === opt.id;
               return (
@@ -233,7 +233,7 @@ export default function SettingsPage() {
         {/* SECTION 2C: YUI NICKNAME PERSONALIZATION (v1.3) */}
         <SaoPanel
           variant="primary"
-          title={language === 'en' ? 'Yui Preferred Addressing' : 'Danh xưng Yui gọi bạn'}
+          title={t('settings.yuiAddressingTitle')}
           icon={<Shield size={20} />}
           className={styles.sectionPanel}
         >

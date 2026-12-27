@@ -19,7 +19,7 @@ export default function WhatToCookBanner({
   onCookRecipe,
   onCookExpiringItems,
 }: WhatToCookBannerProps) {
-  const { language } = useI18n();
+  const { t } = useI18n();
   // Trên Mobile mặc định thu gọn thành 1 dòng gọn gàng để nhường diện tích cho danh sách kho đồ
   const [expanded, setExpanded] = useState(true);
   useEffect(() => {
@@ -98,9 +98,7 @@ export default function WhatToCookBanner({
         >
           <Sparkles size={14} />
           <span>
-            {language === 'en'
-              ? `What to cook? (${expiringItems.length} expiring)`
-              : `Hôm nay ăn gì? (${expiringItems.length} món sắp hết hạn)`}
+            {t('menu.whatToCookTitle').replace('{count}', String(expiringItems.length))}
           </span>
           {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
@@ -112,7 +110,7 @@ export default function WhatToCookBanner({
             style={{ fontSize: '0.75rem', padding: '5px 10px' }}
           >
             <ChefHat size={13} />
-            <span>{language === 'en' ? 'Quick Cook Expiring' : 'Nấu ngay đồ sắp hết hạn'}</span>
+            <span>{t('menu.quickCookExpiring')}</span>
           </SaoButton>
         )}
       </div>

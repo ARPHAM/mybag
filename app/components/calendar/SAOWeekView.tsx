@@ -58,7 +58,7 @@ export default function SAOWeekView({
   onEventClick,
   onTaskClick
 }: SAOWeekViewProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   // Lấy 7 ngày trong tuần chứa selectedDate (Thứ Hai -> Chủ Nhật)
   const weekDays = useMemo(() => {
     const day = selectedDate.getDay();
@@ -146,7 +146,7 @@ export default function SAOWeekView({
               >
                 <div className="flex items-center gap-2 md:flex-col md:gap-0">
                   <span className="text-xs md:text-[11px] uppercase tracking-wider" style={{ color: 'var(--sao-text-muted, #94a3b8)' }}>
-                    {day.toLocaleDateString('vi-VN', { weekday: 'short' })}
+                    {day.toLocaleDateString(language === 'en' ? 'en-US' : 'vi-VN', { weekday: 'short' })}
                   </span>
                   <span
                     className="text-sm md:text-base font-bold"
@@ -174,12 +174,12 @@ export default function SAOWeekView({
                         border: '1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.4)',
                       }}
                     >
-                      Hôm nay
+                      {t('calendar.today')}
                     </span>
                   )}
                   {(dayEvents.length > 0 || dayTasks.length > 0) && (
                     <span style={{ color: 'var(--sao-text-muted, #94a3b8)' }}>
-                      {dayEvents.length + dayTasks.length} mục
+                      {dayEvents.length + dayTasks.length} {t('calendar.itemsCount')}
                     </span>
                   )}
                 </div>
@@ -209,7 +209,7 @@ export default function SAOWeekView({
                     </div>
                     <div className="text-[11px] md:text-[10px] flex items-center gap-1 md:mt-0.5 shrink-0" style={{ color: accent, opacity: 0.9 }}>
                       <Clock size={10} />
-                      {new Date(ev.start_time).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                      {new Date(ev.start_time).toLocaleTimeString(language === 'en' ? 'en-US' : 'vi-VN', { hour: '2-digit', minute: '2-digit' })}
                     </div>
                   </div>
                   );
@@ -258,7 +258,7 @@ export default function SAOWeekView({
 
                 {dayEvents.length === 0 && dayTasks.length === 0 && (
                   <div className="py-1 md:h-full flex items-center md:justify-center text-[11px] text-zinc-600 italic">
-                    Trống
+                    {t('calendar.empty')}
                   </div>
                 )}
               </div>
