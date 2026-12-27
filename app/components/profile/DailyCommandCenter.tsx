@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Wallet, CheckSquare, Calendar, Package, Sparkles, LayoutDashboard } from 'lucide-react';
 import SaoSummaryCard from '@/app/components/SaoSummaryCard';
@@ -52,9 +52,13 @@ export default function DailyCommandCenter() {
   const { language } = useI18n();
   const [summary, setSummary] = useState<CommandSummary>(INITIAL_SUMMARY);
   const [digestOpen, setDigestOpen] = useState(false);
+  const lastLoadedDayRef = useRef<string>(getVnDateStr());
+  const lastLoadedAtRef = useRef<number>(0);
 
   const loadSummary = useCallback(async (force = false) => {
     const todayStr = getVnDateStr();
+    lastLoadedDayRef.current = todayStr;
+    lastLoadedAtRef.current = Date.now();
     const monthPrefix = todayStr.slice(0, 7);
     const now = new Date();
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).toISOString();
@@ -63,7 +67,7 @@ export default function DailyCommandCenter() {
     const [walletsRes, txRes, tasksRes, eventsRes, invRes, shopRes] = await Promise.allSettled([
       getWallets(force),
       getTransactions({ startDate: `${monthPrefix}-01`, type: 'expense', force }),
-      getTasks(force),
+      getTasks(true), // Luôn gọi tươi không cache để đảm bảo server chạy syncUserTasksStatus & reset Daily Quests
       getEvents(startOfDay, endOfDay, force),
       getInventory(force),
       getShoppingItems(force),
@@ -83,7 +87,12 @@ export default function DailyCommandCenter() {
 
     const nowMs = Date.now();
     const pendingTaskList = tasks.filter((tk) => tk.status !== 'COMPLETED');
-    const overdueTasks = pendingTaskList.filter((tk) => tk.due_date && new Date(tk.due_date).getTime() < nowMs).length;
+    // Daily quests tự reset mỗi ngày nên không bao giờ tính là quá hạn
+    const overdueTasks = pendingTaskList.filter(
+      (tk) =>
+        !tk.is_daily &&
+        (tk.status === 'OVERDUE' || (tk.due_date && new Date(tk.due_date).getTime() < nowMs))
+    ).length;
 
     const upcomingEvents = events
       .filter((ev) => !ev.is_cancelled)
@@ -115,7 +124,25 @@ export default function DailyCommandCenter() {
   }, []);
 
   useEffect(() => {
-    void loadSummary();
+    void loadSummary(true);
+  }, [loadSummary]);
+
+  // Khi người dùng mở lại tab nền (đặc biệt qua ngày mới trên mobile/laptop), tự đồng bộ lại Daily Quests & Tổng quan
+  useEffect(() => {
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState !== 'visible') return;
+      const currentDay = getVnDateStr();
+      const elapsed = Date.now() - lastLoadedAtRef.current;
+      if (currentDay !== lastLoadedDayRef.current || elapsed > 60_000) {
+        void loadSummary(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
   }, [loadSummary]);
 
   useSaoEventRefresh(DASHBOARD_EVENTS, () => {

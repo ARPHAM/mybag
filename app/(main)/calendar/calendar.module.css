@@ -190,17 +190,82 @@
   min-height: 80px;
 }
 
+.scopeTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: rgba(var(--sao-surface-rgb, 6, 18, 36), 0.75);
+  border: 1px solid rgba(var(--sao-primary-rgb, 0, 229, 255), 0.28);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    100% calc(100% - 8px),
+    calc(100% - 8px) 100%,
+    0 100%,
+    0 8px
+  );
+}
+
+.scopeTabBtn {
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-family: inherit;
+  color: var(--sao-text-secondary, #9ec5fe);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.scopeTabBtn:hover {
+  color: #fff;
+  background: rgba(var(--sao-primary-rgb, 0, 229, 255), 0.1);
+}
+
+.scopeTabActive {
+  color: var(--sao-on-primary, #040e1c);
+  background: var(--sao-primary-hex, #00e5ff);
+  box-shadow: 0 0 10px rgba(var(--sao-primary-rgb, 0, 229, 255), 0.45);
+}
+
+.scopeTabActiveSeries {
+  color: #1a0d00;
+  background: var(--sao-warning-hex, #ffb84d);
+  box-shadow: 0 0 10px rgba(var(--sao-warning-rgb, 255, 184, 77), 0.45);
+}
+
 .modalFooter {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  margin-top: 25px;
-  padding-top: 20px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+  padding-top: 16px;
   border-top: 1px solid rgba(var(--sao-primary-rgb), 0.3);
 }
 
 .modalFooter.spaceBetween {
   justify-content: space-between;
+}
+
+.footerLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
 }
 
 .btn {
@@ -358,6 +423,19 @@
 
   .modalFooter {
     flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .footerLeft,
+  .footerRight {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .footerLeft > *,
+  .footerRight > * {
+    flex: 1;
+    justify-content: center;
   }
 
   .btn {

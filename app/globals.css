@@ -68,6 +68,15 @@ input[type="number"] {
   appearance: textfield;
 }
 
+/* Ẩn viền focus mặc định của trình duyệt khi bấm/chạm vào biểu đồ Recharts */
+.recharts-wrapper,
+.recharts-wrapper *,
+.recharts-surface,
+.recharts-surface * {
+  outline: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+
 /* ========================================================
    HỆ THỐNG THANH CUỘN NỔI ZERO-GUTTER (TRUE ZERO-SPACE OVERLAY)
    - Hoàn toàn KHÔNG chiếm diện tích màn hình (0px reserved gutter)

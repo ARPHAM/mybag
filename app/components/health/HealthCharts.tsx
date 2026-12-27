@@ -183,7 +183,10 @@ export default function HealthCharts({ weightHistory, macros, mobileActiveSectio
                 tickFormatter={(v) => `${v}g`}
                 width={46}
               />
-              <Tooltip content={<CustomNutritionComboTooltip />} />
+              <Tooltip
+                content={<CustomNutritionComboTooltip />}
+                cursor={{ fill: `rgba(${palette.primaryRgb}, 0.08)` }}
+              />
               <Bar yAxisId="macro" dataKey="protein" name={`${t('health.protein')} (g)`} stackId="macro" fill={palette.chartRamp[1]} maxBarSize={52} />
               <Bar yAxisId="macro" dataKey="carbs" name={`${t('health.carbs')} (g)`} stackId="macro" fill={palette.chartRamp[2]} maxBarSize={52} />
               <Bar yAxisId="macro" dataKey="fat" name={`${t('health.fat')} (g)`} stackId="macro" fill={palette.chartRamp[3]} maxBarSize={52} />

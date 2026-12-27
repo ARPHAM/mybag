@@ -50,7 +50,7 @@ export default function TasksPage() {
   const { t } = useI18n();
 
   useEffect(() => {
-    fetchTasks();
+    fetchTasks(true);
   }, []);
 
   useSaoEventRefresh(SAO_EVENTS.TASKS_UPDATED, () => {
@@ -212,10 +212,10 @@ export default function TasksPage() {
   // Metrics
   const completedCount = useMemo(() => tasks.filter(t => t.status === 'COMPLETED').length, [tasks]);
   const overdueCount = useMemo(() => tasks.filter(t => 
-    t.status === 'OVERDUE' || (t.status !== 'COMPLETED' && new Date(t.due_date).getTime() < Date.now())
+    !t.is_daily && (t.status === 'OVERDUE' || (t.status !== 'COMPLETED' && new Date(t.due_date).getTime() < Date.now()))
   ).length, [tasks]);
   const pendingCount = useMemo(() => tasks.filter(t => 
-    t.status === 'PENDING' && new Date(t.due_date).getTime() >= Date.now()
+    t.status === 'PENDING' && (t.is_daily || new Date(t.due_date).getTime() >= Date.now())
   ).length, [tasks]);
   const totalCount = tasks.length;
   const progressPercent = totalCount === 0 ? 0 : Math.round((completedCount / totalCount) * 100);

@@ -222,6 +222,22 @@ export async function getExpandedCalendarEvents(
     }
   }
 
+  // Map sự kiện cha (Master) theo ID để gắn metadata lịch chính cho các bản ghi ngoại lệ (Exception)
+  const masterById = new Map<string, any>();
+  for (const recEvent of (recurringEvents as any[])) {
+    masterById.set(recEvent._id.toString(), {
+      _id: recEvent._id,
+      title: recEvent.title,
+      description: recEvent.description || '',
+      start_time: recEvent.start_time,
+      end_time: recEvent.end_time,
+      is_recurring: recEvent.is_recurring,
+      recurrence_type: recEvent.recurrence_type,
+      recurrence_days: recEvent.recurrence_days || [],
+      recurrence_end: recEvent.recurrence_end || null
+    });
+  }
+
   // 4. Lọc bỏ các sự kiện ảo bị ghi đè bởi Exceptions (kể cả khi exception bị dời sang ngày ngoài khung xem)
   const exceptionsMap = new Map<string, any>();
   const exceptionsByVnDateMap = new Map<string, any>();
@@ -231,16 +247,19 @@ export async function getExpandedCalendarEvents(
   (normalAndExceptions as any[]).forEach(ev => {
     if (ev.parent_event_id && ev.exception_date) {
       const parentIdStr = ev.parent_event_id.toString();
+      const enrichedEv = masterById.has(parentIdStr)
+        ? { ...ev, _master: masterById.get(parentIdStr) }
+        : ev;
       const key = `${parentIdStr}_${new Date(ev.exception_date).toISOString()}`;
       const vnDateKey = `${parentIdStr}_${getVnDateKey(ev.exception_date)}`;
-      exceptionsMap.set(key, ev);
-      if (!exceptionsByVnDateMap.has(vnDateKey) || ev.is_cancelled) {
-        exceptionsByVnDateMap.set(vnDateKey, ev);
+      exceptionsMap.set(key, enrichedEv);
+      if (!exceptionsByVnDateMap.has(vnDateKey) || enrichedEv.is_cancelled) {
+        exceptionsByVnDateMap.set(vnDateKey, enrichedEv);
       }
       // Nếu exception không bị hủy và bản thân thời gian mới nằm trong [rangeStart, rangeEnd], đưa thẳng vào kết quả
-      if (!ev.is_cancelled && new Date(ev.start_time) <= rangeEnd && new Date(ev.end_time) >= rangeStart) {
-        resultEvents.push(ev);
-        addedExceptionIds.add(ev._id.toString());
+      if (!enrichedEv.is_cancelled && new Date(enrichedEv.start_time) <= rangeEnd && new Date(enrichedEv.end_time) >= rangeStart) {
+        resultEvents.push(enrichedEv);
+        addedExceptionIds.add(enrichedEv._id.toString());
       }
     } else if (!ev.is_cancelled) {
       resultEvents.push(ev);

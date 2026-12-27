@@ -174,7 +174,18 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
       return NextResponse.json({ message: 'Series updated', event: updated });
     } else {
-      // Normal event update
+      // Normal event or standalone Exception update
+      const existingDoc = await CalendarEvent.findOne({ _id: id, user_id: decoded.userId });
+      if (!existingDoc) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+      // Không cho phép biến 1 bản ghi ngoại lệ (exception) thành chuỗi lặp lồng nhau
+      if (existingDoc.parent_event_id) {
+        updateData.is_recurring = false;
+        delete updateData.recurrence_type;
+        delete updateData.recurrence_days;
+        delete updateData.recurrence_end;
+      }
+
       const updated = await CalendarEvent.findOneAndUpdate(
         { _id: id, user_id: decoded.userId },
         { $set: updateData },
@@ -224,18 +235,21 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       if (!parentEvent) {
         return NextResponse.json({ error: 'Sự kiện cha không tồn tại' }, { status: 404 });
       }
-      // Tránh tạo trùng exception nếu ngày này đã được tạm nghỉ trước đó
+      // Tìm mọi bản ghi exception của ngày này (kể cả đã sửa riêng trước đó) để chuyển sang is_cancelled = true, tránh tạo trùng
       const targetVnKey = getVnDateKey(parsedExDate);
       const existingExceptions = await CalendarEvent.find({
         user_id: decoded.userId,
-        parent_event_id: id,
-        is_cancelled: true
-      }).lean();
-      const alreadyPaused = existingExceptions.find(
+        parent_event_id: id
+      });
+      const existingForDay = existingExceptions.find(
         (ex: any) => ex.exception_date && getVnDateKey(ex.exception_date) === targetVnKey
       );
-      if (alreadyPaused) {
-        return NextResponse.json({ message: 'Day already paused (Exception exists)', event: alreadyPaused });
+      if (existingForDay) {
+        if (!existingForDay.is_cancelled) {
+          existingForDay.is_cancelled = true;
+          await existingForDay.save();
+        }
+        return NextResponse.json({ message: 'Day paused (Exception updated)', event: existingForDay });
       }
       // Tạm nghỉ (Pause) 1 ngày: tạo exception với cờ is_cancelled = true
       const exceptionEvent = await CalendarEvent.create({
@@ -255,13 +269,31 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       if (!eventToDel) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
       if (eventToDel.is_recurring) {
-        // If it's a recurring event, we don't delete it physically immediately.
-        // We set recurrence_end to now (or yesterday) to stop it from generating future instances.
-        const yesterday = getRequestNow(req);
-        yesterday.setDate(yesterday.getDate() - 1);
-        eventToDel.recurrence_end = yesterday;
+        const now = getRequestNow(req);
+        const todayVnKey = getVnDateKey(now);
+        const todayStartVn = new Date(`${todayVnKey}T00:00:00+07:00`);
+        const yesterdayEndVn = new Date(todayStartVn.getTime() - 1);
+
+        // Nếu chuỗi lặp chưa có buổi nào trong quá khứ -> xóa sạch luôn lịch chính + toàn bộ ngoại lệ
+        if (new Date(eventToDel.start_time).getTime() >= todayStartVn.getTime()) {
+          await CalendarEvent.findOneAndDelete({ _id: id, user_id: decoded.userId });
+          await CalendarEvent.deleteMany({ parent_event_id: id, user_id: decoded.userId });
+          return NextResponse.json({ message: 'Recurring event deleted completely' });
+        }
+
+        // Nếu chuỗi lặp đã có lịch sử quá khứ -> dừng chuỗi từ cuối ngày hôm qua để giữ lịch sử cũ,
+        // đồng thời dọn sạch mọi ngoại lệ từ hôm nay trở đi để không bị rơi rớt thành lịch lẻ
+        eventToDel.recurrence_end = yesterdayEndVn;
         await eventToDel.save();
-        return NextResponse.json({ message: 'Recurring event stopped' });
+        await CalendarEvent.deleteMany({
+          parent_event_id: id,
+          user_id: decoded.userId,
+          $or: [
+            { exception_date: { $gt: yesterdayEndVn } },
+            { start_time: { $gt: yesterdayEndVn } }
+          ]
+        });
+        return NextResponse.json({ message: 'Recurring event stopped from today' });
       } else {
         // Normal event, delete directly
         await CalendarEvent.findOneAndDelete({ _id: id, user_id: decoded.userId });

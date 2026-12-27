@@ -151,24 +151,40 @@ export default function CalendarPage() {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (ev: any) => {
-    setEditingEvent(ev);
-    setTitle(ev.title);
-    setDescription(ev.description || '');
+  const applyEventFieldsToForm = (sourceEv: any, fallbackDateEv?: any) => {
+    setTitle(sourceEv.title || '');
+    setDescription(sourceEv.description || '');
 
-    const st = new Date(ev.start_time);
-    const et = new Date(ev.end_time);
+    const st = new Date(sourceEv.start_time);
+    const et = new Date(sourceEv.end_time);
+    const dateSource = fallbackDateEv ? new Date(fallbackDateEv.start_time) : st;
 
-    setStartDateStr(getLocalDateKey(st));
+    setStartDateStr(getLocalDateKey(dateSource));
     setStartTimeStr(`${st.getHours().toString().padStart(2, '0')}:${st.getMinutes().toString().padStart(2, '0')}`);
     setEndTimeStr(`${et.getHours().toString().padStart(2, '0')}:${et.getMinutes().toString().padStart(2, '0')}`);
 
-    setIsRecurring(ev.is_recurring || false);
-    setRecurrenceType(ev.recurrence_type || 'WEEKLY');
-    setRecurrenceDays(ev.recurrence_days || []);
-    setRecurrenceEndDateStr(ev.recurrence_end ? getLocalDateKey(ev.recurrence_end) : '');
+    setIsRecurring(Boolean(sourceEv.is_recurring));
+    setRecurrenceType(sourceEv.recurrence_type || 'WEEKLY');
+    setRecurrenceDays(Array.isArray(sourceEv.recurrence_days) ? sourceEv.recurrence_days : []);
+    setRecurrenceEndDateStr(sourceEv.recurrence_end ? getLocalDateKey(sourceEv.recurrence_end) : '');
+  };
+
+  const openEditModal = (ev: any) => {
+    setEditingEvent(ev);
     setEditScope('exception');
+    applyEventFieldsToForm(ev);
     setIsModalOpen(true);
+  };
+
+  const handleSwitchEditScope = (nextScope: 'exception' | 'series') => {
+    if (!editingEvent || nextScope === editScope) return;
+    setEditScope(nextScope);
+    if (nextScope === 'series') {
+      const masterSource = editingEvent._master || editingEvent;
+      applyEventFieldsToForm(masterSource, editingEvent);
+    } else {
+      applyEventFieldsToForm(editingEvent);
+    }
   };
 
   const handleSaveEvent = async (e: React.FormEvent) => {
@@ -214,36 +230,24 @@ export default function CalendarPage() {
     setIsSubmitting(true);
     try {
       if (editingEvent) {
-        if (editingEvent.is_virtual) {
-          // Tự động phát hiện thay đổi cài đặt lặp (hạn lặp, kiểu lặp, các thứ lặp, bật/tắt lặp) -> luôn cập nhật cả chuỗi lặp
-          const origRecEndStr = editingEvent.recurrence_end ? getLocalDateKey(editingEvent.recurrence_end) : '';
-          const origDaysSorted = [...(editingEvent.recurrence_days || [])].sort().join(',');
-          const nextDaysSorted = [...finalRecurrenceDays].sort().join(',');
-          const recurrenceChanged =
-            Boolean(isRecurring) !== Boolean(editingEvent.is_recurring) ||
-            recurrenceType !== (editingEvent.recurrence_type || 'WEEKLY') ||
-            nextDaysSorted !== origDaysSorted ||
-            recurrenceEndDateStr !== origRecEndStr;
+        const hasSeriesTabs = Boolean(editingEvent.is_virtual || (editingEvent.parent_event_id && editingEvent._master));
 
-          const effectiveScope = recurrenceChanged ? 'series' : editScope;
-
-          if (effectiveScope === 'series') {
-            await updateEvent(editingEvent.parent_event_id, {
-              updateType: 'series',
-              preserveStartDate: true,
-              ...payload
-            });
-          } else {
-            await updateEvent(editingEvent.parent_event_id, {
-              updateType: 'exception',
-              exceptionDate: editingEvent.start_time,
-              title: payload.title,
-              description: payload.description,
-              start_time: payload.start_time,
-              end_time: payload.end_time,
-              color_code: payload.color_code
-            });
-          }
+        if (hasSeriesTabs && editScope === 'series') {
+          await updateEvent(editingEvent.parent_event_id, {
+            updateType: 'series',
+            preserveStartDate: true,
+            ...payload
+          });
+        } else if (editingEvent.is_virtual) {
+          await updateEvent(editingEvent.parent_event_id, {
+            updateType: 'exception',
+            exceptionDate: editingEvent.start_time,
+            title: payload.title,
+            description: payload.description,
+            start_time: payload.start_time,
+            end_time: payload.end_time,
+            color_code: payload.color_code
+          });
         } else {
           await updateEvent(editingEvent._id, {
             updateType: 'single',
@@ -265,13 +269,39 @@ export default function CalendarPage() {
     }
   };
 
-  const [eventToDelete, setEventToDelete] = useState<{ id: string; type: 'series' | 'exception'; dateParam?: string } | null>(null);
+  const isEditingVirtual = Boolean(editingEvent?.is_virtual);
+  const isEditingException = Boolean(editingEvent && !editingEvent.is_virtual && editingEvent.parent_event_id);
+  const hasRecurringTabs = Boolean(isEditingVirtual || (isEditingException && editingEvent?._master));
+
+  const [eventToDelete, setEventToDelete] = useState<{
+    id: string;
+    type: 'series' | 'exception';
+    dateParam?: string;
+    dateLabel?: string;
+    isRecurringTarget?: boolean;
+  } | null>(null);
+
+  const formatShortVnDate = (dateInput?: string | Date) => {
+    if (!dateInput) return '';
+    const d = new Date(dateInput);
+    if (isNaN(d.getTime())) return '';
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  };
 
   const requestDelete = (type: 'series' | 'exception') => {
     if (!editingEvent) return;
+    const isPartOfRecurring = Boolean(editingEvent.is_virtual || editingEvent.parent_event_id || editingEvent.is_recurring);
     const id = editingEvent.parent_event_id || editingEvent._id;
-    const dateParam = type === 'exception' ? editingEvent.start_time : undefined;
-    setEventToDelete({ id, type, dateParam });
+    const targetOccurrenceDate = editingEvent.exception_date || editingEvent.start_time;
+    const dateParam = type === 'exception' ? targetOccurrenceDate : undefined;
+    const dateLabel = formatShortVnDate(targetOccurrenceDate);
+    setEventToDelete({
+      id,
+      type,
+      dateParam,
+      dateLabel,
+      isRecurringTarget: isPartOfRecurring
+    });
   };
 
   const confirmDelete = async () => {
@@ -279,7 +309,13 @@ export default function CalendarPage() {
 
     try {
       await deleteEvent(eventToDelete.id, eventToDelete.type, eventToDelete.dateParam);
-      showAlert(eventToDelete.type === 'exception' ? 'Đã tạm nghỉ sự kiện này!' : 'Đã xóa sự kiện!');
+      showAlert(
+        eventToDelete.type === 'exception'
+          ? `Đã tạm nghỉ buổi ngày ${eventToDelete.dateLabel || 'này'}!`
+          : eventToDelete.isRecurringTarget
+            ? 'Đã dừng chuỗi lịch lặp!'
+            : 'Đã xóa sự kiện!'
+      );
       setEventToDelete(null);
       setIsModalOpen(false);
       fetchEvents(true);
@@ -525,35 +561,28 @@ export default function CalendarPage() {
         icon={editingEvent ? <Edit2 size={20} /> : <Plus size={20} />}
       >
         <form onSubmit={handleSaveEvent}>
-          {editingEvent?.is_virtual && (
-            <div className="mb-4 p-2.5 rounded bg-black/35 border border-[rgba(var(--sao-primary-rgb),0.3)]">
-              <div className="text-[11px] uppercase tracking-wider text-zinc-400 mb-2">
-                {language === 'en' ? 'Update Scope (Recurring Event)' : 'Phạm vi áp dụng (Lịch lặp định kỳ)'}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setEditScope('exception')}
-                  className={`py-1.5 px-2.5 text-xs font-bold rounded border transition-all ${
-                    editScope === 'exception'
-                      ? 'bg-[var(--sao-primary-hex,#00f0ff)]/20 border-[var(--sao-primary-hex,#00f0ff)] text-[var(--sao-primary-hex,#00f0ff)]'
-                      : 'bg-black/30 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {language === 'en' ? 'Only this day' : 'Chỉ buổi này'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditScope('series')}
-                  className={`py-1.5 px-2.5 text-xs font-bold rounded border transition-all ${
-                    editScope === 'series'
-                      ? 'bg-orange-500/20 border-orange-400 text-orange-300'
-                      : 'bg-black/30 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {language === 'en' ? 'Entire series' : 'Cả chuỗi lặp'}
-                </button>
-              </div>
+          {hasRecurringTabs && (
+            <div className={styles.scopeTabs} role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={editScope === 'exception'}
+                onClick={() => handleSwitchEditScope('exception')}
+                className={`${styles.scopeTabBtn} ${editScope === 'exception' ? styles.scopeTabActive : ''}`}
+              >
+                {language === 'en'
+                  ? `This day (${formatShortVnDate(editingEvent?.exception_date || editingEvent?.start_time).slice(0, 5)})`
+                  : `Buổi này (${formatShortVnDate(editingEvent?.exception_date || editingEvent?.start_time).slice(0, 5)})`}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={editScope === 'series'}
+                onClick={() => handleSwitchEditScope('series')}
+                className={`${styles.scopeTabBtn} ${editScope === 'series' ? styles.scopeTabActiveSeries : ''}`}
+              >
+                {language === 'en' ? 'Master series' : 'Lịch chính'}
+              </button>
             </div>
           )}
 
@@ -569,14 +598,17 @@ export default function CalendarPage() {
             />
           </div>
 
-          <div className={styles.formGroup}>
-            <label>{t('calendar.eventDate')}</label>
-            <SaoDatePicker
-              value={startDateStr}
-              onChange={(val) => setStartDateStr(val)}
-              required
-            />
-          </div>
+          {/* Ẩn Ngày diễn ra khi đang ở tab Lịch chính (giữ nguyên ngày bắt đầu gốc của chuỗi) */}
+          {!(hasRecurringTabs && editScope === 'series') && (
+            <div className={styles.formGroup}>
+              <label>{t('calendar.eventDate')}</label>
+              <SaoDatePicker
+                value={startDateStr}
+                onChange={(val) => setStartDateStr(val)}
+                required
+              />
+            </div>
+          )}
 
           <div className={styles.formGroup}>
             <label>{t('calendar.eventDesc')}</label>
@@ -636,6 +668,8 @@ export default function CalendarPage() {
             </div>
           </div>
 
+          {/* Chỉ hiện cấu hình Lặp lại khi tạo mới, sửa lịch đơn, hoặc đang ở tab Lịch chính */}
+          {(!hasRecurringTabs ? !isEditingException : editScope === 'series') && (
           <div className="mt-4 pt-4 border-t border-zinc-700/30">
             <div
               className={styles.checkboxContainer}
@@ -699,31 +733,52 @@ export default function CalendarPage() {
               </div>
             )}
           </div>
+          )}
 
           <div className={`${styles.modalFooter} ${editingEvent ? styles.spaceBetween : ''}`}>
             {editingEvent && (
-              <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-                <SaoButton
-                  type="button"
-                  variant="danger"
-                  onClick={() => requestDelete('series')}
-                >
-                  <Trash2 size={16} /> {t('common.delete')}
-                </SaoButton>
-                {editingEvent.is_virtual && (
+              <div className={styles.footerLeft}>
+                {hasRecurringTabs ? (
+                  editScope === 'exception' ? (
+                    <SaoButton
+                      type="button"
+                      variant="default"
+                      className={styles.pauseBtn}
+                      onClick={() => requestDelete('exception')}
+                    >
+                      <PauseCircle size={15} /> {language === 'en' ? 'Skip' : 'Tạm nghỉ'}
+                    </SaoButton>
+                  ) : (
+                    <SaoButton
+                      type="button"
+                      variant="danger"
+                      onClick={() => requestDelete('series')}
+                    >
+                      <Trash2 size={15} /> {language === 'en' ? 'Stop series' : 'Dừng chuỗi'}
+                    </SaoButton>
+                  )
+                ) : isEditingException ? (
                   <SaoButton
                     type="button"
                     variant="default"
                     className={styles.pauseBtn}
                     onClick={() => requestDelete('exception')}
                   >
-                    <PauseCircle size={16} /> {t('calendar.skipToday')}
+                    <PauseCircle size={15} /> {language === 'en' ? 'Skip' : 'Tạm nghỉ'}
+                  </SaoButton>
+                ) : (
+                  <SaoButton
+                    type="button"
+                    variant="danger"
+                    onClick={() => requestDelete('series')}
+                  >
+                    <Trash2 size={15} /> {t('common.delete')}
                   </SaoButton>
                 )}
               </div>
             )}
 
-            <div className="flex flex-col-reverse sm:flex-row gap-2.5 sm:gap-3 w-full sm:w-auto sm:ml-auto">
+            <div className={styles.footerRight}>
               <SaoButton
                 type="button"
                 variant="default"
@@ -821,12 +876,24 @@ export default function CalendarPage() {
         isOpen={!!eventToDelete}
         onClose={() => setEventToDelete(null)}
         onConfirm={confirmDelete}
-        title={eventToDelete?.type === 'exception' ? t('calendar.skipToday') : t('common.delete')}
+        title={
+          eventToDelete?.type === 'exception'
+            ? (language === 'en' ? 'Skip this occurrence' : 'Tạm nghỉ buổi này')
+            : eventToDelete?.isRecurringTarget
+              ? (language === 'en' ? 'Stop recurring series' : 'Dừng cả chuỗi lặp')
+              : t('common.delete')
+        }
         confirmVariant={eventToDelete?.type === 'exception' ? 'default' : 'danger'}
         message={
           eventToDelete?.type === 'exception'
-            ? 'Tạm nghỉ sự kiện này trong hôm nay?'
-            : (t('calendar.deleteConfirm') || 'Bạn có chắc chắn muốn xóa sự kiện này vĩnh viễn?')
+            ? (language === 'en'
+                ? `Skip only the occurrence on ${eventToDelete.dateLabel || 'this day'}? The rest of the recurring series remains intact.`
+                : `Tạm nghỉ riêng buổi ngày ${eventToDelete.dateLabel || 'này'}? Lịch lặp chính và các ngày khác vẫn giữ nguyên.`)
+            : eventToDelete?.isRecurringTarget
+              ? (language === 'en'
+                  ? 'Stop this entire recurring series from today onward? Past history is preserved, and future occurrences/overrides will be removed.'
+                  : 'Dừng toàn bộ chuỗi lịch lặp này từ hôm nay trở đi? Lịch sử các buổi đã qua vẫn được giữ lại, các buổi tương lai sẽ bị xóa sạch.')
+              : (t('calendar.deleteConfirm') || 'Bạn có chắc chắn muốn xóa sự kiện này vĩnh viễn?')
         }
       />
 

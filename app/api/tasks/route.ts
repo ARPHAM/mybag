@@ -7,6 +7,8 @@ import { getRequestNow } from '@/lib/simClock';
 import { syncUserTasksStatus } from '@/lib/taskHelper';
 import { RATE_LIMIT_PRESETS, enforceRateLimit } from '@/lib/rateLimit';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   try {
     await dbConnect();
@@ -29,7 +31,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json(tasks, {
       headers: {
-        'Cache-Control': 'no-store, max-age=0',
+        'Cache-Control': 'private, no-store, no-cache, must-revalidate, max-age=0',
       }
     });
   } catch (error) {
